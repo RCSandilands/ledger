@@ -5,10 +5,12 @@ import { muscleSets, setCount, workoutVolume, tonnes, setText, e1rm, many } from
 import { fLong } from '../lib/dates.js';
 import { workoutTitle, workoutAwards, awardText, minutes } from './common.js';
 import { sendFile, toast } from '../ui/kit.js';
+// Pictures to share wear the dark brand colours, whichever look the app has on.
+const brand = () => { const e = document.createElement('i'), o = {}; e.className = 'dk'; e.hidden = true; document.body.append(e); const css = getComputedStyle(e); for (const k of ['bg', 's1', 's2', 'line', 'mus', 'skin', 'ink', 'mut', 'ac', 'on']) o['--' + k] = css.getPropertyValue('--' + k).trim(); e.remove(); return n => o[n]; };
 const mix = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join()})`; };
 export async function shareWorkout(w) {
   const won = workoutAwards(w), rows = (won.length ? won.map(a => [a.x.name, setText(a.set), awardText(a)]) : w.entries.map(e => { const s = [...e.sets].sort((a, b) => e1rm(b) - e1rm(a) || b.w - a.w || b.r - a.r)[0]; return [ex(e.ex).name, setText(s)]; })).slice(0, 5);
-  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim(), W = 1080, H = 1080 + rows.length * 90 - 40, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H;
+  const v = brand(), W = 1080, H = 1080 + rows.length * 90 - 40, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H;
   await document.fonts.ready; const font = (z, wt = 500) => { g.font = `${wt} ${z}px Archivo, sans-serif`; };
   const fit = (t, max) => { if (g.measureText(t).width <= max) return t; while (t && g.measureText(t + '…').width > max) t = t.slice(0, -1); return t.trimEnd() + '…'; };
   g.fillStyle = v('--bg'); g.fillRect(0, 0, W, H); g.fillStyle = v('--ac'); g.save(); g.translate(72, 66); g.fill(new Path2D('M8 6h13v42h35v10H8z')); g.fill(new Path2D('M26 21h10v22H26zM41 31h8v12h-8z')); g.restore();
@@ -25,7 +27,7 @@ export async function shareWorkout(w) {
 }
 /** One tall picture of a year. */
 export async function paintYear(r) {
-  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim(), W = 1080, H = 1920, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H; await document.fonts.ready;
+  const v = brand(), W = 1080, H = 1920, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H; await document.fonts.ready;
   const font = (z, wt = 500) => { g.font = `${wt} ${z}px Archivo, sans-serif`; }, put = (t, x, y, z, wt, col = '--ink', al = 'left') => { font(z, wt); g.fillStyle = v(col); g.textAlign = al; g.fillText(t, x, y); };
   g.fillStyle = v('--bg'); g.fillRect(0, 0, W, H); g.fillStyle = v('--ac'); g.save(); g.translate(72, 86); g.fill(new Path2D('M8 6h13v42h35v10H8z')); g.fill(new Path2D('M26 21h10v22H26zM41 31h8v12h-8z')); g.restore(); put('Ledger', 148, 132, 38, 700); put(S.profile.name || '', W - 80, 132, 32, 500, '--mut', 'right');
   put(String(r.y), 72, 400, 260, 780, '--ac');

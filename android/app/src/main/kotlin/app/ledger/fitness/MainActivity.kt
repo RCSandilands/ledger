@@ -7,6 +7,8 @@ import android.app.NotificationManager
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
@@ -114,6 +116,13 @@ class MainActivity : ComponentActivity() {
             reply(id, ok, if (ok) "true" else "The file could not be saved there.")
         }
     }
+
+    /** Colours the strips behind the clock and the buttons to match the page. */
+    private fun wear(colour: Int, light: Boolean) {
+        (web.parent as? FrameLayout)?.setBackgroundColor(colour); web.setBackgroundColor(colour)
+        WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+    }
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (::web.isInitialized && !gone) js("dispatchEvent(new Event('ledgernight'))") }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(state: Bundle?) {
@@ -231,6 +240,9 @@ class MainActivity : ComponentActivity() {
 
     /** What the pages can call. Only Ledger's own pages are ever loaded here. */
     private inner class Bridge {
+        /** Whether the phone itself is set to dark. */
+        @JavascriptInterface fun night() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        @JavascriptInterface fun look(colour: String, light: Boolean) { val c = runCatching { Color.parseColor(colour) }.getOrNull() ?: return; runOnUiThread { if (!gone) wear(c, light) } }
         @JavascriptInterface fun health(): String = health.state()
         @JavascriptInterface fun askHealth(id: String) = askFor(id, null)
         /** Asks to add one kind: workouts, weight, water or food. */

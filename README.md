@@ -24,6 +24,8 @@ Progress photos live in their own store on the phone (`js/lib/photos.js`). They 
 
 Runs and rides are recorded by `js/lib/recorder.js`. In the Android app a foreground service (`Tracker.kt`) listens to the GPS with the screen off; in a browser the page listens itself and has to stay open. `js/lib/trip.js` and `Trip.kt` hold the same sums, so change both together. `js/lib/route.js` spots a route done before and writes GPX files.
 
+`js/look.js` sets the look (dark, light, black or matching the phone) and text size before anything is drawn; the colours are tokens at the top of `css/app.css`. `js/lib/find.js` lists every page and setting for search, so add new ones there. `js/lib/news.js` holds the version and what changed; keep it in step with `versionName` in `android/app/build.gradle.kts`. `js/lib/fresh.js` finds and applies new versions of the web app.
+
 Programmes, classes and recipes can be handed to another phone as a small `.ledger.json` file (`js/lib/pass.js`). Everything that arrives is checked field by field, and shown before it is added. The week planner and the reminders share one schedule (`js/lib/week.js`). The period log is off by default.
 
 ## Android app

@@ -1,0 +1,33 @@
+// What search knows about: every page, every setting, and how a few typed words are matched to them.
+/** [route, name, tab, other words people might use] */
+export const PLACES = [
+  ['quick', 'What should I train today?', 'Train', 'suggest session generate workout builder'], ['programmes', 'Programmes', 'Train', 'plans splits training plan'], ['find', 'Find my plan', 'Train', 'quiz recommend programme'], ['plan/new', 'Build my own plan', 'Train', 'create custom programme'], ['goal/lift', 'Reach a lift goal', 'Train', 'strength target one rep max bench squat deadlift'], ['programmes/event', 'Train for an event', 'Train', 'race hyrox marathon 10k triathlon'], ['classes', 'Classes', 'Train', 'follow along home hiit pilates stretch'], ['classmake/new', 'Make a class', 'Train', 'create own class'], ['challenges', 'Challenges', 'Train', 'habits weeks'], ['record', 'Record a run or ride', 'Train', 'gps route map walk hike cycle distance'], ['exercises', 'Exercises', 'Train', 'library moves diagrams animations'], ['history', 'Workout history', 'Train', 'past sessions log calendar'], ['routine/new', 'New routine', 'Train', 'template saved session'], ['week', 'Week planner', 'Train', 'calendar schedule plan'],
+  ['food', 'Food diary', 'Food', 'calories today eaten meals'], ['ideas', 'Meal ideas', 'Food', 'what to eat suggestions'], ['recipes', 'Recipes', 'Food', 'cook meals'], ['fridge', 'Use what I have', 'Food', 'fridge ingredients cupboard leftovers'], ['make/new', 'Add my own recipe', 'Food', 'create meal'], ['snap', 'Add a recipe from a photo', 'Food', 'picture camera read label'], ['eat', 'Eating plan', 'Food', 'meal plan diet week'], ['shopping', 'Shopping list', 'Food', 'groceries supermarket'], ['targets', 'Food targets', 'Food', 'calories protein macros goal lose gain weight'], ['trends', 'Food trends', 'Food', 'averages charts calories protein'],
+  ['wellbeing', 'Water, sleep, steps and mood', 'Wellbeing', 'today log weight measurements'], ['ready', 'How ready am I?', 'Wellbeing', 'readiness recovery body battery score'], ['sleep', 'Sleep and heart', 'Wellbeing', 'nights bedtime resting heart rate hrv'], ['calm', 'Breathe', 'Wellbeing', 'breathing relax calm meditate'], ['cycle', 'Period log', 'Wellbeing', 'cycle menstrual'], ['review', 'Your week', 'Wellbeing', 'weekly review summary'],
+  ['progress', 'Overview', 'Progress', 'stats charts insights'], ['progress/strength', 'Strength', 'Progress', 'one rep max lifts records pb'], ['progress/muscles', 'Muscles', 'Progress', 'sets per muscle balance volume'], ['progress/calendar', 'Training calendar', 'Progress', 'days heatmap streak'], ['photos', 'Progress photos', 'Progress', 'pictures before after compare'], ['year', 'Your year', 'Progress', 'story wrapped review'],
+];
+/** [page, spot on that page, name, other words] */
+export const SETTINGS = [
+  ['you', 'name', 'Name', 'profile'], ['you', 'plate', 'Your plate colour', 'accent theme color yellow red blue green'], ['you', 'figure', 'Figure for diagrams', 'male female body man woman'],
+  ['look', 'mode', 'Dark or light', 'appearance theme mode night day black oled colours'], ['look', 'text', 'Text size', 'font bigger larger accessibility'], ['look', 'open', 'Open Ledger on', 'start screen first page home tab'],
+  ['today', 'home', 'Arrange Today', 'home screen order hide sections cards customise layout'],
+  ['training', 'rest', 'Rest between sets', 'timer seconds'], ['training', 'sound', 'Sound when rest ends', 'beep alarm mute'], ['training', 'awake', 'Keep screen on during workouts', 'sleep lock'], ['training', 'effort', 'Ask how hard each set was', 'rir rpe reps left'], ['training', 'plates', 'Plates at your gym', 'weights kg calculator'],
+  ['food', 'show', 'Show calories', 'hide energy'], ['food', 'energy', 'Calories or kilojoules', 'kcal kj energy units'], ['food', 'shop', 'Usual supermarket', 'tesco asda aldi lidl sainsburys shop'],
+  ['goals', 'units', 'Weight and height units', 'kg stone pounds cm feet inches'], ['goals', 'daily', 'Water, steps and sleep goals', 'daily target glass litres'], ['goals', 'cycle', 'Period log', 'cycle menstrual turn on'],
+  ['reminders', 'list', 'Reminders', 'notifications alerts widget'],
+  ['privacy', 'maps', 'Street maps under routes', 'openfreemap run ride'], ['privacy', 'words', 'Privacy', 'data tracking account photos location'],
+  ['data', 'save', 'Save a backup', 'export copy keep safe icloud drive'], ['data', 'restore', 'Restore a backup', 'import new phone move bring back'], ['data', 'text', 'Copy or paste a backup', 'clipboard'], ['data', 'sheet', 'Export a spreadsheet', 'csv excel fitnotes'], ['data', 'shared', 'Open something shared', 'programme recipe from someone'], ['data', 'erase', 'Erase everything', 'delete reset wipe'],
+  ['about', 'new', 'What’s new', 'version changes'], ['about', 'update', 'Check for an update', 'version new latest'], ['about', 'credits', 'Credits', 'licence sources data'], ['about', 'tips', 'Tips', 'help how to guide'],
+];
+const flat = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+export const wordsOf = q => flat(q).split(' ').filter(Boolean);
+/** 0 when a word is missing. Higher when words start the name, then when they are in it at all, then in the other words. */
+export function fit(q, name, more = '') {
+  const n = ' ' + flat(name), m = ' ' + flat(more); if (!q.length) return 0; let t = 0;
+  for (const w of q) { if (n.includes(' ' + w)) t += n.startsWith(' ' + w) ? 6 : 4; else if (m.includes(' ' + w)) t += 2; else if (w.length > 2 && n.includes(w)) t += 1; else return 0; }
+  return t + (flat(name) === q.join(' ') ? 10 : 0) - Math.min(1, n.length / 200);
+}
+export const best = (q, list, name, more = () => '') => { const w = wordsOf(q); return list.map(x => [fit(w, name(x), more(x)), x]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]); };
+/** Today's parts, in the order they come. `off` ones are left out. New parts join at the end of a saved order. */
+export const HOME = [['body', 'Muscle map'], ['train', 'Next session'], ['ready', 'Readiness'], ['rings', 'Rings'], ['challenge', 'Your challenge'], ['week', 'Week planner'], ['run', 'Running plan'], ['year', 'Your year, in December and January'], ['habits', 'Habits'], ['food', 'Food'], ['well', 'Wellbeing']];
+export function homeOf(p) { const all = HOME.map(h => h[0]), l = (p?.home?.order || []).filter((k, i, a) => all.includes(k) && a.indexOf(k) === i); return { order: [...l, ...all.filter(k => !l.includes(k))], off: (p?.home?.off || []).filter(k => all.includes(k)) }; }

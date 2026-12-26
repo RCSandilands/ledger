@@ -50,7 +50,7 @@ function LiveMap() {
 function Trace({ pts, here }) {
   if (!here || pts.length < 2) return html`<div class="rbare"><span class="mut">${here ? 'Your route appears here' : 'Waiting for GPS'}</span></div>`;
   const step = Math.ceil(pts.length / 400), l = pts.filter((_, i) => i % step === 0 || i === pts.length - 1), c = Math.cos(l[0].la * Math.PI / 180), xs = l.map(p => p.lo * c), ys = l.map(p => -p.la), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, k = 260 / Math.max(w, h, 1e-4), X = i => 20 + (xs[i] - x0) * k + (260 - w * k) / 2, Y = i => 20 + (ys[i] - y0) * k + (260 - h * k) / 2, n = l.length - 1;
-  return html`<div class="rbare"><svg viewBox="0 0 300 300" width="100%" height="100%" role="img" aria-label="Your route so far"><path d=${l.map((p, i) => `${i && !p.b ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(i).toFixed(1)}`).join('')} fill="none" stroke="var(--ac)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /><circle cx=${X(n)} cy=${Y(n)} r="8" fill="var(--ac)" stroke="var(--bg)" stroke-width="3" /></svg></div>`;
+  return html`<div class="rbare"><svg viewBox="0 0 300 300" width="100%" height="100%" role="img" aria-label="Your route so far"><path d=${l.map((p, i) => `${i && !p.b ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(i).toFixed(1)}`).join('')} fill="none" stroke="var(--act)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /><circle cx=${X(n)} cy=${Y(n)} r="8" fill="var(--act)" stroke="var(--bg)" stroke-width="3" /></svg></div>`;
 }
 const Big = ({ v, u, n }) => html`<div><b class="num">${v}</b><span>${u ? `${n}, ${u}` : n}</span></div>`;
 /** A black screen with the figures on it, for a phone that has to stay awake in a pocket. */

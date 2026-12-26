@@ -1,4 +1,5 @@
 import { html, render, useStore, useRoute, useEffect, SheetHost, ToastHost, Icon, toast, go } from './ui/kit.js';
+import { follow as watchNew, useUpdate } from './lib/fresh.js';
 import { S, init, subscribe } from './lib/store.js';
 import { Today } from './screens/today.js';
 import { Workout, EditWorkout } from './screens/workout.js';
@@ -7,6 +8,7 @@ import { Progress } from './screens/progress.js';
 import { Exercises, ExercisePage } from './screens/exercises.js';
 import { Routine } from './screens/routines.js';
 import { Settings } from './screens/settings.js';
+import { Search } from './screens/search.js';
 import { Train } from './screens/train.js';
 import { Plan, PlanSetup } from './screens/plan.js';
 import { Food, AddFood } from './screens/food.js';
@@ -42,10 +44,10 @@ import { autoSync, follow } from './screens/sync.js';
 import { Ready } from './screens/body.js';
 import { Watch, MiniBar } from './screens/timer.js';
 const TABS = [['today', 'Today', 'today'], ['train', 'Train', 'dumbbell'], ['food', 'Food', 'food'], ['wellbeing', 'Wellbeing', 'heart'], ['progress', 'Progress', 'progress']];
-const OWN = { workout: 'train', history: 'train', exercise: 'train', exercises: 'train', routine: 'train', plan: 'train', settings: 'today', scan: 'food', add: 'food', eat: 'food', recipes: 'food', recipe: 'food', shopping: 'food', targets: 'food', review: 'wellbeing', trends: 'food', ideas: 'food', fridge: 'food', make: 'food', dish: 'food', year: 'progress', quick: 'train', calm: 'wellbeing', programmes: 'train', programme: 'train', goal: 'train', event: 'train', race: 'train', classes: 'train', class: 'train', challenges: 'train', challenge: 'train', find: 'train', photos: 'progress', week: 'train', cycle: 'wellbeing', classmake: 'train', snap: 'food', sleep: 'wellbeing', devices: 'wellbeing', connections: 'today', record: 'train', ready: 'wellbeing' };
+const OWN = { workout: 'train', history: 'train', exercise: 'train', exercises: 'train', routine: 'train', plan: 'train', settings: 'today', search: 'today', scan: 'food', add: 'food', eat: 'food', recipes: 'food', recipe: 'food', shopping: 'food', targets: 'food', review: 'wellbeing', trends: 'food', ideas: 'food', fridge: 'food', make: 'food', dish: 'food', year: 'progress', quick: 'train', calm: 'wellbeing', programmes: 'train', programme: 'train', goal: 'train', event: 'train', race: 'train', classes: 'train', class: 'train', challenges: 'train', challenge: 'train', find: 'train', photos: 'progress', week: 'train', cycle: 'wellbeing', classmake: 'train', snap: 'food', sleep: 'wellbeing', devices: 'wellbeing', connections: 'today', record: 'train', ready: 'wellbeing' };
 const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s : undefined;
 const PAGES = {
-  today: () => html`<${Today} />`, train: () => html`<${Train} />`, history: () => html`<${History} />`, exercises: () => html`<${Exercises} />`, settings: () => html`<${Settings} />`, targets: () => html`<${Targets} />`, recipes: () => html`<${Recipes} />`, shopping: () => html`<${Shopping} />`,
+  today: () => html`<${Today} />`, train: () => html`<${Train} />`, history: () => html`<${History} />`, exercises: () => html`<${Exercises} />`, settings: (b, c) => html`<${Settings} key=${b} page=${b} hit=${c} />`, search: () => html`<${Search} />`, targets: () => html`<${Targets} />`, recipes: () => html`<${Recipes} />`, shopping: () => html`<${Shopping} />`,
   workout: b => b ? html`<${WorkoutView} key=${b} id=${b} />` : html`<${Workout} />`, done: b => html`<${WorkoutView} key=${b} id=${b} done />`, edit: () => html`<${EditWorkout} />`, progress: (b, c) => html`<${Progress} tab=${b} arg=${c} />`, exercise: b => html`<${ExercisePage} key=${b} id=${b} />`, routine: b => html`<${Routine} key=${b} id=${b} />`,
   quick: () => html`<${Quick} />`, calm: () => html`<${Calm} />`, programmes: b => html`<${Programmes} key=${b} tag=${b} />`, programme: (b, c, d) => html`<${Programme} key=${b} id=${b} days=${c} place=${d} />`, classes: b => html`<${Classes} key=${b} kind=${b} />`, class: b => html`<${ClassPage} key=${b} id=${b} />`, live: () => html`<${Live} />`, challenges: () => html`<${Challenges} />`, challenge: b => html`<${Challenge} key=${b} id=${b} />`, find: () => html`<${Finder} />`, photos: () => html`<${Photos} />`, week: b => html`<${Week} key=${b} date=${isDate(b)} />`, cycle: () => html`<${Cycle} />`, classmake: (b, c) => html`<${ClassMaker} key=${b + c} id=${b} from=${c} />`, goal: (b, c) => html`<${GoalSetup} key=${b} kind=${b} id=${c} />`, running: () => html`<${Running} />`, record: () => html`<${Record} />`, event: b => html`<${EventSetup} key=${b} id=${b} />`, race: b => html`<${RaceTool} key=${b} pid=${b} />`, racing: () => html`<${Racing} />`,
   ideas: (b, c) => html`<${Ideas} key=${b + c} date=${isDate(b)} meal=${c} />`, fridge: () => html`<${Fridge} />`, make: b => html`<${Maker} key=${b} id=${b} />`, dish: (b, c, d) => html`<${Mine} key=${b} id=${b} date=${isDate(c)} meal=${d} />`, cook: (b, c, d) => html`<${Cook} key=${b} id=${b} x=${c} people=${d} />`,
@@ -54,20 +56,18 @@ const PAGES = {
 };
 function App() {
   useStore(); const r = useRoute(), [a, ...rest] = r.split('/').map(decodeURIComponent), p = S.profile;
-  useEffect(() => { document.documentElement.dataset.accent = p?.accent || 'yellow'; }, [p?.accent]); useEffect(() => { document.documentElement.dataset.area = OWN[a] || a || 'today'; }, [a]);
+  useEffect(() => { document.documentElement.dataset.accent = p?.accent || 'yellow'; }, [p?.accent]); useEffect(() => { if (p) globalThis.ledgerLook?.(p); }, [p?.mode, p?.text]); useEffect(() => { document.documentElement.dataset.area = OWN[a] || a || 'today'; }, [a]);
   if (!S.ready) return null;
   if (!p) return html`<${Welcome} /><${SheetHost} /><${ToastHost} />`;
   const live = a === 'workout' && !rest[0], solo = live || a === 'edit' || a === 'done' || a === 'year' || a === 'calm' || a === 'cook' || a === 'running' || (a === 'record' && S.gps && !S.gps.guide) || a === 'racing' || a === 'live', view = (PAGES[a] || PAGES.today)(...rest);
   const on = OWN[a] || a;
-  return html`<${Watch} /><${RunWatch} /><${ClassWatch} /><${BeatWatch} /><${GpsWatch} />${view}${!solo && html`<div class="dock"><${MiniBar} /><${RunBar} /><${RecBar} /><${RaceBar} /><${ClassBar} /><nav aria-label="Main">${TABS.map(([k, t, i]) => html`<a href=${'#/' + k} aria-current=${on === k ? 'page' : undefined}><${Icon} n=${i} /><span>${t}</span></a>`)}</nav></div>`}<${SheetHost} /><${ToastHost} />`;
+  return html`<${Watch} /><${RunWatch} /><${ClassWatch} /><${BeatWatch} /><${GpsWatch} />${view}${!solo && html`<div class="dock"><${MiniBar} /><${RunBar} /><${RecBar} /><${RaceBar} /><${ClassBar} /><nav aria-label="Main">${TABS.map(([k, t, i]) => html`<a href=${'#/' + k} aria-current=${on === k ? 'page' : undefined} onClick=${e => { if (r === k) { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } }}><${Icon} n=${i} /><span>${t}</span></a>`)}</nav></div>`}<${SheetHost} /><${ToastHost} />`;
 }
-init().then(() => render(html`<${App} />`, document.getElementById('app'))).then(() => { subscribe(syncPhone); syncPhone(); listen(); follow(); return autoSync(); }).catch(e => { console.error(e); document.getElementById('app').innerHTML = '<div class="empty"><h2>Ledger could not open its storage</h2><p>Private browsing blocks it. Open Ledger in a normal window, or restart your phone if it is low on space.</p></div>'; });
+init().then(() => { const o = S.profile?.open; if (!location.hash && o && TABS.some(t => t[0] === o)) history.replaceState(history.state, '', '#/' + o); render(html`<${App} />`, document.getElementById('app')); }).then(() => { subscribe(syncPhone); syncPhone(); listen(); follow(); return autoSync(); }).catch(e => { console.error(e); document.getElementById('app').innerHTML = '<div class="empty"><h2>Ledger could not open its storage</h2><p>Private browsing blocks it. Open Ledger in a normal window, or restart your phone if it is low on space.</p></div>'; });
 // Some hosts, claude.ai among them, run pages in a frame where this is refused. The app works without it.
 if (!globalThis.claude && !globalThis.LedgerNative) try { if ('serviceWorker' in navigator) offline(); } catch {}
 function offline() {
-  const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('./sw.js').then(reg => reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) toast('A new version is ready.', { action: 'Update', run: () => w.postMessage('activate') }); }); })).catch(() => {});
+  watchNew(() => toast('A new version is ready.', { action: 'Update', run: useUpdate, ms: 20000 })).catch(() => {});
   // Once the app is up, fetch the big files (diagrams, food lists, scanner) so they work with no signal.
   navigator.serviceWorker.ready.then(reg => setTimeout(() => { if (!navigator.connection?.saveData) reg.active?.postMessage('warm'); }, 4000));
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); });
 }

@@ -8,7 +8,7 @@ export function Figure({ view, levels = {}, figure, onPick, picked }) {
   return html`<svg class="fig" viewBox=${b.vb} role="img" aria-label=${`${view === 'front' ? 'Front' : 'Back'} of body. ${Object.entries(levels).filter(([k, v]) => v > 0 && b.parts[k]).map(([k]) => MUSCLES[k]).join(', ') || 'Nothing highlighted'}`}>
     ${Object.entries(b.parts).map(([k, d]) => {
       const m = MUSCLES[k], v = m ? levels[k] || 0 : 0;
-      return html`<path key=${k} d=${d} class=${(m ? 'mus' : 'skin') + (picked === k ? ' picked' : '')} style=${v > 0 ? `fill:color-mix(in oklab, var(--ac) ${Math.round(22 + 78 * Math.min(1, v))}%, var(--mus))` : ''} onClick=${m && onPick ? () => onPick(k) : undefined} />`;
+      return html`<path key=${k} d=${d} class=${(m ? 'mus' : 'skin') + (picked === k ? ' picked' : '')} style=${v > 0 ? `fill:color-mix(in oklab, var(--hot) ${Math.round(22 + 78 * Math.min(1, v))}%, var(--mus))` : ''} onClick=${m && onPick ? () => onPick(k) : undefined} />`;
     })}</svg>`;
 }
 export const BodyPair = p => html`<div class="pair"><${Figure} view="front" ...${p} /><${Figure} view="back" ...${p} /></div>`;

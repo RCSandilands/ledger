@@ -30,7 +30,7 @@ export function LineChart({ points: raw, unit = '', height = 210, best, goal, la
       <text class="tick" x=${L} y=${H - 5}>${fMonthShort(points[0].date)}</text><text class="tick" x=${W - R} y=${H - 5} text-anchor="end">${fMonthShort(last.date)}</text>
       ${best && best <= hi && best >= lo && best > peak.v ? html`<g><line class="ref" x1=${L} x2=${W - R} y1=${Y(best)} y2=${Y(best)} /></g>` : ''}
       ${goal > 0 && html`<g><line class="refgoal" x1=${L} x2=${W - R} y1=${Y(goal)} y2=${Y(goal)} /><text class="lab halo" x=${L + 4} y=${Y(goal) - 6}>${`Goal ${Math.round(goal * 10) / 10}${unit}`}</text></g>`}
-      <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--ac)" stop-opacity=".34" /><stop offset="1" stop-color="var(--ac)" stop-opacity="0" /></linearGradient></defs>${path.split('M').filter(Boolean).filter(s => s.includes('L')).map(s => html`<path fill="url(#fade)" d=${`M${s}L${s.split('L').at(-1).split(' ')[0]} ${H - B}L${s.split(' ')[0]} ${H - B}Z`} />`)}
+      <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hot)" stop-opacity=".34" /><stop offset="1" stop-color="var(--hot)" stop-opacity="0" /></linearGradient></defs>${path.split('M').filter(Boolean).filter(s => s.includes('L')).map(s => html`<path fill="url(#fade)" d=${`M${s}L${s.split('L').at(-1).split(' ')[0]} ${H - B}L${s.split(' ')[0]} ${H - B}Z`} />`)}
       <path class="ln" d=${path} style=${points.length > 120 ? 'stroke-width:1.5' : ''} />
       ${points.length <= 40 && points.map(p => html`<circle class="pt" cx=${X(p.date)} cy=${Y(p.v)} r="3" />`)}
       <circle class="dot" cx=${px} cy=${Y(peak.v)} r="5" /><text class="lab" x=${px} y=${Y(peak.v) - 9} text-anchor=${anchor}>${Math.round(peak.v * 10) / 10}${unit}</text>
@@ -55,7 +55,7 @@ export function YearGrid({ year, counts, onPick }) {
   const [ref, W] = useWidth(), [at, setAt] = useState(null), start = weekStart(`${year}-01-01`), last = `${year}-12-31`, n = Math.floor((toDay(last) - toDay(start)) / 7) + 1, c = (W - 2) / n, g = c > 9 ? 2 : 1, cells = [];
   const max = 30;
   for (let i = 0; i < n * 7; i++) { const d = addDays(start, i); if (d < `${year}-01-01` || d > last) continue; const v = counts.get(d) || 0, col = Math.floor(i / 7), row = i % 7;
-    cells.push(html`<rect key=${d} x=${col * c} y=${14 + row * c} width=${c - g} height=${c - g} rx=${Math.min(2, c / 4)} class="cell" style=${v ? `fill:color-mix(in oklab, var(--ac) ${Math.round(35 + 65 * Math.min(1, v / max))}%, var(--s2))` : ''} />`); }
+    cells.push(html`<rect key=${d} x=${col * c} y=${14 + row * c} width=${c - g} height=${c - g} rx=${Math.min(2, c / 4)} class="cell" style=${v ? `fill:color-mix(in oklab, var(--hot) ${Math.round(35 + 65 * Math.min(1, v / max))}%, var(--s2))` : ''} />`); }
   const pick = e => { const r = ref.current.querySelector('svg').getBoundingClientRect(), d = addDays(start, Math.floor((e.clientX - r.left) / c) * 7 + Math.floor((e.clientY - r.top - 14) / c)); setAt(d.startsWith(String(year)) ? d : null); };
   const v = at ? counts.get(at) || 0 : 0;
   return html`<div class="chart" ref=${ref}><div class="readout">${at ? html`<b>${v ? `${v} ${v === 1 ? 'set' : 'sets'}` : 'Rest'}</b> ${fFull(at)}${v ? html` <button class="link" onClick=${() => onPick(at)}>Open</button>` : ''}` : html`<span>Each square is a day; brighter means more sets.</span>`}</div>

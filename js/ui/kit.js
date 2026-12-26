@@ -13,10 +13,11 @@ const I = {
   more: 'M5 12h.01M12 12h.01M19 12h.01', timer: 'M12 6a8 8 0 100 16 8 8 0 000-16zM12 10v4l2 2M9 2h6', trophy: 'M7 4h10v6a5 5 0 01-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v5M8 20h8',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14', edit: 'M4 20l1-5L16 4l4 4L9 19z', share: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8', repeat: 'M4 11V9a3 3 0 013-3h12M16 3l3 3-3 3M20 13v2a3 3 0 01-3 3H5M8 21l-3-3 3-3',
   camera: 'M4 7h3.500l1.500-2.500h6L16.500 7H20a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1zM12 9a4 4 0 100 8 4 4 0 000-8z', watch: 'M12 6a6 6 0 100 12 6 6 0 000-12zM9 6.800L9.500 3h5l.5 3.800M9 17.200l.5 3.800h5l.5-3.800M12 9.500V12l1.800 1.200', play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', food: 'M7 3v7a3 3 0 006 0V3M10 13v8M10 3v5M18 21v-7h-2V7c0-2.500 1-4 2-4z', heart: 'M12 20S4 15 4 9a4 4 0 018-1.500A4 4 0 0120 9c0 6-8 11-8 11z', scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8v8M12 8v8M16 8v8', drop: 'M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z', moon: 'M20 14A8 8 0 1110 4a6.500 6.500 0 0010 10z', shoe: 'M3 7v9h18c0-3-3-3.500-5-4.500S12 7 12 7c-2 2-6 2-9 0zM3 19h18', smile: 'M12 3a9 9 0 100 18 9 9 0 000-18zM8.500 14a4 4 0 007 0M9 9.500h.01M15 9.500h.01', basket: 'M3 10h18l-2 10H5zM8 10l3-6M16 10l-3-6', tape: 'M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3', book: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14', star: 'M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z', torch: 'M8 3h8v4l-2 3v11h-4V10L8 7zM8 7h8', chef: 'M7 21h10v-6a4 4 0 10-1-8 4.500 4.500 0 00-8 0 4 4 0 10-1 8zM7 17h10',
+  user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-4 4-6 8-6s8 2 8 6', bell: 'M6 17v-6a6 6 0 0112 0v6l2 2H4zM10 21.500h4', text: 'M4 7V5h16v2M12 5v14M9 19h6', lock: 'M6 11h12v10H6zM8.500 11V8a3.500 3.500 0 017 0v3', half: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 3v18M12 8l6 0M12 12h9M12 16l6 0', info: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 11v6M12 7.500h.01', save: 'M12 3v11M8 10l4 4 4-4M5 15v5h14v-5',
   up: 'M12 19V5M6 11l6-6 6 6', note: 'M5 4h14v12l-4 4H5zM15 20v-4h4M8 9h8M8 13h5', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', scale: 'M4 4h16v16H4zM8 9a6 6 0 018 0l-2.5 3h-3z', swap: 'M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4', cal: 'M4 6h16v15H4zM4 11h16M8 3v5M16 3v5',
 };
 export const Icon = ({ n, s = 22 }) => html`<svg class="ic" width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=${n === 'more' ? 3 : 1.9} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${I[n]} /></svg>`;
-export const Mark = ({ s = 28 }) => html`<svg width=${s} height=${s} viewBox="0 0 64 64" aria-hidden="true"><path fill="var(--ac)" d="M8 6h13v42h35v10H8z"/><path fill="var(--ac)" d="M26 21h10v22H26zM41 31h8v12h-8z"/></svg>`;
+export const Mark = ({ s = 28 }) => html`<svg width=${s} height=${s} viewBox="0 0 64 64" aria-hidden="true"><path fill="var(--hot)" d="M8 6h13v42h35v10H8z"/><path fill="var(--hot)" d="M26 21h10v22H26zM41 31h8v12h-8z"/></svg>`;
 
 /* ---------- navigation: hash routes, plus sheets that the phone's back button closes ---------- */
 export const route = () => location.hash.replace(/^#\/?/, '') || 'today';
@@ -36,10 +37,18 @@ window.addEventListener('popstate', () => {
   sheets = sheets.slice(0, sheets.length - (closing || 1)); closing = 0; redraw();
   const run = after; after = []; run.forEach(f => f());
 });
+// Going back returns to the place on the page you left. Each history entry gets a number, and each number its scroll position.
+const spots = new Map(); let here = 0, count = Date.now(), aim = 0, turn = 0;
+const mark = () => { here = history.state?.k; if (!here) history.replaceState({ ...history.state, k: here = ++count }, ''); };
+try { history.scrollRestoration = 'manual'; } catch {}
+addEventListener('scroll', () => { if (!sheets.length) spots.set(here, scrollY); }, { passive: true });
+addEventListener('touchstart', () => { turn++; }, { passive: true });
+function settle() { const id = ++turn, y = aim; let n = 0; const f = () => { if (id !== turn) return; window.scrollTo(0, y); if (Math.abs(scrollY - y) > 2 && ++n < 12) setTimeout(f, 50); }; f(); }
 export function useRoute() {
-  const [r, set] = useState(route()); 
-  useEffect(() => { const f = () => { const n = route(); set(o => { if (o !== n) window.scrollTo(0, 0); return n; }); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  return r;
+  const [r, set] = useState(() => { mark(); return { r: route() }; });
+  useEffect(() => { const f = () => { mark(); aim = spots.get(here) || 0; set({ r: route() }); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useLayoutEffect(settle, [r]);
+  return r.r;
 }
 function Sheet({ s, top }) {
   const ref = useRef();
@@ -53,9 +62,9 @@ export function SheetHost() {
   useEffect(() => { document.documentElement.classList.toggle('locked', sheets.length > 0); });
   return sheets.map((s, i) => html`<${Sheet} key=${s.key} s=${s} top=${i === sheets.length - 1} />`);
 }
-export function toast(text, { action, run, big, ms = 2800 } = {}) {
+export function toast(text, { action, run, big, ms = action ? 7000 : 2800 } = {}) {
   const t = { text, action, run, big, key: Math.random() }; toasts = [...toasts.filter(x => x.text !== text && x.big).slice(-1), t]; redrawToasts();
-  setTimeout(() => { toasts = toasts.filter(x => x !== t); redrawToasts(); }, action ? 7000 : ms);
+  setTimeout(() => { toasts = toasts.filter(x => x !== t); redrawToasts(); }, ms);
 }
 export function ToastHost() {
   const [, f] = useState(0); redrawToasts = () => f(n => n + 1); const ref = useRef();

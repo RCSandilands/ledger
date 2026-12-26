@@ -18,7 +18,7 @@ export const E = v => `${energy(v, eUnit(S.profile))} ${eUnit(S.profile)}`;
 export function Balance({ items, compact, date = today() }) {
   const t = targetFor(date), n = totals(items), left = t ? t.kcal - n[0] : 0, over = left < 0, u = eUnit(S.profile);
   const macro = [['Protein', n[6], t?.prot], ['Carbs', n[3], t?.carb], ['Fat', n[1], t?.fat]];
-  const kc = [n[6] * 4, n[3] * 4, n[1] * 9], sum = kc.reduce((a, b) => a + b, 0), rest = Math.max(0, (t ? t.kcal : Math.max(2000, sum)) - sum), K = ['prot', 'carb', 'fat'], rows = [...macro.map(([name, v], i) => ({ k: K[i], name, v: kc[i], text: `${nz(v)} grams`, col: MACRO[K[i]] })), { k: 'left', name: 'Left', v: rest, text: '', col: '#2E403A' }];
+  const kc = [n[6] * 4, n[3] * 4, n[1] * 9], sum = kc.reduce((a, b) => a + b, 0), rest = Math.max(0, (t ? t.kcal : Math.max(2000, sum)) - sum), K = ['prot', 'carb', 'fat'], rows = [...macro.map(([name, v], i) => ({ k: K[i], name, v: kc[i], text: `${nz(v)} grams`, col: MACRO[K[i]] })), { k: 'left', name: 'Left', v: rest, text: '', col: 'var(--line)' }];
   return html`<div class="bal"><div class="balx"><${Donut} rows=${rows} size=${compact ? 122 : 136} big=${shown() ? energy(t ? Math.abs(left) : n[0], u) : nz(n[6])} small=${shown() ? t ? over ? `${u} over` : `${u} left` : `${u} today` : 'g protein'} /><div class="mac">${macro.map(([k, v, of], i) => html`<div><span class="mt-h"><i style=${`background:${MACRO[K[i]]}`}></i><span>${k}</span><b>${nz(v)}<small>${of ? ` of ${of} g` : ' g'}</small></b></span><span class="meter" role="img" aria-label=${of ? `${k}, ${nz(v)} of ${of} grams` : `${k}, ${nz(v)} grams`}><i style=${`width:${of ? Math.min(100, v / of * 100) : 0}%;background:${MACRO[K[i]]}`}></i></span></div>`)}</div></div>
     ${!compact && html`<${DayKind} date=${date} />${shown() && t && html`<p class="note flush baleat">${energy(n[0], u)} of ${energy(t.kcal, u)} ${u} eaten</p><${Parts} items=${items} t=${t} />`}<div class="bal-x"><span><b>${veg(items)}</b> of 5 a day</span><span><b>${g1(n[5])} g</b> fibre</span><span><b>${g1(n[7])} g</b> salt</span></div>`}</div>`;
 }
@@ -73,6 +73,8 @@ function MealMenu({ date, m }) {
 }
 /* ---------- adding ---------- */
 let keep = { q: '', shop: null };
+/** Opens the food search with something already typed. */
+export const lookFor = q => { keep.q = q; };
 export function AddFood({ date = today(), meal: m0 }) {
   useStore(); const [q, setQ] = useState(keep.q), [shop, setShop] = useState(keep.shop ?? S.profile.shop ?? null), [res, setRes] = useState(null), [err, setErr] = useState(''), [meal, setMeal] = useState(m0 || mealNow()), [added, setAdded] = useState(0), turn = useRef(0); keep = { q, shop };
   useEffect(() => () => { keep.q = ''; }, []); const pick = (f, g) => openFood(f, { date, meal, g }), typed = q.trim();
