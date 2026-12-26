@@ -83,7 +83,7 @@ class Tracker : Service() {
         super.onCreate()
         ears = Ears(this) { f, v ->
             val p = if (at(this) > 0 && f.t >= at(this) - 1000) calm.next(Fix(f.t, f.la, f.lo, f.al, f.ac, broken), v) else null
-            if (p != null) { val n = trip.laps.size; if (trip.take(p)) { broken = false; keep(this, p); if (trip.laps.size > n) lap(trip.laps.size, trip.laps.last()) } }
+            if (p != null) { val n = trip.laps.size; val was = trip.d; if (trip.take(p)) { broken = false; keep(this, p); tell(trip.calls(was, n, prefs(this).getFloat("goal", 0f).toDouble())) } }
             if (System.currentTimeMillis() - drawn > 4000) show()
         }
     }
@@ -105,12 +105,9 @@ class Tracker : Service() {
 
     private fun speaks() = prefs(this).getBoolean("voice", true)
     private fun quiet() { focus?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }; focus = null }
-    /** Says each kilometre, turning music down while it does. */
-    private fun lap(n: Int, secs: Double) {
-        if (!speaks() || voice == null) return
-        val ride = prefs(this).getString("kind", "") == "ride"; if (ride && n % 5 != 0) return
-        val s = secs.roundToInt(); fun many(k: Int, w: String) = "$k $w${if (k == 1) "" else "s"}"
-        val said = if (ride) "$n kilometres. Average ${(trip.d / trip.m * 3.6).roundToInt()} kilometres an hour." else "Kilometre $n. " + listOfNotNull(if (s >= 60) many(s / 60, "minute") else null, if (s % 60 > 0) many(s % 60, "second") else null).joinToString(" ") + "."
+    /** Says each kilometre and how a goal is going, turning music down while it does. */
+    private fun tell(said: String) {
+        if (said.isEmpty() || !speaks() || voice == null) return
         val how = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
         quiet(); focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(how).build().also { getSystemService(AudioManager::class.java).requestAudioFocus(it) }
         voice?.setAudioAttributes(how); if (voice?.speak(said, TextToSpeech.QUEUE_FLUSH, null, "km") != TextToSpeech.SUCCESS) quiet()
@@ -145,7 +142,7 @@ class Tracker : Service() {
 
         fun allowed(c: Context) = c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         fun begin(c: Context, o: JSONObject) {
-            val e = prefs(c).edit().putBoolean("on", true).putString("id", o.getString("id")).putString("kind", o.getString("kind")).putBoolean("guide", o.optBoolean("guide"))
+            val e = prefs(c).edit().putBoolean("on", true).putString("id", o.getString("id")).putString("kind", o.getString("kind")).putBoolean("guide", o.optBoolean("guide")).putFloat("goal", o.optDouble("goal", 0.0).toFloat())
             if (o.has("voice")) e.putBoolean("voice", o.getBoolean("voice"))
             if (!o.optBoolean("keep")) { synchronized(this) { file(c).delete(); list = null }; e.putLong("at", System.currentTimeMillis()).putFloat("base", 0f) }
             e.commit(); ContextCompat.startForegroundService(c, Intent(c, Tracker::class.java))

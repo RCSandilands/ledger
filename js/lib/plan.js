@@ -109,9 +109,11 @@ export function prescribe(x, it, p, w, sessions = [], mine = new Map(), now) {
   if (!last) return { sets: all(0, it.lo), why: bw ? 'First time. Do as many clean reps as you can, leaving a few spare.' : 'First time. Pick a weight you could lift about 3 more times.' };
   if (bw) { const best = Math.max(...(ours || last).sets.map(s => s.r)); return { sets: all(0, easy ? Math.max(3, Math.round(best * .7)) : Math.max(3, Math.min(best + (ours ? 1 : 0), 30))), why: ours && !easy ? 'One more rep than last time.' : '' }; }
   if (ours && gap <= 28) {
-    const top = ours.top, S = ours.sets.filter(s => s.w >= top * .95), reps = S.map(s => s.r), low = Math.min(...reps), full = S.length >= Math.min(it.sets, 3);
+    const top = ours.top, S = ours.sets.filter(s => s.w >= top * .95), reps = S.map(s => s.r), low = Math.min(...reps), full = S.length >= Math.min(it.sets, 3), said = S.map(s => s.left).filter(v => v != null), room = said.length === S.length ? Math.min(...said) : -1;
     if (full && low >= it.hi) return lift(top + big, `Up from ${top} kg. You hit the top of the range last time.`);
+    if (full && low >= it.lo && room > inReserve(p, mine.get(ours.wid))) return lift(top + step, `Up from ${top} kg. You had ${room > 3 ? '4 or more' : room} left on every set.`);
     if (reps.reduce((a, b) => a + b, 0) / reps.length < it.lo - 1) return lift(roundTo(Math.max(step, top * .95), step), `Down from ${top} kg, so you can reach ${it.lo} reps.`);
+    if (said.at(-1) === 0 && !easy) return { ...lift(top, `Same weight and reps as last time, as your last set took everything.`), sets: all(top, Math.min(it.hi, Math.max(it.lo, low))) };
     return { ...lift(top, `Same weight as last time. Beat ${low} ${low === 1 ? 'rep' : 'reps'} on every set.`), sets: all(easy ? roundTo(top * .9, step) : top, easy ? it.lo : Math.min(it.hi, Math.max(it.lo, low + 1))) };
   }
   const recent = sessions.filter(s => daysBetween(s.date, now) <= 75), pool = recent.length ? recent : sessions.filter(s => daysBetween(s.date, now) <= 400), best = Math.max(0, ...(pool.length ? pool : [last]).map(s => s.e1rm));

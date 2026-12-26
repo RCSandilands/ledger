@@ -49,6 +49,10 @@ export function nextUp(x, sessions, now) {
   if (gap > 35) { const f = gap > 180 ? .75 : gap > 90 ? .8 : .9; return { w: Math.max(BAR[x.equip] || step, Math.floor(top * f / step) * step), r: Math.max(5, Math.min(low, 12)), why: `Lighter than last time’s ${top} kg, as it has been ${gap > 700 ? `${Math.round(gap / 365)} years` : gap > 70 ? `${Math.round(gap / 30)} months` : `${Math.round(gap / 7)} weeks`}.` }; }
   // Which range this person works in, judged by their recent top sets of this exercise.
   const usual = sessions.slice(-8).flatMap(s => s.sets.filter(q => q.w >= s.top * .98).map(q => q.r)).sort((a, b) => a - b), mid = usual[usual.length >> 1], [lo, hi] = BANDS.find(b => mid <= b[1]) || BANDS[3];
+  // What was said about effort beats counting reps: plenty left means the weight is light, nothing left means it is enough for now.
+  const said = S.map(s => s.left).filter(v => v != null), room = said.length === S.length ? Math.min(...said) : null;
+  if (room >= 4 && low >= lo) return { w: top + step, r: Math.max(lo, low - 1), why: `You had 4 or more left on every set at ${top} kg.` };
+  if (said.at(-1) === 0 && low < hi) return { w: top, r: low, why: `Your last set at ${top} kg took everything. Match it before you add more.` };
   if (low >= hi) return { w: top + step, r: Math.max(lo, hi - 2), why: `You got ${low} or more on every set at ${top} kg.` };
   return { w: top, r: low + 1, why: `Last time your lowest set at ${top} kg was ${low}. Beat it.` };
 }

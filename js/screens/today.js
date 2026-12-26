@@ -1,7 +1,7 @@
 import { html, useState, useStore, Icon, Mark, Sec, Seg, go } from '../ui/kit.js';
 import { S, exMap, eaten, activePlan, activeRun, activeEvent } from '../lib/store.js';
 import { today, fLong, ago, addDays, daysBetween } from '../lib/dates.js';
-import { muscleSets } from '../lib/stats.js';
+import { muscleSets, many } from '../lib/stats.js';
 import { mealNow } from '../lib/food.js';
 import { BodyPair, Scale } from '../ui/bodymap.js';
 import { begin } from './common.js';
@@ -30,7 +30,7 @@ export function Today() {
     ${ev && !S.active && html`<${NextEvent} p=${ev} />`}<${ReadyCard} /><${DayRings} now=${now} /><${ChallengeCard} />
     ${S.days[now]?.todo && html`<section class="card todos"><h2>Also today</h2><${Todos} d=${now} /></section>`}<button class="card linkcard" onClick=${() => go('week')}><span class="lk"><${Icon} n="cal" /></span><span class="grow"><h2>Week planner</h2><span class="mut">Training, meals and notes, day by day</span></span><${Icon} n="next" /></button>
     ${run && (ran ? html`<button class="card linkcard" onClick=${() => go('workout/' + ran.id)}><span class="tickd"><${Icon} n="check" /></span><span class="grow"><h2>Run done</h2><span class="mut">See how it went</span></span><${Icon} n="next" /></button>` : html`<${NextRun} p=${run} />`)}
-    ${stale && html`<div class="banner"><span>${p.lastBackup ? (p.sinceBackup ? `${p.sinceBackup} workouts since your last backup.` : 'It is a while since your last backup.') : 'Your log is only on this phone.'} Save a copy somewhere safe.</span><button onClick=${backupNow}>Back up</button></div>`}
+    ${stale && html`<div class="banner"><span>${p.lastBackup ? (p.sinceBackup ? `${many(p.sinceBackup, 'workout')} since your last backup.` : 'It is a while since your last backup.') : 'Your log is only on this phone.'} Save a copy somewhere safe.</span><button onClick=${backupNow}>Back up</button></div>`}
     ${+now.slice(5, 7) === 12 || +now.slice(5, 7) === 1 ? html`<${YearCard} />` : ''}
     <${Habits} now=${now} />
     <${Sec} title="Food" right=${html`<button class="link" onClick=${() => go('food')}>Diary</button>`}><button class="balb" aria-label="Open today’s food diary" onClick=${() => go('food')}><${Balance} items=${items} compact /></button>

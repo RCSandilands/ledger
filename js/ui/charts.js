@@ -58,7 +58,7 @@ export function YearGrid({ year, counts, onPick }) {
     cells.push(html`<rect key=${d} x=${col * c} y=${14 + row * c} width=${c - g} height=${c - g} rx=${Math.min(2, c / 4)} class="cell" style=${v ? `fill:color-mix(in oklab, var(--ac) ${Math.round(35 + 65 * Math.min(1, v / max))}%, var(--s2))` : ''} />`); }
   const pick = e => { const r = ref.current.querySelector('svg').getBoundingClientRect(), d = addDays(start, Math.floor((e.clientX - r.left) / c) * 7 + Math.floor((e.clientY - r.top - 14) / c)); setAt(d.startsWith(String(year)) ? d : null); };
   const v = at ? counts.get(at) || 0 : 0;
-  return html`<div class="chart" ref=${ref}><div class="readout">${at ? html`<b>${v ? `${v} sets` : 'Rest'}</b> ${fFull(at)}${v ? html` <button class="link" onClick=${() => onPick(at)}>Open</button>` : ''}` : html`<span>Each square is a day; brighter means more sets.</span>`}</div>
+  return html`<div class="chart" ref=${ref}><div class="readout">${at ? html`<b>${v ? `${v} ${v === 1 ? 'set' : 'sets'}` : 'Rest'}</b> ${fFull(at)}${v ? html` <button class="link" onClick=${() => onPick(at)}>Open</button>` : ''}` : html`<span>Each square is a day; brighter means more sets.</span>`}</div>
     <svg width=${W} height=${16 + 7 * c} role="img" aria-label=${`Training days in ${year}: ${[...counts.keys()].filter(d => d.startsWith(String(year))).length}`} onClick=${pick}>
     ${[...'JFMAMJJASOND'].map((m, i) => html`<text class="tick sm" x=${Math.floor((toDay(`${year}-${String(i + 1).padStart(2, '0')}-01`) - toDay(start)) / 7) * c} y="9">${m}</text>`)}${cells}
     ${at && html`<rect class="cellsel" x=${Math.floor((toDay(at) - toDay(start)) / 7) * c - 1} y=${13 + ((toDay(at) - toDay(start)) % 7) * c} width=${c - g + 2} height=${c - g + 2} rx="2" />`}</svg></div>`;

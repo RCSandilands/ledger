@@ -1,5 +1,5 @@
 // A run, ride or walk that came with its route: where it went on a street map, pace, height and heart rate along the way, each kilometre, and the fastest stretches.
-import { html, useState, useEffect, useRef, useStore, Sec, Seg, Icon, openSheet, closeSheet, toast } from '../ui/kit.js';
+import { html, useState, useEffect, useRef, useStore, Sec, Seg, Icon, openSheet, closeSheet, toast, go, sendFile } from '../ui/kit.js';
 import { S, saveWorkout, saveProfile } from '../lib/store.js';
 import { native } from '../lib/native.js';
 import { drawMap } from '../ui/map.js';
@@ -7,10 +7,10 @@ import { trackOf } from '../lib/tracks.js';
 import { ZONES, zoneOf, topRate } from '../lib/health.js';
 import { hearts, bandsOf } from '../lib/route.js';
 import { choose } from './bring.js';
-import { clock } from '../lib/dates.js';
+import { clock, fDayMonth } from '../lib/dates.js';
 import { useWidth, niceTicks } from '../ui/charts.js';
 import { COL } from '../ui/viz.js';
-import { speeds, stretches, bestOf } from '../lib/route.js';
+import { speeds, stretches, bestOf, repeats, toGpx } from '../lib/route.js';
 const RAMP = ['#2E6DB0', '#3987E5', '#6BA8F0', '#A3CBF8', '#E3F0FF'], HILL = ['#1B7A5A', '#199E70', '#4FC79A', '#93E0C2', '#D9F7EA'], wheels = w => w.watch === 'bike' || w.entries[0]?.ex === 'cycling (outdoor)';
 export const paceText = (kmh, bike) => bike ? `${kmh.toFixed(1)} km/h` : kmh > 1.5 ? `${clock(Math.round(3600 / kmh))} a km` : 'Standing still';
 function Shape({ t, col, at, W }) {
@@ -60,7 +60,13 @@ export function Route({ w }) {
   return html`<${Sec} title=${t.xy ? 'Route' : 'Along the way'} right=${t.o && html`<button class="link" onClick=${() => openSheet(() => html`<${BigMap} w=${w} v=${v} hr=${hr} marks=${marks} bike=${bike} first=${what} />`, { full: true, label: 'Map of the route' })}>Full screen</button>`}><div class="pad-x">
       <div class="route" ref=${ref}>${t.xy && html`<${MapBox} w=${w} col=${colours(t, v, hr, what)} said=${what} marks=${marks} at=${at} setAt=${setAt} W=${W} /><${Key} what=${what} />`}<${Facts} w=${w} v=${v} hr=${hr} at=${at} bike=${bike} />${modes.length > 1 && html`<${Seg} label="Show" value=${what} onChange=${setWhat} options=${modes} />`}<${Along} t=${t} v=${v} hr=${hr} at=${at} setAt=${setAt} what=${what} bike=${bike} W=${W} /></div><p class="note flush">${t.xy ? 'Tap the route or slide along the chart to see any moment.' : 'Slide along the chart to see any moment.'}</p></div></${Sec}>
     ${rows.length > 1 && html`<${Sec} title=${step > 1 ? 'Every 5 km' : 'Each kilometre'} note="Time spent standing still is left out."><div class="splits">${shown.map(r => html`<div key=${r.n}><span class="num">${r.n}</span><span class="sbar"><i style=${`width:${(35 + 65 * (slow > fast ? (slow - r.s) / (slow - fast) : 1)).toFixed(1)}%;background:${r === first ? COL.gold : COL.blue}`}></i></span><b class="num">${bike ? (3600 / r.s).toFixed(1) : clock(Math.round(r.s))}</b><small>${r === first ? 'Fastest' : ''}</small></div>`)}${step === 1 && t.end && (all || rows.length <= 12) && html`<p class="note flush">${`The last ${Math.round(t.end[0] * 1000)} m took ${clock(t.end[1])}.`}</p>`}</div>${rows.length > 12 && html`<div class="pad"><button class="btn ghost" onClick=${() => setAll(!all)}>${all ? 'Show fewer' : `Show all ${rows.length}`}</button></div>`}</${Sec}>`}
-    ${best.length > 0 && html`<${Sec} title="Fastest stretches" note="The quickest part of this run over each distance.">${best.map(([k, name, s]) => { const was = bestOf(others, k); return html`<div class="award" key=${k}>${!was || s < was ? html`<${Icon} n="trophy" />` : html`<${Icon} n="shoe" />`}<span class="grow"><span>${name}</span><small>${!was ? 'First run with a route this long' : s < was ? `Your fastest yet, by ${clock(was - s)}` : `Your fastest is ${clock(was)}`}</small></span><b class="num">${clock(s)}</b></div>`; })}</${Sec}>`}`;
+    ${best.length > 0 && html`<${Sec} title="Fastest stretches" note="The quickest part of this run over each distance.">${best.map(([k, name, s]) => { const was = bestOf(others, k); return html`<div class="award" key=${k}>${!was || s < was ? html`<${Icon} n="trophy" />` : html`<${Icon} n="shoe" />`}<span class="grow"><span>${name}</span><small>${!was ? 'First run with a route this long' : s < was ? `Your fastest yet, by ${clock(was - s)}` : `Your fastest is ${clock(was)}`}</small></span><b class="num">${clock(s)}</b></div>`; })}</${Sec}>`}
+    <${Again} w=${w} />${t.xy && t.o && html`<div class="pad"><button class="btn" onClick=${() => sendFile(toGpx(w), `${(w.name || 'route').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'route'}-${w.date}.gpx`, 'application/gpx+xml')}><${Icon} n="share" />Save as a GPX file</button><p class="note flush">Strava, Garmin Connect and most map apps can open it. It shows exactly where you started and finished.</p></div>`}`;
+}
+/** The same way round, done more than once: how the times compare. */
+function Again({ w }) {
+  const l = w.track.xy ? repeats(w, S.workouts) : []; if (!l.length) return null; const best = Math.min(...l.map(r => r.pace)), slow = Math.max(...l.map(r => r.pace)), me = l.findIndex(r => r.id === w.id), top = l.findIndex(r => r.pace === best), last = l.slice(-8), before = l[me - 1], diff = before && Math.round((before.pace - l[me].pace) * w.track.km);
+  return html`<${Sec} title="This route before" note=${`You have done it ${l.length === 2 ? 'twice' : `${l.length} times`}. ${me === top ? 'This one is your quickest.' : before ? diff > 0 ? `This was ${clock(diff)} quicker than the time before.` : diff < 0 ? `This was ${clock(-diff)} slower than the time before.` : 'This took as long as the time before.' : 'This was the first.'}`}><div class="splits redo">${last.map(r => html`<button key=${r.id} aria-current=${r.id === w.id ? 'true' : null} onClick=${() => r.id !== w.id && go('workout/' + r.id)}><span>${fDayMonth(r.date)}</span><span class="sbar"><i style=${`width:${(40 + 60 * (slow > best ? (slow - r.pace) / (slow - best) : 1)).toFixed(1)}%;background:${r.pace === best ? COL.gold : r.id === w.id ? 'var(--ink)' : COL.blue}`}></i></span><b class="num">${clock(r.secs)}</b><small>${r.pace === best ? 'Quickest' : r.id === w.id ? 'This one' : ''}</small></button>`)}</div></${Sec}>`;
 }
 /** A watch workout without its route: asks Health Connect for it, and says what to do when there is none. */
 export function FindRoute({ w }) {

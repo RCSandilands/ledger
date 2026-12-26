@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useStore, Icon, Mark, openSheet, closeSheet, go, goBack, toast, confirmSheet, Toggle, Seg } from '../ui/kit.js';
 import { S, ex, index, persistActive, newEntry, finishWorkout, discardActive, saveWorkout, clean, emit, saveExercise, uid } from '../lib/store.js';
-import { achievements, kindOf, setText, kg, kg1, records, platesFor, e1rm } from '../lib/stats.js';
+import { achievements, kindOf, setText, leftText, many, kg, kg1, records, platesFor, e1rm } from '../lib/stats.js';
 import { nextUp, warmups, chain, turn } from '../lib/coach.js';
 import { STEP, BAR } from '../lib/muscles.js';
 import { fFull, ago, today, daysBetween, clock } from '../lib/dates.js';
@@ -15,7 +15,7 @@ import { BeatChip } from './beat.js';
 const barOf = x => x.bar ?? BAR[x.equip];
 const save = live => live ? persistActive() : emit();
 function tick(e, i, live) {
-  const s = e.sets[i]; s.done = !s.done;
+  const s = e.sets[i]; s.done = !s.done; delete s.left;
   if (s.done && live) {
     armSound(); navigator.vibrate?.(12);
     const x = ex(e.ex), won = achievements(index().get(e.ex) || [], e.sets.filter((q, j) => j !== i && q.done), s, S.active.date);
@@ -36,10 +36,10 @@ export function Workout() {
     if (done < sets.length) confirmSheet({ title: 'Finish workout?', body: `${sets.length - done} of ${sets.length} sets are not ticked. They will be left out.`, yes: 'Finish workout', danger: false, run: end }); else end();
   };
   return html`<main class="wk"><header class="wk-head"><button class="iconbtn" aria-label="Leave open and go back" onClick=${() => go('train')}><${Icon} n="down" /></button>
-      <button class="wk-title" onClick=${() => openSheet(() => html`<${Details} w=${w} live />`, { label: 'Workout details' })}><b>${w.name || 'Workout'}</b><span><${Elapsed} from=${w.start} />${sets.length ? `, ${done} of ${sets.length} sets` : ''}</span></button><${BeatChip} /><button class="btn sm primary" onClick=${finish}>Finish</button></header>
+      <button class="wk-title" onClick=${() => openSheet(() => html`<${Details} w=${w} live />`, { label: 'Workout details' })}><b>${w.name || 'Workout'}</b><span><${Elapsed} from=${w.start} />${sets.length ? `, ${done} of ${many(sets.length, 'set')}` : ''}</span></button><${BeatChip} /><button class="btn sm primary" onClick=${finish}>Finish</button></header>
     <${Entries} w=${w} live />${!w.entries.length && html`<${Usual} w=${w} />`}
     <div class="pad stack"><button class="btn" onClick=${() => pickExercise(ids => { w.entries.push(...ids.map(id => newEntry(id))); persistActive(); })}><${Icon} n="plus" />Add exercises</button>
-      <button class="btn ghost" onClick=${() => confirmSheet({ title: 'Discard workout?', body: done ? `The ${done} sets you ticked will not be saved.` : 'Nothing has been ticked yet.', yes: 'Discard workout', run: () => { discardActive(); go('today'); } })}>Discard workout</button></div>
+      <button class="btn ghost" onClick=${() => confirmSheet({ title: 'Discard workout?', body: done ? `The ${many(done, 'set')} you ticked will not be saved.` : 'Nothing has been ticked yet.', yes: 'Discard workout', run: () => { discardActive(); go('today'); } })}>Discard workout</button></div>
     <${RestBar} /></main>`;
 }
 /** The exercises someone does most lately, to start an empty workout in one tap. */
@@ -66,19 +66,24 @@ function Entry({ w, e, n, live }) {
   const open = (i, second) => openSheet(() => html`<${SetPad} w=${w} e=${e} i=${i} second=${second} live=${live} />`, { label: 'Edit set', cls: 'padsheet' });
   // Line each set up with the same kind of set last time, so adding warm-ups does not shift the list.
   const was = {}, before = e.sets.map(s => { const k = s.warm ? 'w' : 's', i = was[k] = (was[k] ?? -1) + 1; return last?.all.filter(q => !!q.warm === !!s.warm)[i]; }), joined = w.entries[n - 1]?.pair, live0 = live && !e.goal && !e.sets.some(s => s.done && !s.warm), tip = live0 ? nextUp(x, past, w.date) : null, used = tip && e.sets.filter(s => !s.warm).every(s => s.w === tip.w && s.r === tip.r);
-  let num = 0;
+  // The question belongs to the last set ticked, and goes when the next one is.
+  const ask = live && !cardio && S.profile.effort !== false ? e.sets.findLastIndex(s => s.done && !s.warm && s.r) : -1; let num = 0;
   return html`<section id=${'ent-' + e.id} class=${'ent' + (e.pair || joined ? ' run' : '') + (joined ? ' cont' : '') + (e.sets.length && e.sets.every(s => s.done) && live ? ' alldone' : '')}>
     <div class="ent-h"><button class="ent-n" onClick=${() => openSheet(() => html`<${Peek} x=${x} />`, { label: x.name })}><${Thumb} x=${x} s="52" /><span class="grow"><h2>${x.name}</h2><span>${last ? `Last trained ${ago(last.date)}` : 'First time'}${x.load === 'each' ? ', kg per hand' : ''}</span></span></button>
       <button class="iconbtn" aria-label=${`Options for ${x.name}`} onClick=${() => openSheet(() => html`<${EntryMenu} w=${w} e=${e} n=${n} live=${live} />`, { label: x.name })}><${Icon} n="more" /></button></div>
     ${e.pair && !joined && html`<p class="runlabel"><${Icon} n="swap" s="18" />Superset. One set of each in turn, then rest.</p>`}
-    ${tip && !used && html`<div class="tip"><span class="grow"><b>Try ${tip.w ? `${kg(tip.w)} kg × ${tip.r}` : `${tip.r} reps`}</b><small>${tip.why}</small></span><button onClick=${() => { e.sets.forEach(s => { if (!s.warm) { s.w = tip.w; s.r = tip.r; } }); save(live); }}>Use it</button></div>`}
+    ${tip && !used && html`<div class="tip"><span class="grow"><b>Try ${tip.w ? `${kg(tip.w)} kg × ${tip.r}` : many(tip.r, 'rep')}</b><small>${tip.why}</small></span><button onClick=${() => { e.sets.forEach(s => { if (!s.warm) { s.w = tip.w; s.r = tip.r; } }); save(live); }}>Use it</button></div>`}
     ${e.goal && html`<p class="ent-goal"><b>${e.goal}</b> ${e.why}</p>`}${e.note && html`<p class="ent-note">${e.note}</p>`}
     <div class="tbl" role="group" aria-label=${`${x.name} sets`}><div class="tr th"><span>Set</span><span>Last time</span><span>${cardio ? 'km' : 'kg'}</span><span>${cardio ? 'Time' : 'Reps'}</span><span><span class="vh">${live ? 'Done' : 'Remove'}</span></span></div>
       ${e.sets.map((s, i) => html`<div class=${'tr' + (s.done && live ? ' done' : '')} key=${i}><span class="no">${s.warm ? 'W' : ++num}</span><span class="prev">${before[i] ? setText(before[i]) : ''}</span>
         <button class="val" aria-label=${`Set ${i + 1} ${cardio ? 'distance' : 'weight'}`} onClick=${() => open(i)}>${cardio ? kg(s.d || 0) : s.w ? kg(s.w) : x.equip === 'bodyweight' ? 'BW' : '0'}</button><button class="val" aria-label=${`Set ${i + 1} ${cardio ? 'time' : 'reps'}`} onClick=${() => open(i, true)}>${cardio ? clock(s.t || 0) : s.r}</button>
         ${live ? html`<button class="tick-b" aria-pressed=${!!s.done} aria-label=${`Set ${i + 1} done`} onClick=${() => tick(e, i, live)}><${Icon} n="check" s="24" /></button>`
-        : html`<button class="tick-b rm" aria-label=${`Remove set ${i + 1}`} onClick=${() => { e.sets.splice(i, 1); emit(); }}><${Icon} n="x" s="20" /></button>`}</div>`)}</div>
-    <button class="addset" onClick=${() => { const p = e.sets.at(-1) || { w: 0, r: 10 }; e.sets.push({ ...p, warm: false, done: !live }); save(live); }}><${Icon} n="plus" s="18" />Add set</button></section>`;
+        : html`<button class="tick-b rm" aria-label=${`Remove set ${i + 1}`} onClick=${() => { e.sets.splice(i, 1); emit(); }}><${Icon} n="x" s="20" /></button>`}</div>${i === ask && html`<${Left} key=${'left' + i} s=${s} name=${`Set ${num}`} live=${live} />`}`)}</div>
+    <button class="addset" onClick=${() => { const p = e.sets.at(-1) || { w: 0, r: 10 }; const { left, ...q } = p; e.sets.push({ ...q, warm: false, done: !live }); save(live); }}><${Icon} n="plus" s="18" />Add set</button></section>`;
+}
+/** How many more reps there were in a set. The next weight is worked out from it. */
+function Left({ s, name, live }) {
+  return html`<div class="left" role="group" aria-label=${`${name}, how many more reps you could have done`}><span>${s.left == null ? 'How many more could you have done?' : s.left === 0 ? 'Nothing left' : `You had ${leftText(s)}`}</span><div>${[0, 1, 2, 3, 4].map(n => html`<button aria-pressed=${s.left === n} aria-label=${n === 4 ? '4 or more' : String(n)} onClick=${() => { if (s.left === n) delete s.left; else s.left = n; save(live); }}>${n === 4 ? '4+' : n}</button>`)}</div></div>`;
 }
 function EntryMenu({ w, e, n, live }) {
   const x = ex(e.ex), [note, setNote] = useState(e.note || ''), move = d => closeSheet(() => { w.entries.splice(n, 1); w.entries.splice(n + d, 0, e); w.entries.forEach(q => delete q.pair); save(live); });

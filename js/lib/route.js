@@ -14,3 +14,21 @@ export const bestOf = (list, km) => list.reduce((a, w) => { const s = quickest(w
 export function hearts(t, p) { if (!p?.c?.length || !p.step) return null; const l = (t.e || t.m).map(s => p.c[Math.min(p.c.length - 1, Math.floor(s / p.step))]); if (l.filter(Boolean).length < l.length * .8) return null; let was = l.find(Boolean); return l.map(b => was = b || was); }
 /** Which fifth of the readings each one falls in, 0 to 4. Even readings all sit in the middle. */
 export function bandsOf(l) { const s = [...l].sort((a, b) => a - b); if (s.at(-1) - s[0] < 1e-6) return l.map(() => 2); const cut = [.2, .4, .6, .8].map(q => s[Math.floor(q * (s.length - 1))]); return l.map(v => cut.filter(c => v > c).length); }
+const along = (t, n = 24) => { const last = t.xy.length / 2 - 1; return Array.from({ length: n + 1 }, (_, k) => { const x = k / n * last, i = Math.min(last - 1, Math.floor(x)), f = x - i, at = j => t.xy[i * 2 + j] + (t.xy[i * 2 + 2 + j] - t.xy[i * 2 + j]) * f; return [at(0), at(1)]; }); };
+/** Whether two routes are the same way round the same streets. Both are measured in metres from their own first point, so one is moved onto the other. */
+export function sameRoute(a, b) {
+  if (!a?.xy || !b?.xy || !a.o || !b.o || a.xy.length < 8 || b.xy.length < 8 || Math.abs(a.km - b.km) > Math.max(.15, a.km * .07)) return false;
+  const R = 6371000 * Math.PI / 180, dy = (b.o[0] - a.o[0]) * R, dx = (b.o[1] - a.o[1]) * R * Math.cos(a.o[0] * Math.PI / 180); if (Math.hypot(dx, dy) > 250) return false;
+  const p = along(a), q = along(b), off = p.map(([x, y], i) => Math.hypot(q[i][0] + dx - x, q[i][1] + dy - y)); return off.reduce((x, y) => x + y, 0) / off.length < Math.max(60, a.km * 12) && Math.max(...off) < Math.max(200, a.km * 45);
+}
+/** Every time this route has been done the same way, oldest first, this time included. Nothing if it is the only one. */
+export function repeats(w, workouts) {
+  const kind = w.entries[0]?.ex, l = workouts.filter(x => x.id === w.id || (x.track && x.entries[0]?.ex === kind && sameRoute(w.track, x.track))); return l.length < 2 ? [] : l.map(x => ({ id: x.id, date: x.date, secs: x.track.m.at(-1), pace: x.track.m.at(-1) / x.track.km, start: x.start || 0 })).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start);
+}
+const xml = s => String(s).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c]).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
+/** A route as a GPX file, which Strava, Garmin Connect and most map apps open. */
+export function toGpx(w) {
+  const t = w.track, R = 6371000 * Math.PI / 180, cos = Math.cos(t.o[0] * Math.PI / 180), hr = hearts(t, w.pulse), secs = t.e || t.m, start = w.start || Date.parse(w.date + 'T12:00:00Z'), kind = { 'cycling (outdoor)': 'cycling', walking: 'walking', hiking: 'hiking' }[w.entries[0]?.ex] || 'running';
+  const pts = t.m.map((_, i) => `<trkpt lat="${(t.o[0] + t.xy[i * 2 + 1] / R).toFixed(6)}" lon="${(t.o[1] + t.xy[i * 2] / (R * cos)).toFixed(6)}">${t.al ? `<ele>${t.al[i]}</ele>` : ''}<time>${new Date(start + secs[i] * 1000).toISOString()}</time>${hr ? `<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>${hr[i]}</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>` : ''}</trkpt>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Ledger" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"><metadata><time>${new Date(start).toISOString()}</time></metadata><trk><name>${xml(w.name || 'Route')}</name><type>${kind}</type><trkseg>\n${pts.join('\n')}\n</trkseg></trk></gpx>\n`;
+}

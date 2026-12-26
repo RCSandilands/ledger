@@ -5,6 +5,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private const val RAD = PI / 180
 private fun metres(la: Double, lo: Double, to: Fix) = hypot((to.lo - lo) * RAD * cos((la + to.la) / 2 * RAD), (to.la - la) * RAD) * 6371000
@@ -32,6 +33,7 @@ class Steady(private val kind: String) {
 /** The same sums as js/lib/trip.js, kept here so kilometres can be counted and spoken with the screen off. Change both together. */
 class Trip(kind: String) {
     private val most = top(kind)
+    private val ride = kind == "ride"
     private var last: Fix? = null
     private var lap = 0.0
     var d = 0.0; private set
@@ -53,4 +55,15 @@ class Trip(kind: String) {
         d += s; m += moving; last = f
         return true
     }
+
+    /** What to say after a reading that took the trip on from `was` metres. The same words as `calls` in js/lib/trip.js. goal is in km. */
+    fun calls(was: Double, before: Int, goal: Double): String {
+        val n = laps.size; val out = mutableListOf<String>()
+        if (n > before && !(ride && n % 5 != 0)) out += if (ride) "$n kilometres. Average ${(d / m * 3.6).roundToInt()} kilometres an hour." else "Kilometre $n. ${spoken(laps[n - 1])}."
+        fun past(at: Double) = goal > 0 && was < at && d >= at
+        if (past(goal * 1000)) out += "That is your ${count(goal, "kilometre")} done, in ${spoken(m)}." else if (goal >= 2 && past(goal * 500)) out += "Halfway."
+        return out.joinToString(" ")
+    }
+    private fun count(n: Double, w: String): String { val r = Math.round(n * 10) / 10.0; return (if (r % 1 == 0.0) "${r.toInt()}" else "$r") + " $w" + if (r == 1.0) "" else "s" }
+    private fun spoken(v: Double): String { val s = v.roundToInt(); return listOf(s / 3600 to "hour", s / 60 % 60 to "minute", s % 60 to "second").filter { it.first > 0 }.joinToString(" ") { count(it.first.toDouble(), it.second) } }
 }

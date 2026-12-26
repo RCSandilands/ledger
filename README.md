@@ -16,13 +16,13 @@ Training, food and wellbeing in one app that installs to a phone's home screen a
 | `data` | Athlete model, exercise pictures, UK foods and recipes. Fetched after first load, then kept offline |
 | `tools` | Rebuild the service worker and the data files |
 
-Estimated one-rep max is weight × (1 + reps ÷ 30), for sets of 12 reps or fewer. Muscle sets count 1 for a main muscle and ½ for a helper.
+Estimated one-rep max is weight × (1 + reps ÷ 30), for sets of 12 reps or fewer. A set can carry `left`, how many more reps someone said they had (4 means four or more), which the next weight is worked out from. Muscle sets count 1 for a main muscle and ½ for a helper.
 
 Outside requests happen only when someone asks for them: a barcode lookup at Open Food Facts, the streets under a route from OpenFreeMap (can be switched off), and, in the copy hosted on claude.ai, sending a photo of a recipe to Claude to be read.
 
 Progress photos live in their own store on the phone (`js/lib/photos.js`). They are never sent anywhere and are not in the backup file; the photos page saves them to a zip and reads it back.
 
-Runs and rides are recorded by `js/lib/recorder.js`. In the Android app a foreground service (`Tracker.kt`) listens to the GPS with the screen off; in a browser the page listens itself and has to stay open. `js/lib/trip.js` and `Trip.kt` hold the same sums, so change both together.
+Runs and rides are recorded by `js/lib/recorder.js`. In the Android app a foreground service (`Tracker.kt`) listens to the GPS with the screen off; in a browser the page listens itself and has to stay open. `js/lib/trip.js` and `Trip.kt` hold the same sums, so change both together. `js/lib/route.js` spots a route done before and writes GPX files.
 
 Programmes, classes and recipes can be handed to another phone as a small `.ledger.json` file (`js/lib/pass.js`). Everything that arrives is checked field by field, and shown before it is added. The week planner and the reminders share one schedule (`js/lib/week.js`). The period log is off by default.
 

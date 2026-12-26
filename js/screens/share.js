@@ -1,7 +1,7 @@
 import { S, exMap, ex } from '../lib/store.js';
 import { BODY } from '../ui/body-data.js';
 import { MUSCLES } from '../lib/muscles.js';
-import { muscleSets, setCount, workoutVolume, tonnes, setText, e1rm } from '../lib/stats.js';
+import { muscleSets, setCount, workoutVolume, tonnes, setText, e1rm, many } from '../lib/stats.js';
 import { fLong } from '../lib/dates.js';
 import { workoutTitle, workoutAwards, awardText, minutes } from './common.js';
 import { sendFile, toast } from '../ui/kit.js';
@@ -32,6 +32,6 @@ export async function paintYear(r) {
   const max = Math.max(1, ...Object.values(r.muscles)); ['front', 'back'].forEach((side, i) => { const b = BODY[S.profile.figure][side], [x, y, bw, bh] = b.vb.split(' ').map(Number), k = 640 / bh; g.save(); g.translate(60 + i * 300, 480); g.scale(k, k); g.translate(-x, -y); for (const [m, d] of Object.entries(b.parts)) { const l = MUSCLES[m] ? (r.muscles[m] || 0) / max : 0; g.fillStyle = l ? mix(v('--mus'), v('--ac'), .22 + .78 * l) : v(MUSCLES[m] ? '--mus' : '--skin'); g.fill(new Path2D(d)); } g.restore(); });
   [[String(r.days), 'training days'], [tonnes(r.vol), 'lifted'], [String(r.prs.length), 'all-time bests']].forEach(([a, b], i) => { put(a, 690, 620 + i * 190, 84, 720); put(b, 692, 668 + i * 190, 34, 500, '--mut'); });
   const mx = Math.max(1, ...r.month), s = (W - 160) / 12; r.month.forEach((n, i) => { const h = Math.max(3, n / mx * 170); g.fillStyle = n === mx ? v('--ac') : mix(v('--bg'), v('--ac'), .45); g.beginPath(); g.roundRect(80 + i * s + 5, 1400 - h, s - 10, h, 6); g.fill(); put('JFMAMJJASOND'[i], 80 + i * s + s / 2, 1444, 28, 500, '--mut', 'center'); });
-  put('Most trained', 80, 1556, 34, 500, '--mut'); r.top.slice(0, 4).forEach((t, i) => { let n = t.x.name; font(40, 600); while (g.measureText(n).width > 640) n = n.slice(0, -2); put(n, 80, 1622 + i * 70, 40, 600); put(`${t.n} sessions`, W - 80, 1622 + i * 70, 36, 500, '--mut', 'right'); });
+  put('Most trained', 80, 1556, 34, 500, '--mut'); r.top.slice(0, 4).forEach((t, i) => { let n = t.x.name; font(40, 600); while (g.measureText(n).width > 640) n = n.slice(0, -2); put(n, 80, 1622 + i * 70, 40, 600); put(many(t.n, 'session'), W - 80, 1622 + i * 70, 36, 500, '--mut', 'right'); });
   const raw = atob(c.toDataURL('image/png').split(',')[1]); return Uint8Array.from(raw, x => x.charCodeAt(0));
 }

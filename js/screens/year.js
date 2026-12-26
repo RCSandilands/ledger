@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useMemo, useRef, Icon, Mark, goBack, sendFile, toast } from '../ui/kit.js';
 import { S, exMap, index } from '../lib/store.js';
-import { thousands, tonnes, kg1 } from '../lib/stats.js';
+import { thousands, tonnes, kg1, many } from '../lib/stats.js';
 import { yearStory, heavy, DAYS } from '../lib/insights.js';
 import { MUSCLES } from '../lib/muscles.js';
 import { BodyPair } from '../ui/bodymap.js';
@@ -13,8 +13,8 @@ function pages(y) {
   const r = y, out = [], max = Math.max(1, ...Object.values(r.muscles)), top = Object.entries(r.muscles).sort((a, b) => b[1] - a[1]), best = r.month.indexOf(Math.max(...r.month));
   const cmp = (a, b, f) => !b ? '' : a === b ? `Exactly the same as ${r.y - 1}.` : `${f(Math.abs(a - b))} ${a > b ? 'more' : 'fewer'} than in ${r.y - 1}.`;
   out.push(html`<p>${S.profile.name ? `${S.profile.name}, in` : 'In'} ${r.y} you trained on</p><h1><${Count} v=${r.days} /></h1><p>different days. ${cmp(r.days, r.prevDays, thousands)}</p>`);
-  if (r.vol) out.push(html`<p>You lifted</p><h1><${Count} v=${r.vol >= 1e4 ? r.vol / 1000 : r.vol} /><small>${r.vol >= 1e4 ? 'tonnes' : 'kg'}</small></h1><p>${heavy(r.vol)}</p><p class="mut">${thousands(r.sets)} sets and ${thousands(r.reps)} reps.</p>`);
-  if (top.length) out.push(html`<p>Nothing worked harder than your</p><h1 class="w">${MUSCLES[top[0][0]].toLowerCase()}</h1><div class="ys-fig"><${BodyPair} levels=${Object.fromEntries(top.map(([k, v]) => [k, v / max]))} /></div><p class="mut">${kg1(top[0][1])} sets${top[1] ? `, then ${MUSCLES[top[1][0]].toLowerCase()} with ${kg1(top[1][1])}` : ''}.</p>`);
+  if (r.vol) out.push(html`<p>You lifted</p><h1><${Count} v=${r.vol >= 1e4 ? r.vol / 1000 : r.vol} /><small>${r.vol >= 1e4 ? 'tonnes' : 'kg'}</small></h1><p>${heavy(r.vol)}</p><p class="mut">${many(r.sets, 'set')} and ${thousands(r.reps)} reps.</p>`);
+  if (top.length) out.push(html`<p>Nothing worked harder than your</p><h1 class="w">${MUSCLES[top[0][0]].toLowerCase()}</h1><div class="ys-fig"><${BodyPair} levels=${Object.fromEntries(top.map(([k, v]) => [k, v / max]))} /></div><p class="mut">${many(top[0][1], 'set')}${top[1] ? `, then ${MUSCLES[top[1][0]].toLowerCase()} with ${kg1(top[1][1])}` : ''}.</p>`);
   if (r.top[0]) out.push(html`<p>The exercise you kept going back to</p><h1 class="w">${r.top[0].x.name}</h1><${Demo} x=${r.top[0].x} compact /><p>${plural(r.top[0].n, 'session')}, ${plural(r.top[0].sets, 'set')}.</p>`);
   if (r.gains.length) out.push(html`<p>${r.gains.length === 1 ? 'The lift that moved' : 'The lifts that moved'}</p><div class="ys-g">${r.gains.map(g => html`<div><b>+<${Count} v=${g.up} fmt=${kg1} /><small> kg</small></b><span>${g.x.name}<small>${kg1(g.from)} to ${kg1(g.to)} kg estimated max</small></span><${Spark} v=${g.pts.map(p => p.v)} w=${84} h=${40} /></div>`)}</div>${r.prs.length > 0 && html`<p class="mut">You set ${plural(r.prs.length, 'all-time best')} along the way.</p>`}`);
   out.push(html`<p>Your biggest month was</p><h1 class="w">${MON[best]}</h1><div class="ys-m">${r.month.map((v, i) => html`<div class=${i === best ? 'on' : ''}><b>${v || ''}</b><i style=${`height:${v / Math.max(...r.month) * 100}%`}></i><small>${MON[i][0]}</small></div>`)}</div><p class="mut">Training days. Your best run was ${plural(r.streak, 'week')} in a row, and ${DAYS[r.weekday.indexOf(Math.max(...r.weekday))]} was your favourite day.</p>`);

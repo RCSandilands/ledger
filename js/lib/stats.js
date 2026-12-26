@@ -140,7 +140,11 @@ export const kg = n => { const r = Math.round(n * 100) / 100; return String(r); 
 export const kg1 = n => String(Math.round(n * 10) / 10);
 export const thousands = n => Math.round(n).toLocaleString('en-GB');
 export const tonnes = n => n >= 10000 ? `${(n / 1000).toLocaleString('en-GB', { maximumFractionDigits: n >= 1e6 ? 0 : 1 })} t` : `${thousands(n)} kg`;
+/** A count with its word: 1 set, 2 sets, 1,200 sets, 2.5 sets. */
+export const many = (n, w) => `${n < 100 ? kg1(n) : thousands(n)} ${kg1(n) === '1' ? w : w + 's'}`;
+/** How many more someone said they could have done after a set, where 4 means four or more. */
+export const leftText = s => s.left == null ? '' : s.left === 0 ? 'nothing left' : `${s.left}${s.left > 3 ? ' or more' : ''} left`;
 export function setText(s) {
-  if (s.d || s.t) return [s.d ? s.d < 1 ? `${Math.round(s.d * 1000)} m` : `${kg(s.d)} km` : s.w && s.r ? `${s.r} reps` : '', s.w ? `with ${kg(s.w)} kg` : '', s.t ? `${s.d || s.w ? 'in ' : ''}${Math.floor(s.t / 60)}:${String(s.t % 60).padStart(2, '0')}` : ''].filter(Boolean).join(' ');
-  return s.w ? `${kg(s.w)} × ${s.r}` : `${s.r} reps`;
+  if (s.d || s.t) return [s.d ? s.d < 1 ? `${Math.round(s.d * 1000)} m` : `${kg(s.d)} km` : s.w && s.r ? many(s.r, 'rep') : '', s.w ? `with ${kg(s.w)} kg` : '', s.t ? `${s.d || s.w ? 'in ' : ''}${Math.floor(s.t / 60)}:${String(s.t % 60).padStart(2, '0')}` : ''].filter(Boolean).join(' ');
+  return s.w ? `${kg(s.w)} × ${s.r}` : many(s.r || 0, 'rep');
 }

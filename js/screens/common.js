@@ -1,5 +1,5 @@
 import { S, ex, index, exMap, startWorkout, newEntry, uid, setRest, persistActive, emit } from '../lib/store.js';
-import { achievements, records, kindOf, kg, kg1, setText, working, workoutVolume, setCount, tonnes } from '../lib/stats.js';
+import { achievements, records, kindOf, kg, kg1, setText, working, workoutVolume, setCount, tonnes, many } from '../lib/stats.js';
 import { fMonthShort, today } from '../lib/dates.js';
 import { go, toast, confirmSheet, html, openSheet, closeSheet, useStore, Icon } from '../ui/kit.js';
 import { MUSCLES } from '../lib/muscles.js';
@@ -29,7 +29,7 @@ export function workoutAwards(w) {
 export const bestText = (x, sessions) => {
   const k = kindOf(x, sessions), r = records(sessions || []);
   if (k === 'cardio') return r.dist ? `${kg(r.dist.v)} km` : r.time ? setText({ t: r.time.v }) : '';
-  return k === 'reps' ? (r.reps ? `${r.reps.v} reps` : '') : r.weight ? `${kg(r.weight.v)} kg` : '';
+  return k === 'reps' ? (r.reps ? many(r.reps.v, 'rep') : '') : r.weight ? `${kg(r.weight.v)} kg` : '';
 };
 /** Starting while another workout is open would lose it, so check first. */
 export function begin(entries, name, extra) {

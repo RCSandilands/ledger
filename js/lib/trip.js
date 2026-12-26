@@ -28,6 +28,14 @@ export function take(p, f) {
   for (let k = (p.laps.length + 1) * 1000; p.d + s >= k; k += 1000) { const at = p.m + moving * (k - p.d) / s; p.laps.push(at - p.lap); p.lap = at; }
   p.d += s; p.m += moving; p.last = f; p.tail.push([f.t, p.d]); while (p.tail.length > 2 && f.t - p.tail[1][0] > 25000) p.tail.shift(); return true;
 }
+const count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, spokenTime = v => { const s = Math.round(v); return [Math.floor(s / 3600) && count(Math.floor(s / 3600), 'hour'), Math.floor(s / 60) % 60 && count(Math.floor(s / 60) % 60, 'minute'), s % 60 && count(s % 60, 'second')].filter(Boolean).join(' '); };
+/** What to say after a reading that took the trip on from `was` metres: each kilometre, or every fifth on a ride, and halfway and the end of a goal in km. */
+export function calls(p, was, laps, goal = 0) {
+  const n = p.laps.length, ride = p.kind === 'ride', out = []; if (n > laps && !(ride && n % 5)) out.push(ride ? `${n} kilometres. Average ${Math.round(p.d / p.m * 3.6)} kilometres an hour.` : `Kilometre ${n}. ${spokenTime(p.laps[n - 1])}.`);
+  const past = m => goal > 0 && was < m && p.d >= m; if (past(goal * 1000)) out.push(`That is your ${count(goal, 'kilometre')} done, in ${spokenTime(p.m)}.`); else if (goal >= 2 && past(goal * 500)) out.push('Halfway.'); return out.join(' ');
+}
+/** Where someone is against a goal in km: how far is left, and the time it would take in all at this trip's average. */
+export function toGoal(p, goal) { const left = Math.max(0, goal * 1000 - p.d); return { left, part: Math.min(1, p.d / (goal * 1000)), all: p.d > 300 && p.m > 60 ? goal * 1000 / p.d * p.m : null }; }
 /** Speed over about the last 25 seconds in km/h, or 0 when standing still. */
 export function speedNow(p, now) { const a = p.tail[0], b = p.tail.at(-1); if (!a || b === a || now - b[0] > 12000) return 0; const v = (b[1] - a[1]) / (b[0] - a[0]) * 3600; return v > 1 ? v : 0; }
 /** Heights from a phone jump about, so each is averaged with those within 40 seconds of it. */

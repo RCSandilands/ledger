@@ -3,19 +3,18 @@ import { html, useState, useEffect, useRef, useStore, Icon, Head, Seg, Toggle, g
 import { S, uid, saveWorkout, saveProfile, saveExercise, ex, exMap } from '../lib/store.js';
 import { clock, today } from '../lib/dates.js';
 import { G, listenGps, elapsed, canRecord, background, begin, pause, resume, quitGps, warmUp, coolDown, whenKm, whenBack, wake, signal } from '../lib/recorder.js';
-import { KINDS, speedNow, tripWorkout, partOfDay } from '../lib/trip.js';
+import { KINDS, speedNow, tripWorkout, partOfDay, toGoal } from '../lib/trip.js';
 import { liveMap } from '../ui/map.js';
 import { armSound, useTick } from './timer.js';
 import { BeatChip } from './beat.js';
 const mins = s => { const m = Math.round(s / 60); return m < 1 ? 'less than a minute' : m === 1 ? 'a minute' : `${m} minutes`; };
 const say = t => { if (S.profile.kmVoice === false) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; speechSynthesis.speak(u); } catch { /* This phone does not speak. */ } };
-const spoken = s => { const m = Math.floor(s / 60), r = Math.round(s % 60); return [m && `${m} minute${m === 1 ? '' : 's'}`, r && `${r} second${r === 1 ? '' : 's'}`].filter(Boolean).join(' '); };
 whenBack(away => toast(S.gps?.at ? `Your phone stopped Ledger for ${mins(away)}. It joins the gap with a straight line.` : 'Your recording is still here.', { ms: 6000 }));
 export function useGps() { const [, f] = useState(0); useEffect(() => listenGps(() => f(n => n + 1)), []); return G; }
 /** Mounted for the whole app: speaks each kilometre in a browser, keeps the screen on there, and keeps in step with a guided run. */
 export function GpsWatch() {
   useStore(); const g = S.gps;
-  useEffect(() => { whenKm((n, s) => { if (background || S.gps?.guide) return; const ride = S.gps.kind === 'ride'; if (ride && n % 5) return; navigator.vibrate?.(200); say(ride ? `${n} kilometres. Average ${Math.round(G.trip.d / G.trip.m * 3.6)} kilometres an hour.` : `Kilometre ${n}. ${spoken(Math.round(s))}.`); }); wake(); }, []);
+  useEffect(() => { whenKm(t => { if (background || S.gps?.guide) return; navigator.vibrate?.(200); say(t); }); wake(); }, []);
   const hold = !!g?.at && !background; useEffect(() => { if (!hold || !navigator.wakeLock) return; let lock, off = false; const get = () => document.visibilityState === 'visible' && navigator.wakeLock.request('screen').then(l => { if (off) l.release(); else lock = l; }).catch(() => {}); get(); document.addEventListener('visibilitychange', get); return () => { off = true; lock?.release(); document.removeEventListener('visibilitychange', get); }; }, [hold]);
   return null;
 }
@@ -26,12 +25,19 @@ const Signal = () => { const g = useGps(), t = signal(); return t ? html`<p clas
 function Start() {
   const g = useGps(), kind = S.profile.gpsKind || 'run', [busy, setBusy] = useState(false), bad = g.why ? REFUSED[g.why] || REFUSED.off : '';
   useEffect(() => { warmUp(); return coolDown; }, []);
-  const start = async () => { armSound(); if (!background && S.profile.kmVoice !== false) { try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch { /* It stays quiet. */ } } setBusy(true); await begin(uid(), kind, { voice: S.profile.kmVoice !== false }); setBusy(false); };
+  const start = async () => { armSound(); if (!background && S.profile.kmVoice !== false) { try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch { /* It stays quiet. */ } } setBusy(true); await begin(uid(), kind, { voice: S.profile.kmVoice !== false, goal: S.profile.gpsGoal?.[kind] || 0 }); setBusy(false); };
   if (!canRecord) return html`<main><${Head} back="train" title="Record with GPS" /><div class="pad"><p>Claude’s page does not let Ledger see where you are, so it cannot measure a run from here.</p><p>Use the Ledger app for Android, or open Ledger from its own web address and add it to your Home Screen. Both can record.</p></div></main>`;
   return html`<main><${Head} back="train" title="Record with GPS" sub="Distance, pace and your route" /><div class="pad-x"><${Seg} label="What are you doing?" value=${kind} onChange=${gpsKind => saveProfile({ gpsKind })} options=${PICK} /></div>
     <div class="pad recgo"><button class="recb" disabled=${busy} onClick=${start}><b>${busy ? 'Starting' : 'Start'}</b><small>${KINDS[kind][0].toLowerCase()}</small></button>${!bad && html`<${Signal} />`}${!g.is && !bad && html`<p class="gpss">${background ? 'Android asks to use your location when you press Start' : 'Your phone asks to use your location when you press Start'}</p>`}${bad && html`<p class="recbad" role="alert">${bad}</p>`}</div>
+    <${Goal} key=${kind} kind=${kind} />
     <${Toggle} label=${kind === 'ride' ? 'Speak every 5 kilometres' : 'Speak each kilometre'} sub=${`${kind === 'ride' ? 'Your average speed' : 'Your time for it'}${background ? ', over your music' : ''}`} on=${S.profile.kmVoice !== false} onChange=${kmVoice => saveProfile({ kmVoice })} />
     <p class="note pad">${background ? 'You can lock your phone and put it away. Ledger keeps recording, and shows a notification while it does.' : html`<b>Keep Ledger open with the screen on.</b> Phones stop web apps when the screen locks. Ledger keeps the screen from locking by itself, and has a pocket mode so nothing gets pressed by accident.`}</p><p class="note pad-x">Ledger only listens to your location while this page is open or a recording is under way. The route stays on this phone.</p></main>`;
+}
+const FAR = { run: [3, 5, 10], ride: [10, 20, 40], walk: [3, 5, 10], hike: [5, 10, 15] };
+/** A distance to aim for. Remembered for each kind. */
+function Goal({ kind }) {
+  const now = S.profile.gpsGoal?.[kind] || 0, [other, setOther] = useState(now > 0 && !FAR[kind].includes(now)), [text, setText] = useState(other ? String(now) : ''), set = v => saveProfile({ gpsGoal: { ...S.profile.gpsGoal, [kind]: v } });
+  return html`<div class="field pad-x recgoal"><span id="aim">Distance to aim for</span><div class="chips flush" role="group" aria-labelledby="aim">${[[0, 'None'], ...FAR[kind].map(k => [k, `${k} km`])].map(([v, t]) => html`<button aria-pressed=${!other && now === v} onClick=${() => { setOther(false); set(v); }}>${t}</button>`)}<button aria-pressed=${other} onClick=${() => { setOther(true); set(parseFloat(text) || 0); }}>Other</button></div>${other && html`<label class="unit"><input inputmode="decimal" maxlength="5" value=${text} aria-label="Distance in kilometres" placeholder="21.1" onInput=${e => { const q = e.target.value.replace(',', '.').replace(/[^\d.]/g, ''); setText(q); set(Math.min(300, Math.max(0, Math.round((parseFloat(q) || 0) * 10) / 10))); }} /><span>km</span></label>`}</div>`;
 }
 /** Where you are now, on the streets if they can be had. */
 function LiveMap() {
@@ -52,6 +58,9 @@ function Pocket({ off }) {
   const g = useGps(), [held, setHeld] = useState(false), t = useRef(); useTick(1000); const down = () => { setHeld(true); t.current = setTimeout(off, 900); }, up = () => { setHeld(false); clearTimeout(t.current); }; useEffect(() => up, []);
   return html`<div class="pocket" role="dialog" aria-label="Pocket mode"><div><b class="num">${(g.trip.d / 1000).toFixed(2)}</b><span>km</span><b class="num">${clock(elapsed())}</b></div><button class=${held ? 'held' : ''} onPointerDown=${down} onPointerUp=${up} onPointerLeave=${up} onPointerCancel=${up} onContextMenu=${e => e.preventDefault()} onKeyDown=${e => e.key === 'Enter' && off()}><i></i><span>Hold to unlock</span></button></div>`;
 }
+function Aim({ p, goal }) {
+  const { left, part, all } = toGoal(p, goal); return html`<div class="recaim"><span class="abar" role="progressbar" aria-label=${`Progress to ${goal} km`} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(part * 100)}><i style=${`transform:scaleX(${part.toFixed(3)})`}></i></span><p>${left ? html`<b>${left < 1000 ? `${Math.ceil(left / 10) * 10} m` : `${(left / 1000).toFixed(1)} km`} to go</b>${all ? html`<span>${`${goal} km in about ${clock(Math.round(all))}`}</span>` : ''}` : html`<b>${`${goal} km done`}</b><span>Carry on, or finish when you like</span>`}</p></div>`;
+}
 function Under() {
   const g = useGps(), r = S.gps, [end, setEnd] = useState(false), [pocket, setPocket] = useState(false); useTick(500, !!r.at); const t = elapsed(r), p = g.trip, ride = r.kind === 'ride';
   if (!p) return html`<div class="empty"><h2>Opening your recording</h2></div>`; if (end) return html`<${Finish} back=${() => { setEnd(false); resume(); }} />`; if (pocket) return html`<${Pocket} off=${() => setPocket(false)} />`;
@@ -59,7 +68,7 @@ function Under() {
   return html`<main class="cook recl"><header><b class="grow">${KINDS[r.kind][0]}${r.at ? '' : ', paused'}</b><${BeatChip} /><button class="iconbtn" aria-label="Leave it recording and go back" onClick=${() => go('train')}><${Icon} n="down" /></button></header>
     <${LiveMap} />${bad && r.at && html`<${Signal} />`}
     <div class="recn"><div class="recd"><b class="num">${(p.d / 1000).toFixed(2)}</b><span>km</span></div><div class="recs"><${Big} v=${clock(t)} n="Time" /><${Big} v=${ride ? now ? now.toFixed(1) : '–' : pace(now)} u=${ride ? 'km/h' : '/km'} n="Now" /><${Big} v=${ride ? avg ? avg.toFixed(1) : '–' : pace(avg)} u=${ride ? 'km/h' : '/km'} n="Average" /></div>
-      <p class="recl1">${last ? `Kilometre ${p.laps.length} took ${clock(last)}${p.laps.length > 1 ? `, your fastest is ${clock(Math.min(...p.laps))}` : ''}` : `${Math.max(0, 1000 - Math.round(p.d / 10) * 10)} m to your first kilometre`}</p></div>
+      ${r.goal > 0 && html`<${Aim} p=${p} goal=${r.goal} />`}<p class="recl1">${last ? `Kilometre ${p.laps.length} took ${clock(last)}${p.laps.length > 1 ? `, your fastest is ${clock(Math.min(...p.laps))}` : ''}` : `${Math.max(0, 1000 - Math.round(p.d / 10) * 10)} m to your first kilometre`}</p></div>
     <footer class="runf"><button class="btn" onClick=${() => { pause(); setEnd(true); }}>Finish</button><button class="btn primary xl" onClick=${() => r.at ? pause() : resume()}><${Icon} n=${r.at ? 'pause' : 'play'} />${r.at ? 'Pause' : 'Resume'}</button><button class="btn" onClick=${() => setPocket(true)}>Pocket</button></footer></main>`;
 }
 function Finish({ back }) {

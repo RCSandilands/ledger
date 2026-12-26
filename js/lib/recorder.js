@@ -2,7 +2,7 @@
 // In a browser the page listens itself, which only works while it is open on the screen.
 import { S, setGps, keepPoints, readPoints, dropPoints } from './store.js';
 import { native } from './native.js';
-import { newTrip, take, steady } from './trip.js';
+import { newTrip, take, steady, calls } from './trip.js';
 import { today } from './dates.js';
 const inApp = !!native?.track, geo = () => globalThis.navigator?.geolocation;
 export const canRecord = inApp || (!globalThis.claude && !native && !!geo()), background = inApp;
@@ -14,9 +14,9 @@ let calm = null, watch = null, warm = false, seen = 0, brk = false, saved = 0, p
 const say = is => { if (G.is !== is) { G.is = is; tell(); } };
 /** Puts a reading in. Returns true if it moved the trip on. */
 function feed(f, quiet) {
-  if (!take(G.trip, f)) return false; const n = G.trip.laps.length; G.pts.push(f); if (!quiet && n > (feed.n || 0)) onKm?.(n, G.trip.laps[n - 1]); feed.n = n; return true;
+  const was = G.trip.d, n = G.trip.laps.length; if (!take(G.trip, f)) return false; G.pts.push(f); const said = quiet ? '' : calls(G.trip, was, n, S.gps?.goal); if (said) onKm?.(said); return true;
 }
-const load = l => { G.trip = newTrip(S.gps.kind); G.pts = []; feed.n = 0; for (const f of l) feed(f, true); saved = G.pts.length; };
+const load = l => { G.trip = newTrip(S.gps.kind); G.pts = []; for (const f of l) feed(f, true); saved = G.pts.length; };
 /* ---------- a browser's own location ---------- */
 function got(p) {
   // Some phones give the time of a reading on a clock of their own.
@@ -48,8 +48,8 @@ export async function warmUp() {
 }
 export function coolDown() { if (!warm) return; warm = false; if (inApp) { native.track.warm(false); beat(); } else if (!S.gps) stopWatch(); if (!S.gps) { G.is = G.why = ''; G.here = null; } }
 /** Starts recording. Gives back '' or what stopped it: no, rough or off. guide: it runs alongside a guided run, which does the talking and the pausing. */
-export async function begin(id, kind, { guide = false, voice = true } = {}) {
-  dropPoints(); G.trip = newTrip(kind); G.pts = []; G.lost = 0; G.why = ''; feed.n = 0; saved = 0; brk = false; calm = null; const now = Date.now(), g = { id, kind, start: now, date: today(), base: 0, at: now, ...(guide && { guide: true }) };
+export async function begin(id, kind, { guide = false, voice = true, goal = 0 } = {}) {
+  dropPoints(); G.trip = newTrip(kind); G.pts = []; G.lost = 0; G.why = ''; saved = 0; brk = false; calm = null; const now = Date.now(), g = { id, kind, start: now, date: today(), base: 0, at: now, ...(guide && { guide: true }), ...(goal > 0 && { goal }) };
   if (inApp) {
     let r = 'off'; try { r = await native.track.start({ ...g, voice, keep: false }); } catch { /* Said below. */ } if (r !== 'ok') { G.is = G.why = r; tell(); return r; }
     // Android may have asked its question first, so the clock starts from the answer.
