@@ -334,3 +334,28 @@ body::before { content: ''; position: absolute; z-index: -1; top: 0; left: 0; ri
 .looks + .note { margin-top: 12px; } .head .grow .search { margin-right: 10px; }
 :root[data-mode=light] input[role=switch]:not(:checked) { background: var(--mus); } :root[data-mode=light] input[role=switch]:not(:checked)::after { background: #fff; }
 .dock a { font-size: calc(12.5px * min(var(--fs), 1.06)); }
+
+/* ---------- the weekly look, and when life gets in the way ---------- */
+.wfacts > div { display: grid; gap: 2px; padding: 16px; border-radius: 14px; background: var(--s1); align-content: start; } .wfacts b { font-size: calc(24px * var(--fs)); } .wfacts small { color: var(--mut); font-size: calc(14px * var(--fs)); line-height: 1.35; }
+.idea-t { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; } .idea-t h3 { margin: 0; font-size: calc(18px * var(--fs)); line-height: 1.25; } .cidea .two-a { margin-top: 14px; } .said-l { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-weight: 600; } .cidea.said .idea-t, .cidea.said .mut { opacity: .75; }
+.lifel { display: block; margin: 6px auto -8px; } .card .banner.life { margin: 12px 0 0; background: var(--s2); } .altd { margin: 22px 0 4px; font-size: calc(19px * var(--fs)); } .shortl .qrow { padding-left: 0; padding-right: 0; }
+.card .thumbs + .btn { margin-top: 14px; }
+.lifep .note { margin: 14px 0; } .lifep .btn.xl, .lifep > .btn { margin-top: 14px; } .lifep .mut { margin-bottom: 10px; }
+
+/* the big three, lift and run, and the pool list */
+.tri3 { display: flex; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line); } .tri3:first-child { border-top: 0; padding-top: 0; } .tri3 b { font-size: calc(18px * var(--fs)); } .tri3 .grow > .link { display: block; min-height: 44px; text-align: left; padding: 0; } .tri3 .aim { margin-top: 4px; }
+.swaps.two { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; } .swaps.two button { width: auto; text-align: left; } .swaps.two .thumb { width: 100%; }
+.bothw { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 0 var(--side); } .bothw > div { display: grid; gap: 6px; text-align: center; } .bothw b { font-size: calc(14px * var(--fs)); font-weight: 600; color: var(--mut); } .bothw button { min-height: 48px; border-radius: 10px; background: var(--s1); color: var(--mut); display: grid; place-items: center; } .bothw [aria-pressed=true] { background: var(--ac); color: var(--on, #10130a); }
+.poolbar { height: 10px; border-radius: 5px; background: var(--s1); margin: 4px var(--side) 14px; overflow: hidden; } .poolbar i { display: block; height: 100%; background: var(--hot); border-radius: 5px; transition: width .3s; }
+.poolrow { display: flex; align-items: center; gap: 14px; width: calc(100% - 2 * var(--side)); margin: 0 var(--side) 10px; padding: 18px 16px; border-radius: 16px; background: var(--s1); text-align: left; } .poolrow b { display: block; font-size: calc(26px * var(--fs)); line-height: 1.15; } .poolrow .grow > span { display: block; font-size: calc(17px * var(--fs)); margin-top: 4px; } .poolrow small { display: block; color: var(--mut); margin-top: 2px; font-size: calc(15px * var(--fs)); } .pooltick { width: 52px; height: 52px; flex: none; border-radius: 26px; border: 2px solid var(--line2, var(--mut)); display: grid; place-items: center; color: transparent; } .poolrow[aria-pressed=true] { opacity: .72; } .poolrow[aria-pressed=true] .pooltick { background: var(--ac); border-color: var(--ac); color: var(--on, #10130a); }
+
+/* training together */
+.duoc { position: sticky; top: calc(68px + env(safe-area-inset-top)); z-index: 6; margin: 10px var(--side) 18px; padding: 16px; border-radius: 18px; background: var(--s2, var(--s1)); border: 2px solid var(--act); display: grid; gap: 10px; box-shadow: 0 10px 30px #0006; } .duoc.them { border-color: var(--blue, #6aa9ff); } .duoc-t { display: flex; gap: 12px; align-items: center; } .duoc-t b { display: block; font-size: calc(21px * var(--fs)); line-height: 1.2; } .duoc-t small { color: var(--mut); font-size: calc(15px * var(--fs)); } .duoc-n { min-height: 52px; font-size: calc(32px * var(--fs)); font-weight: 700; text-align: left; } .duoc p { margin: 0; }
+.mateb { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--line); } .mateh { display: flex; align-items: center; min-height: 44px; padding: 0 var(--side); } .mateh b { font-size: calc(16px * var(--fs)); }
+.lookd .wd { display: block; } @media (max-height: 699px) { .duoc { position: static; } }
+
+/* cooking ahead */
+.cookgrid > div { display: flex; align-items: center; gap: 8px; padding: 6px var(--side); border-bottom: 1px solid var(--line); } .cookgrid b { display: block; } .cookgrid small { color: var(--mut); } .cookgrid button { text-align: center; min-height: 44px; min-width: 88px; padding: 0 12px; border-radius: 10px; background: var(--s1); font-weight: 600; font-size: calc(15px * var(--fs)); } .cookgrid button[aria-pressed=true] { background: var(--ac); color: var(--on); }
+.banner.asb { width: calc(100% - 2 * var(--side)); text-align: left; }
+.welcome .card { margin-left: 0; margin-right: 0; }
+.two-a > .field { min-width: 0; } .two-a > .field input { width: 100%; min-width: 0; } .tri3 .grow { min-width: 0; } @media (max-width: 379px) { .lifep .two-a { grid-template-columns: 1fr; } } @media (max-width: 359px) { .tri3 > :first-child { display: none; } }

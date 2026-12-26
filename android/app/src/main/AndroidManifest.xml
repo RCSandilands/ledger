@@ -60,8 +60,8 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
 
-    <!-- No cloud backup: the log stays on this phone unless its owner saves a backup file. -->
-    <application android:label="Ledger" android:icon="@mipmap/ic_launcher" android:theme="@style/Ledger" android:allowBackup="false" android:dataExtractionRules="@xml/extraction" android:usesCleartextTraffic="false">
+    <!-- The phone's own backup takes nothing unless its owner switches that on in settings, and then only encrypted. -->
+    <application android:label="Ledger" android:icon="@mipmap/ic_launcher" android:theme="@style/Ledger" android:allowBackup="true" android:backupAgent=".KeepAgent" android:fullBackupOnly="true" android:fullBackupContent="@xml/older" android:dataExtractionRules="@xml/extraction" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

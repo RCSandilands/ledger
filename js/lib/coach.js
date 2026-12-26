@@ -45,7 +45,7 @@ export function nextUp(x, sessions, now) {
   const last = sessions.filter(s => s.sets.length).at(-1); if (!last || x.category === 'Cardio') return null;
   const top = last.top || 0, S = last.sets.filter(s => (s.w || 0) >= top * .98 && s.r), step = STEP[x.equip] || 2.5; if (!S.length) return null;
   const low = Math.min(...S.map(s => s.r)), gap = daysBetween(last.date, now);
-  if (!top) return x.equip === 'bodyweight' && low < 40 ? { w: 0, r: low + 1, why: `One more than last time’s ${low}.` } : null;
+  if (!top) return (x.equip === 'bodyweight' || x.equip === 'band') && low < 40 ? { w: 0, r: low + 1, why: `One more than last time’s ${low}.` } : null;
   if (gap > 35) { const f = gap > 180 ? .75 : gap > 90 ? .8 : .9; return { w: Math.max(BAR[x.equip] || step, Math.floor(top * f / step) * step), r: Math.max(5, Math.min(low, 12)), why: `Lighter than last time’s ${top} kg, as it has been ${gap > 700 ? `${Math.round(gap / 365)} years` : gap > 70 ? `${Math.round(gap / 30)} months` : `${Math.round(gap / 7)} weeks`}.` }; }
   // Which range this person works in, judged by their recent top sets of this exercise.
   const usual = sessions.slice(-8).flatMap(s => s.sets.filter(q => q.w >= s.top * .98).map(q => q.r)).sort((a, b) => a - b), mid = usual[usual.length >> 1], [lo, hi] = BANDS.find(b => mid <= b[1]) || BANDS[3];

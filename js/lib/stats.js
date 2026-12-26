@@ -26,7 +26,7 @@ export function buildIndex(workouts) {
 export function kindOf(ex, sessions = []) {
   if (ex.equip === 'cardio' || ex.category === 'Cardio') return 'cardio';
   if (sessions.length) return sessions.some(s => s.top > 0) ? 'weight' : 'reps';
-  return ex.equip === 'bodyweight' ? 'reps' : 'weight';
+  return ex.equip === 'bodyweight' || ex.equip === 'band' ? 'reps' : 'weight';
 }
 export function records(sessions) {
   const r = { e1rm: null, weight: null, reps: null, vol: null, dist: null, time: null, repMax: {} };

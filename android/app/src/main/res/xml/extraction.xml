@@ -1,4 +1,5 @@
+<!-- The phone's own backup may only take the copy Ledger makes for it, which exists only while that is switched on in settings. -->
 <data-extraction-rules>
-    <cloud-backup><exclude domain="root" path="." /></cloud-backup>
-    <device-transfer><exclude domain="root" path="." /></device-transfer>
+    <cloud-backup disableIfNoEncryptionCapabilities="true"><include domain="file" path="keep/ledger.json.gz" /></cloud-backup>
+    <device-transfer><include domain="file" path="keep/ledger.json.gz" /></device-transfer>
 </data-extraction-rules>

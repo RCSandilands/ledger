@@ -98,7 +98,7 @@ export async function eraseAll() {
 }
 export async function applyMerge(from, to, res) {
   const target = { ...to, aliases: [...new Set([...(to.aliases || []), from.id, from.name.toLowerCase(), ...(from.aliases || [])])] };
-  const plans = S.plans.filter(p => p.days.some(d => d.items.some(i => i.ex === from.id))).map(p => ({ ...p, ...(p.goal?.ex === from.id && { goal: { ...p.goal, ex: to.id } }), days: p.days.map(d => ({ ...d, items: d.items.map(i => i.ex === from.id ? { ...i, ex: to.id } : i) })) }));
+  const plans = S.plans.filter(p => p.days.some(d => d.items.some(i => i.ex === from.id))).map(p => ({ ...p, ...(p.goal?.ex === from.id && { goal: { ...p.goal, ex: to.id } }), ...(p.goals?.[from.id] && { goals: Object.fromEntries(Object.entries(p.goals).map(([k, g]) => k === from.id ? [to.id, { ...g, ex: to.id }] : [k, g])) }), days: p.days.map(d => ({ ...d, items: d.items.map(i => i.ex === from.id ? { ...i, ex: to.id } : i) })) }));
   await write(s => { plans.forEach(p => s('plans').put(p)); res.workouts.forEach(w => s('workouts').put(w)); res.routines.forEach(r => s('routines').put(r)); s('exercises').delete(from.id); s('exercises').put(target); });
   const W = new Map(res.workouts.map(w => [w.id, w])), R = new Map(res.routines.map(r => [r.id, r]));
   S.plans = S.plans.map(p => plans.find(q => q.id === p.id) || p); S.workouts = S.workouts.map(w => W.get(w.id) || w); S.routines = S.routines.map(r => R.get(r.id) || r);
@@ -132,8 +132,8 @@ export function finishWorkout() {
 export function discardActive() { S.active = null; S.rest = null; native?.rest?.(0); setKv('active', null); setKv('rest', null); emit(); }
 /** Drops sets that were never ticked, and exercises left with none. */
 export function clean(w) {
-  const c = clone(w);
-  c.entries = c.entries.map(({ goal, why, ...e }) => ({ ...e, sets: e.sets.filter(s => s.done).map(({ done, ...s }) => s) })).filter(e => e.sets.length);
+  const c = clone(w); delete c.duo;
+  c.entries = c.entries.map(({ goal, why, mate, ...e }) => ({ ...e, sets: e.sets.filter(s => s.done).map(({ done, ...s }) => s) })).filter(e => e.sets.length);
   return c;
 }
 export const toDraft = w => { const c = clone(w); c.entries.forEach(e => { e.id ||= uid(); e.sets.forEach(s => s.done = true); }); return c; };

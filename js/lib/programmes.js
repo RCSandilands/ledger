@@ -2,10 +2,11 @@
 import { slotOf, build, easyWeek, WEEKDAYS } from './plan.js';
 import { STEP, BAR } from './muscles.js';
 import { addDays, daysBetween } from './dates.js';
+import { MORE, WAVES, RIDES, SWIMS, swimParts, swimWords, swimMetres } from './plans.js';
 
 const GYM = ['barbell', 'dumbbell', 'bench', 'machines', 'bar', 'cardio'];
 /** Every programme here is built by the same code as a personal plan, so its weights come from what someone has lifted. */
-export const READY = [
+const FIRST = [
   { id: 'start', name: 'First steps in the gym', tag: 'gym', level: 'new', aim: 'fit', days: 3, weeks: 8, mins: 45, kit: ['dumbbell', 'bench', 'machines', 'cardio'], who: 'New to lifting, or back after a long break', about: 'Machines and dumbbells, so nothing is hard to learn. You repeat the same few movements and add a little when they feel comfortable.' },
   { id: 'barbell', name: 'Barbell basics', tag: 'strength', level: 'some', aim: 'strength', days: 3, weeks: 12, mins: 60, kit: ['barbell', 'bench', 'bar', 'dumbbell'], split: [['Squat and bench', 'squat press row core'], ['Deadlift and press', 'hinge ohp pull core2'], ['Squat and bench, lighter', 'squat press2 row2 hinge2']], who: 'Anyone who wants to get strong on the big lifts', about: 'Squat, bench, deadlift and overhead press, with rows and pull-ups to balance them. Few exercises, long rests, steady progress.' },
   { id: 'upperlower', name: 'Upper and lower', tag: 'muscle', level: 'some', aim: 'muscle', days: 4, weeks: 8, mins: 60, kit: GYM, who: 'Four days a week, some experience', about: 'Two upper body days and two leg days, so every muscle is trained twice a week with time to recover.' },
@@ -25,8 +26,11 @@ export const READY = [
   { id: 'm-five', name: 'Five-day body part split', tag: 'his', level: 'lots', aim: 'muscle', days: 5, weeks: 8, mins: 60, kit: GYM, split: [['Chest', 'press press2 fly tri core'], ['Back', 'pull row row2 rear bi'], ['Legs', 'squat hinge2 lunge quads calves'], ['Shoulders', 'ohp side rear press2 core2'], ['Arms', 'bi tri bi2 tri2']], who: 'Experienced lifters who like one job a day', about: 'The classic split: each area gets a day to itself and most of a week to recover. Presses and rows overlap enough that nothing is left for seven full days.' },
   { id: 'm-lean3', name: 'Lean and strong, three days', tag: 'his', level: 'new', aim: 'lean', days: 3, weeks: 10, mins: 45, kit: GYM, split: [['Squat, bench, row', 'squat press row core'], ['Deadlift, press, pull', 'hinge ohp pull lunge'], ['Whole body', 'squat2 press2 row2 bi tri']], who: 'Losing fat while keeping the muscle you have', about: 'Big lifts that work everything three times a week, each finished with a little cardio. Pair it with a small calorie deficit in Food.' },
 ];
-export const TAGS = [['', 'All'], ['phase', 'Phased'], ['class', 'Classes'], ['event', 'Events'], ['hers', 'Women’s splits'], ['his', 'Men’s splits'], ['gym', 'Getting going'], ['strength', 'Strength'], ['muscle', 'Muscle'], ['home', 'At home'], ['run', 'Running'], ['goal', 'One big goal']];
-export const makeReady = (r, ctx, on7 = WEEKDAYS[r.days]) => ({ name: r.name, prog: r.id, on7, skip: [], ...build({ focus: [], ...r }, ctx) });
+export const READY = [...FIRST, ...MORE];
+export const TAGS = [['', 'All'], ['phase', 'Phased'], ['class', 'Classes'], ['event', 'Events'], ['hers', 'Women’s splits'], ['his', 'Men’s splits'], ['gym', 'Getting going'], ['strength', 'Strength'], ['muscle', 'Muscle'], ['goal', 'One big goal'], ['home', 'At home'], ['kit', 'Kettlebells and bands'], ['travel', 'Hotels'], ['later', 'Over 50 and menopause'], ['run', 'Running'], ['both', 'Lift and run'], ['ride', 'Cycling'], ['swim', 'Swimming'], ['mobile', 'Mobility']];
+export const makeReady = (r, ctx, on7 = WEEKDAYS[r.days]) => ({ name: r.name, prog: r.id, on7, skip: [], ...withThen(r, build({ focus: [], ...r, cardio: r.move }, r.not ? { ...ctx, exercises: ctx.exercises.filter(x => !r.not.test(x.name)) } : ctx)) });
+/** Some days end with a short optional class. */
+const withThen = (r, b) => { if (r.then) b.days.forEach((d, i) => { if (r.then[i]) d.then = [r.then[i]]; }); return b; };
 
 /* ---------- one big goal ---------- */
 export const FAMILY = {
@@ -51,10 +55,12 @@ export function judge({ cur, target, weeks, level, best = 0 }) {
 const HEAVY = [[5, 5, .77], [5, 4, .81], [5, 3, .86], [3, 4, .68]], LIGHT = [[4, 8, .65], [4, 7, .68], [4, 6, .72], [3, 6, .58]];
 export const planned = (g, w, weeks) => g.cur * (g.target / g.cur) ** ((w + 1) / weeks);
 /** Sets, reps and share of max for one week of the goal lift. */
-export const wave = (role, w, weeks) => w === weeks - 1 ? role === 'light' ? null : [3, 3, .7] : (role === 'light' ? LIGHT : HEAVY)[w % 4];
+export const wave = (role, w, weeks) => WAVES[role] ? WAVES[role][Math.min(w, WAVES[role].length - 1)] : w === weeks - 1 ? role === 'light' ? null : [3, 3, .7] : (role === 'light' ? LIGHT : HEAVY)[w % 4];
+/** The goal behind a lift: some plans have one, some have three. */
+export const goalFor = (p, id) => p.goals?.[id] || p.goal;
 /** Today's sets for the goal lift. The path is only as steep as the sessions already done allow. */
 export function goalSets(x, it, p, w, sessions, mine) {
-  const g = p.goal, step = STEP[x.equip] || 2.5, floor = BAR[x.equip] || step, round = v => Math.max(floor, Math.round(v / step) * step), roleOf = d => p.days[d]?.items.find(i => i.ex === it.ex)?.role;
+  const g = goalFor(p, it.ex), step = STEP[x.equip] || 2.5, floor = BAR[x.equip] || step, round = v => Math.max(floor, Math.round(v / step) * step), roleOf = d => p.days[d]?.items.find(i => i.ex === it.ex)?.role;
   let f = 1; for (const s of sessions.filter(s => mine.has(s.wid))) { const v = wave(roleOf(mine.days?.get(s.wid)) || it.role, mine.get(s.wid), p.weeks); if (!v || !s.sets.length) continue; const ask = round(planned(g, mine.get(s.wid), p.weeks) * f * v[2]), did = s.sets.filter(q => q.w >= s.top * .95), low = Math.min(...did.map(q => q.r));
     if (s.top < ask * .95) f *= Math.max(.8, s.top / ask); else if (low < v[1] - 1) f *= .97; else if (low >= v[1] + 3) f *= 1.015; }
   f = Math.min(1.08, Math.max(.6, f)); const max = planned(g, w, p.weeks) * f, v = wave(it.role, w, p.weeks), off = f < .97 ? ' Eased back a little, going by your last sessions.' : f > 1.01 ? ' Nudged up, as you have been beating it.' : '';
@@ -104,14 +110,20 @@ export const RUNS = [
   { id: 'fast5k', name: 'A faster 5K', who: 'You already run 5 km and want a better time', about: 'Six weeks that mix easy running with short, quick repeats. The easy days really are easy, so the quick ones can be quick.', at: 'A 5 km time trial',
     weeks: [['E30', 'E10 (F1 W1.5)x8 E5', 'E35'], ['E30', 'E10 (F2 E2)x6 E5', 'E40'], ['E35', 'E10 S20 E5', 'E45'], ['E25', 'E10 (F1 W1.5)x6 E5', 'E35'], ['E30', 'E10 (F4 E2.5)x4 E5', 'E45'], ['E25', 'E10 (F1 W2)x5 E5', 'E10 S30 E5']], last: 'Warm up, then run 5 km as evenly as you can. Go through the first kilometre holding back.' },
 ];
-export const runOf = p => RUNS.find(r => r.id === p.prog);
-export const runParts = (p, w, d) => parts(runOf(p).weeks[(p.order || [])[w] ?? w][d]);
+export const runOf = p => RUNS.find(r => r.id === p.prog) || RIDES.find(r => r.id === p.prog) || SWIMS.find(r => r.id === p.prog);
+/** What one session of a plan is called: a run or a ride. */
+export const nounOf = p => runOf(p)?.sport || 'run';
+export { RIDES, SWIMS };
+/** The parts of one session, whichever sport it is. */
+export const segsOf = (r, s) => typeof s === 'string' ? parts(s) : swimParts(s, r.pace);
+export const runParts = (p, w, d) => segsOf(runOf(p), sessionOf(p, w, d));
+export const sessionOf = (p, w, d) => runOf(p).weeks[(p.order || [])[w] ?? w][d];
 export const total = l => l.reduce((a, x) => a + x.s, 0), moving = l => total(l.filter(x => x.k !== 'W'));
 /** Days to run that stay clear of the lifting days where they can, and off each other. */
 export function runDays(lifting = []) {
   let best = [0, 2, 5], bs = -1e9; for (let a = 0; a < 5; a++) for (let b = a + 1; b < 6; b++) for (let c = b + 1; c < 7; c++) { const d = [a, b, c], gaps = [b - a, c - b, a + 7 - c], s = -d.filter(x => lifting.includes(x)).length * 3 - gaps.filter(g => g < 2).length * 4 + (c > 4 ? .5 : 0) - Math.max(...gaps) * .1; if (s > bs) { bs = s; best = d; } } return best;
 }
-export const makeRun = (r, on7) => ({ kind: 'run', prog: r.id, name: r.name, weeks: r.weeks.length, order: r.weeks.map((_, i) => i), days: [1, 2, 3].map(n => ({ name: `Run ${n}`, items: [] })), on7, skip: [] });
+export const makeRun = (r, on7) => ({ kind: 'run', prog: r.id, name: r.name, weeks: r.weeks.length, order: r.weeks.map((_, i) => i), ...(r.sport && { sport: r.sport }), days: [1, 2, 3].map(n => ({ name: `${{ ride: 'Ride', swim: 'Swim' }[r.sport] || 'Run'} ${n}`, items: [] })), on7, skip: [] });
 /** Go round a week again: the one just finished, or the one under way. */
 export function repeatWeek(p, next) { const w = next.d === 0 && next.w > 0 ? next.w - 1 : next.w, order = [...p.order]; order.splice(w + 1, 0, order[w]); return { ...p, order, weeks: order.length, skip: (p.skip || []).map(k => { const [a, d] = k.split('-').map(Number); return a > w ? `${a + 1}-${d}` : k; }) }; }
 /** Where a run is after so many seconds: which part, and what is left of it. */
@@ -122,4 +134,5 @@ export const spoken = s => { const m = Math.floor(s / 60), r = s % 60, a = m ? `
 export function phrase(s, name = k => PACES[k][0]) {
   const word = t => `${span(Math.round(+t.slice(1) * 60)).replace(/ minutes?$/, ' min')} ${name(t[0]).toLowerCase()}`; return [...s.matchAll(/\(([^)]+)\)x(\d+)|([A-Z][\d.]+)/g)].map(([, g, n, one]) => g ? `${n} times: ${g.split(' ').map(word).join(', then ')}` : word(one));
 }
-export const inWords = (p, w, d) => phrase(runOf(p).weeks[(p.order || [])[w] ?? w][d]);
+const RIDING = { E: 'Easy ride', S: 'Steady ride', F: 'Hard ride', W: 'Spin' };
+export const inWords = (p, w, d, pool) => { const s = sessionOf(p, w, d), r = runOf(p); return typeof s !== 'string' ? [`${swimMetres(s, pool).toLocaleString('en-GB')} m in all`, ...swimWords(s, pool)] : r.sport === 'ride' ? phrase(s, k => RIDING[k]) : phrase(s); };

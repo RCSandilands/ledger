@@ -1,0 +1,1 @@
+<full-backup-content><include domain="file" path="keep/ledger.json.gz" requireFlags="clientSideEncryption" /></full-backup-content>

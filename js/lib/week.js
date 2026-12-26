@@ -1,14 +1,15 @@
 // One week, with everything that is planned or done on each day. Pure, so it can be tested.
 import { addDays, daysBetween, weekStart } from './dates.js';
 import { progress, dueDate, estimate, inWeek, itemAt } from './plan.js';
+import { resting } from './life.js';
 import { classOn, classById, minutesOf } from './classes.js';
-import { runParts, total, runOf } from './programmes.js';
+import { runParts, total, runOf, nounOf } from './programmes.js';
 import * as E from './events.js';
 const wd = d => daysBetween(weekStart(d), d);
 /** The sessions still to do, each with the day it falls on. One that was moved keeps its new day until that day has gone. */
 export function schedule(p, workouts, now, until) {
   const g = progress(p, workouts), out = [], on7 = p.on7?.length ? p.on7 : [0, 2, 4], ok = m => m && m.to >= now; let d = dueDate(p, workouts, now);
-  const slot = () => { for (let i = 0; i < 8 && !on7.includes(wd(d)); i++) d = addDays(d, 1); const x = d; d = addDays(d, 1); return x; };
+  const slot = () => { for (let i = 0; i < 120 && (!on7.includes(wd(d)) || resting(p, d)); i++) d = addDays(d, 1); const x = d; d = addDays(d, 1); return x; };
   for (let w = 0; w < p.weeks; w++) for (let i = 0; i < p.days.length; i++) {
     const k = `${w}-${i}`; if (g.done.has(k) || g.skip.has(k)) continue; const m = p.moved?.[k];
     // A moved session still uses up the day it came from, unless that day has already passed.
@@ -18,9 +19,9 @@ export function schedule(p, workouts, now, until) {
   return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 }
 /** What to do next, and when. */
-export const upNext = (p, workouts, now) => schedule(p, workouts, now, addDays(now, 60))[0] || null;
+export const upNext = (p, workouts, now) => schedule(p, workouts, now, addDays(now, 120))[0] || null;
 const describe = (p, w, d) => {
-  const day = p.days[d]; if (p.kind === 'run') { const l = runParts(p, w, d); return { icon: 'shoe', name: w === p.weeks - 1 && d === 2 ? runOf(p)?.at || 'Last run' : `${p.name}, run ${d + 1}`, mins: Math.round(total(l) / 60) }; }
+  const day = p.days[d]; if (p.kind === 'run') { const l = runParts(p, w, d); return { icon: 'shoe', name: w === p.weeks - 1 && d === 2 ? runOf(p)?.at || 'Last run' : `${p.name}, ${nounOf(p)} ${d + 1}`, mins: Math.round(total(l) / 60) }; }
   const c = classOn(day, w); if (c) return { icon: 'play', name: c.name, mins: minutesOf(c) }; return { icon: 'dumbbell', name: day.name, mins: estimate({ items: day.items.filter(i => inWeek(i, w)).map(i => itemAt(i, w)) }) };
 };
 const took = w => { const m = w.end && w.start ? Math.round((w.end - w.start) / 6e4) : 0; return m > 0 && m < 360 ? m : 0; };

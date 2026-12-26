@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private val health by lazy { Health(this) }
     private val diary by lazy { Diary(applicationContext) }
+    private val keep by lazy { Keep(applicationContext) }
+    private var askedFolder: String? = null
     private val strap by lazy { Strap(applicationContext) { js("globalThis.ledgerBeat&&ledgerBeat($it)") } }
     private var wearing = false
     private var askedCal: String? = null
@@ -115,6 +117,11 @@ class MainActivity : ComponentActivity() {
             val ok = withContext(Dispatchers.IO) { runCatching { contentResolver.openOutputStream(to, "wt")!!.use { it.write(bytes) } }.isSuccess }
             reply(id, ok, if (ok) "true" else "The file could not be saved there.")
         }
+    }
+
+    private val askFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        val id = askedFolder ?: return@registerForActivityResult; askedFolder = null
+        answer(id, "Ledger could not use that folder. Choose another, such as a new one inside Documents.") { if (tree != null) keep.use(tree); keep.state().toString() }
     }
 
     /** Colours the strips behind the clock and the buttons to match the page. */
@@ -271,6 +278,16 @@ class MainActivity : ComponentActivity() {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(name, uri) }, null))
             }
         }
+        /** Copies made automatically. The state says where they go and when each was last made. */
+        @JavascriptInterface fun keepState(id: String) { answer(id, "Ledger could not check your automatic copies.") { keep.state().toString() } }
+        @JavascriptInterface fun keepPhone(id: String, on: Boolean) { answer(id, "That could not be changed. Try again.") { keep.phone(on); keep.state().toString() } }
+        @JavascriptInterface fun keepFolder(id: String, on: Boolean) = runOnUiThread {
+            if (!on) answer(id, "That could not be changed. Try again.") { keep.use(null); keep.state().toString() }
+            else { askedFolder = id; runCatching { askFolder.launch(null) }.onFailure { askedFolder = null; reply(id, false, "This phone has no way to choose a folder.") } }
+        }
+        @JavascriptInterface fun keepPut(id: String, base: String, day: String, b64: String) { answer(id, "The copy could not be written to that folder.") { synchronized(keep) { keep.put(base, day, Base64.decode(b64, Base64.DEFAULT)) }; keep.state().toString() } }
+        /** A copy the phone's backup brought back. Only asked for before Ledger is set up. */
+        @JavascriptInterface fun keepFound(id: String) { answer(id, "The copy could not be read.") { keep.found() } }
         @JavascriptInterface fun opened(): String = arrived.also { arrived = "" }
         /** A file that is not one of Ledger's own, as {name, b64}. */
         @JavascriptInterface fun openedFile(): String = file.also { file = "" }

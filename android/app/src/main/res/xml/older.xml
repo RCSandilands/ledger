@@ -1,0 +1,2 @@
+<!-- Android 8 cannot promise to encrypt a backup, so nothing is given to it. -->
+<full-backup-content><exclude domain="root" path="." /></full-backup-content>

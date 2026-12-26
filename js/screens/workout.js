@@ -11,17 +11,23 @@ import { pickExercise } from './picker.js';
 import { awardText, muscleWords } from './common.js';
 import { startRest, RestBar, Elapsed, armSound } from './timer.js';
 import { BeatChip } from './beat.js';
+import { ensure } from '../lib/duo.js';
+import { DuoCard, afterSet, askDuo, stopDuo, keepTheirs, mateName } from './duo.js';
 
 const barOf = x => x.bar ?? BAR[x.equip];
 const save = live => live ? persistActive() : emit();
+/** The other person's half of an exercise, in the shape the set list and number pad work with. */
+const half = e => ({ id: 'm' + e.id, ex: e.ex, sets: e.mate.sets, of: e });
 function tick(e, i, live) {
   const s = e.sets[i]; s.done = !s.done; delete s.left;
+  if (s.done && live && S.active.duo) { armSound(); navigator.vibrate?.(12); if (e.of) e.of.mate.known = true; if (!s.warm) afterSet(S.active, e.of ? 'mate' : 'me'); }
+  if (e.of) return save(live);
   if (s.done && live) {
     armSound(); navigator.vibrate?.(12);
     const x = ex(e.ex), won = achievements(index().get(e.ex) || [], e.sets.filter((q, j) => j !== i && q.done), s, S.active.date);
     if (won.length) toast(won.map(awardText).join('. '), { big: true });
     const run = chain(S.active.entries, S.active.entries.indexOf(e));
-    if (!s.warm && run.length > 1) { const n = turn(run, e); if (n.rest) startRest(Math.max(...run.map(q => ex(q.ex).rest ?? S.profile.rest))); if (n.to && n.to !== e) { if (!n.rest) toast(`Now ${ex(n.to.ex).name}`); setTimeout(() => document.getElementById('ent-' + n.to.id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }), 60); } }
+    if (S.active.duo) { /* turns are worked out above */ } else if (!s.warm && run.length > 1) { const n = turn(run, e); if (n.rest) startRest(Math.max(...run.map(q => ex(q.ex).rest ?? S.profile.rest))); if (n.to && n.to !== e) { if (!n.rest) toast(`Now ${ex(n.to.ex).name}`); setTimeout(() => document.getElementById('ent-' + n.to.id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }), 60); } }
     else if (!s.warm) startRest(x.rest ?? S.profile.rest);
   }
   save(live);
@@ -29,16 +35,18 @@ function tick(e, i, live) {
 export function Workout() {
   useStore(); const w = S.active;
   if (!w) return html`<div class="empty"><h2>No workout open</h2><p>Start one from Train.</p><button class="btn primary" onClick=${() => go('train')}>Go to Train</button></div>`;
-  const sets = w.entries.flatMap(e => e.sets), done = sets.filter(s => s.done).length;
+  if (w.duo) ensure(w, S.profile.mate); const sets = w.entries.flatMap(e => [...e.sets, ...(w.duo ? e.mate.sets : [])]), done = sets.filter(s => s.done).length;
   const finish = () => {
     if (!done) return confirmSheet({ title: 'Nothing ticked yet', body: 'A workout needs at least one ticked set to be saved. Discard this one?', yes: 'Discard workout', run: () => { discardActive(); go('today'); } });
-    const end = () => { const f = finishWorkout(); location.replace('#/done/' + f.id); };
+    const end = () => { const t = keepTheirs(w), f = finishWorkout(); location.replace(f ? '#/done/' + f.id : '#/together'); if (!f && t) toast(`${t && S.profile.mate.name}’s sets are saved. You ticked none of your own.`, { ms: 6000 }); };
     if (done < sets.length) confirmSheet({ title: 'Finish workout?', body: `${sets.length - done} of ${sets.length} sets are not ticked. They will be left out.`, yes: 'Finish workout', danger: false, run: end }); else end();
   };
   return html`<main class="wk"><header class="wk-head"><button class="iconbtn" aria-label="Leave open and go back" onClick=${() => go('train')}><${Icon} n="down" /></button>
       <button class="wk-title" onClick=${() => openSheet(() => html`<${Details} w=${w} live />`, { label: 'Workout details' })}><b>${w.name || 'Workout'}</b><span><${Elapsed} from=${w.start} />${sets.length ? `, ${done} of ${many(sets.length, 'set')}` : ''}</span></button><${BeatChip} /><button class="btn sm primary" onClick=${finish}>Finish</button></header>
+    ${w.duo && w.entries.length > 0 && html`<${DuoCard} w=${w} onDone=${n => tick(n.who === 'mate' ? half(n.e) : n.e, n.i, true)} onEdit=${n => openSheet(() => html`<${SetPad} w=${w} e=${n.who === 'mate' ? half(n.e) : n.e} i=${n.i} live />`, { label: 'Edit set', cls: 'padsheet' })} />`}
     <${Entries} w=${w} live />${!w.entries.length && html`<${Usual} w=${w} />`}
     <div class="pad stack"><button class="btn" onClick=${() => pickExercise(ids => { w.entries.push(...ids.map(id => newEntry(id))); persistActive(); })}><${Icon} n="plus" />Add exercises</button>
+      <button class="btn" onClick=${() => w.duo ? stopDuo() : askDuo(true)}><${Icon} n="user" s="20" />${w.duo ? `Carry on without ${w.duo.name}` : 'Train with someone'}</button>
       <button class="btn ghost" onClick=${() => confirmSheet({ title: 'Discard workout?', body: done ? `The ${many(done, 'set')} you ticked will not be saved.` : 'Nothing has been ticked yet.', yes: 'Discard workout', run: () => { discardActive(); go('today'); } })}>Discard workout</button></div>
     <${RestBar} /></main>`;
 }
@@ -76,10 +84,15 @@ function Entry({ w, e, n, live }) {
     ${e.goal && html`<p class="ent-goal"><b>${e.goal}</b> ${e.why}</p>`}${e.note && html`<p class="ent-note">${e.note}</p>`}
     <div class="tbl" role="group" aria-label=${`${x.name} sets`}><div class="tr th"><span>Set</span><span>Last time</span><span>${cardio ? 'km' : 'kg'}</span><span>${cardio ? 'Time' : 'Reps'}</span><span><span class="vh">${live ? 'Done' : 'Remove'}</span></span></div>
       ${e.sets.map((s, i) => html`<div class=${'tr' + (s.done && live ? ' done' : '')} key=${i}><span class="no">${s.warm ? 'W' : ++num}</span><span class="prev">${before[i] ? setText(before[i]) : ''}</span>
-        <button class="val" aria-label=${`Set ${i + 1} ${cardio ? 'distance' : 'weight'}`} onClick=${() => open(i)}>${cardio ? kg(s.d || 0) : s.w ? kg(s.w) : x.equip === 'bodyweight' ? 'BW' : '0'}</button><button class="val" aria-label=${`Set ${i + 1} ${cardio ? 'time' : 'reps'}`} onClick=${() => open(i, true)}>${cardio ? clock(s.t || 0) : s.r}</button>
+        <button class="val" aria-label=${`Set ${i + 1} ${cardio ? 'distance' : 'weight'}`} onClick=${() => open(i)}>${cardio ? kg(s.d || 0) : s.w ? kg(s.w) : x.equip === 'bodyweight' ? 'BW' : x.equip === 'band' ? 'Band' : '0'}</button><button class="val" aria-label=${`Set ${i + 1} ${cardio ? 'time' : 'reps'}`} onClick=${() => open(i, true)}>${cardio ? clock(s.t || 0) : s.r}</button>
         ${live ? html`<button class="tick-b" aria-pressed=${!!s.done} aria-label=${`Set ${i + 1} done`} onClick=${() => tick(e, i, live)}><${Icon} n="check" s="24" /></button>`
         : html`<button class="tick-b rm" aria-label=${`Remove set ${i + 1}`} onClick=${() => { e.sets.splice(i, 1); emit(); }}><${Icon} n="x" s="20" /></button>`}</div>${i === ask && html`<${Left} key=${'left' + i} s=${s} name=${`Set ${num}`} live=${live} />`}`)}</div>
-    <button class="addset" onClick=${() => { const p = e.sets.at(-1) || { w: 0, r: 10 }; const { left, ...q } = p; e.sets.push({ ...q, warm: false, done: !live }); save(live); }}><${Icon} n="plus" s="18" />Add set</button></section>`;
+    <button class="addset" onClick=${() => { const p = e.sets.at(-1) || { w: 0, r: 10 }; const { left, ...q } = p; e.sets.push({ ...q, warm: false, done: !live }); save(live); }}><${Icon} n="plus" s="18" />Add set</button>${live && w.duo && e.mate && html`<${MateSets} w=${w} e=${e} cardio=${cardio} x=${x} />`}</section>`;
+}
+/** The other person's sets, under this phone's owner's. */
+function MateSets({ w, e, cardio, x }) {
+  const h = half(e), open = (i, second) => openSheet(() => html`<${SetPad} w=${w} e=${h} i=${i} second=${second} live />`, { label: 'Edit set', cls: 'padsheet' }), name = mateName(), out = !e.mate.sets.length;
+  return html`<div class="mateb"><div class="mateh"><b class="grow">${name}</b><button class="link" onClick=${() => { e.mate.sets = out ? [{ w: 0, r: e.sets[0]?.r || 10, done: false }] : []; save(true); }}>${out ? 'Put back in' : 'Sits this out'}</button></div>${!out && html`<div class="tbl" role="group" aria-label=${`${name}, ${x.name} sets`}>${e.mate.sets.map((s, i) => html`<div class=${'tr' + (s.done ? ' done' : '')} key=${i}><span class="no">${i + 1}</span><span class="prev"></span><button class="val" aria-label=${`${name}, set ${i + 1} ${cardio ? 'distance' : 'weight'}`} onClick=${() => open(i)}>${cardio ? kg(s.d || 0) : s.w ? kg(s.w) : x.equip === 'bodyweight' ? 'BW' : x.equip === 'band' ? 'Band' : '0'}</button><button class="val" aria-label=${`${name}, set ${i + 1} ${cardio ? 'time' : 'reps'}`} onClick=${() => open(i, true)}>${cardio ? clock(s.t || 0) : s.r}</button><button class="tick-b" aria-pressed=${!!s.done} aria-label=${`${name}, set ${i + 1} done`} onClick=${() => tick(h, i, true)}><${Icon} n="check" s="24" /></button></div>`)}</div><button class="addset" onClick=${() => { const p = e.mate.sets.at(-1); e.mate.sets.push({ ...p, done: false }); save(true); }}><${Icon} n="plus" s="18" />Add set for ${name}</button>`}</div>`;
 }
 /** How many more reps there were in a set. The next weight is worked out from it. */
 function Left({ s, name, live }) {
@@ -112,7 +125,7 @@ function SetPad({ w, e, i, live, second }) {
   const key = c => { setV(o => { let q = fresh && c !== '⌫' ? '' : o[f]; if (c === '⌫') q = q.slice(0, -1); else if (c === '.') { if ('rt'.includes(f)) return o; q = q.includes('.') ? q : (q || '0') + '.'; } else q = (q === '0' ? '' : q) + c; const lim = { w: 6, r: 3, d: 5, t: 5 }[f]; if (q.length > lim) return o; if (/\.\d{3}/.test(q)) return o; return { ...o, [f]: q || '0' }; }); setFresh(false); };
   const bump = d => { setV(o => ({ ...o, [f]: kg(Math.max(0, (parseFloat(o[f]) || 0) + d * step)) })); setFresh(true); };
   const commit = log => { const n = cardio ? { d: num('d'), t: num('t') } : { w: num('w'), r: Math.round(num('r')) }; if (log && !(cardio ? n.d || n.t : n.r)) return toast(cardio ? 'Enter a distance or a time first.' : 'Enter the reps first.');
-    closeSheet(() => { Object.assign(s, n, { warm }); if (log && !s.done) tick(e, i, live); else save(live); }); };
+    closeSheet(() => { Object.assign(s, n, { warm }); if (e.of && !cardio) { e.of.mate.known = true; e.sets.slice(i + 1).forEach(q => { if (!q.done) q.w = n.w; }); } if (log && !s.done) tick(e, i, live); else save(live); }); };
   const field = (k, label, show) => html`<button class=${'pf' + (f === k ? ' on' : '')} aria-pressed=${f === k} onClick=${() => { setF(k); setFresh(true); }}><b>${show}</b><span>${label}</span></button>`;
   const bar = !cardio && barOf(x), pl = bar ? platesFor(num('w'), bar, S.profile.plates) : null;
   return html`<div class="padwrap"><div class="pf-row">${cardio ? [field('d', 'km', v.d), field('t', 'min:sec', clock(num('t')))] : [field('w', x.load === 'each' ? 'kg per hand' : 'kg', v.w), html`<i>×</i>`, field('r', 'reps', v.r)]}</div>

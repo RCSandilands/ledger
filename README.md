@@ -28,6 +28,12 @@ Runs and rides are recorded by `js/lib/recorder.js`. In the Android app a foregr
 
 Programmes, classes and recipes can be handed to another phone as a small `.ledger.json` file (`js/lib/pass.js`). Everything that arrives is checked field by field, and shown before it is added. The week planner and the reminders share one schedule (`js/lib/week.js`). The period log is off by default.
 
+`js/lib/safe.js` keeps automatic copies of the log; in the Android app, `Keep.kt` can also put them in the phone's own backup or a chosen folder. `js/lib/weekly.js` is the coach that looks at a week and suggests changes to a plan, and `js/lib/life.js` bends sessions around holidays, illness and sore joints. `js/lib/plans.js` holds the newer programmes, the squat, bench and deadlift plan, stuck lifts, rides and swims.
+
+Two people can train on one phone (`js/lib/duo.js`). The guest's sets never enter the owner's log: they wait in the profile until they are sent as a `.ledger.json` file. Cooking ahead (`js/lib/batch.js`) hands over portions the same way.
+
+Recipes are written in `tools/recipes.mjs`. The last field says what a recipe suits: `a` air fryer, `p` packed lunch, `z` freezes.
+
 ## Android app
 
 `android/` wraps these same pages and adds Health Connect and reading photos on the phone. `Health.kt` reads what Samsung Health, Garmin Connect, Google Health and Oura leave there, and `js/screens/sync.js` decides what Ledger adds for each kind that is switched on. Apple Health has no way in from a web page or Android, so `js/lib/apple.js` reads its export file; `js/lib/oura.js` reads Oura's. It also gives reminders, a rest countdown outside the app and a home-screen widget (`Alerts.kt`), and opens files shared from another phone. `Strap.kt` listens to a Bluetooth heart rate strap (`js/lib/beat.js` keeps its trace), and `Diary.kt` keeps a local calendar called Ledger. Files from Strava, GPX, TCX and FIT are read by `js/lib/tracks.js`; Strong, Hevy, Fitbod and plain spreadsheets by `js/lib/moving.js`. Build with `gradle -p android assembleRelease`. Signing needs `android/key.properties` (file, password, alias), which is never committed. Keep the key: without it, an update cannot be installed over the old app.

@@ -17,6 +17,8 @@ export const native = N ? {
   text: async blob => call('readText', await b64(blob)),
   save: async (name, type, content) => (await call('saveFile', name, type || 'application/octet-stream', await b64(new Blob([content])))) === 'true',
   share: N.shareFile ? async (name, type, content) => { N.shareFile(name, type, await b64(new Blob([content]))); return true; } : null,
+  /** Copies made automatically: in the phone's own backup, and in a folder. Each call answers with where things stand. */
+  keep: N.keepState ? { state: () => call('keepState').then(JSON.parse), phone: on => call('keepPhone', on).then(JSON.parse), folder: on => call('keepFolder', on).then(JSON.parse), put: async (base, day, text) => JSON.parse(await call('keepPut', base, day, await b64(new Blob([text])))), found: () => call('keepFound') } : null,
   /** The text of a file someone opened with Ledger. Given once, then empty. */
   opened: N.opened ? () => N.opened() : null,
   /** A file of any kind opened with Ledger, or null. Given once. */
