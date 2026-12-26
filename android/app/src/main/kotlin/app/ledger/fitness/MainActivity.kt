@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -65,6 +66,9 @@ class MainActivity : ComponentActivity() {
     private val strap by lazy { Strap(applicationContext) { js("globalThis.ledgerBeat&&ledgerBeat($it)") } }
     private var wearing = false
     private var askedCal: String? = null
+    private var askedTrack: Pair<String, JSONObject>? = null
+    /** Listens before the start, so the first metres are not lost. Off whenever Ledger is not on the screen. */
+    private var ears: Ears? = null
     private var askedRoute: String? = null
     @Volatile private var file = ""
     private var chosen: ValueCallback<Array<Uri>>? = null
@@ -87,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private val askNote = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> askedNotify?.let { reply(it, true, ok.toString()) }; askedNotify = null }
     private val askRoute = registerForActivityResult(ExerciseRouteRequestContract()) { r -> askedRoute?.let { reply(it, true, (if (r == null) JSONObject().put("none", true) else health.points(r)).toString()) }; askedRoute = null }
     private val askRadio = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got -> if (got.values.all { it }) { if (wearing) strap.start() } else { wearing = false; js("globalThis.ledgerBeat&&ledgerBeat({is:'no'})") } }
+    private val askPlace = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got -> askedTrack?.let { (id, o) -> if (Tracker.allowed(this)) track(id, o) else reply(id, true, if (got[Manifest.permission.ACCESS_COARSE_LOCATION] == true) "rough" else "no") }; askedTrack = null }
     private val askDiary = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got -> askedCal?.let { reply(it, true, got.values.all { ok -> ok }.toString()) }; askedCal = null }
     private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val d = r.data
@@ -195,10 +200,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun track(id: String, o: JSONObject) {
+        if (!getSystemService(LocationManager::class.java).isProviderEnabled(LocationManager.GPS_PROVIDER)) return reply(id, true, "off")
+        cool(); val ok = runCatching { Tracker.begin(this, o) }.onFailure { android.util.Log.w("Ledger", "Recording did not start", it) }.isSuccess
+        reply(id, ok, if (ok) "ok" else "Recording could not start.")
+    }
+    private fun cool() { ears?.stop(); ears = null }
     private fun js(code: String) { if (!gone) web.evaluateJavascript(code, null) }
 
     override fun onStart() { super.onStart(); Alerts.restOff(this); if (gone) recreate() }
-    override fun onStop() { super.onStop(); if (restEnd > 0) Alerts.rest(this, restEnd) }
+    override fun onStop() { super.onStop(); cool(); if (restEnd > 0) Alerts.rest(this, restEnd) }
 
     override fun onDestroy() { if (wearing) strap.stop(); voice?.shutdown(); if (!gone) web.destroy(); super.onDestroy() }
 
@@ -262,6 +273,16 @@ class MainActivity : ComponentActivity() {
             val need = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
             if (!on) strap.stop() else if (need.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) strap.start() else askRadio.launch(need)
         }
+        /** Starts recording a run or ride, once it is allowed to know where the phone is. */
+        @JavascriptInterface fun trackStart(id: String, what: String) = runOnUiThread {
+            val o = JSONObject(what)
+            if (Tracker.allowed(this@MainActivity)) track(id, o) else { askedTrack = id to o; askPlace.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION) + if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()) }
+        }
+        @JavascriptInterface fun trackPause(on: Boolean) = Tracker.pause(applicationContext, on)
+        @JavascriptInterface fun trackStop() = Tracker.stop(applicationContext)
+        @JavascriptInterface fun trackRead(from: Int): String = Tracker.read(applicationContext, from, ears)
+        /** False if it is not allowed yet. It is only asked for when someone presses Start. */
+        @JavascriptInterface fun trackWarm(on: Boolean): Boolean { val ok = Tracker.allowed(this@MainActivity); runOnUiThread { if (!on || !ok) cool() else if (ears == null) ears = Ears(this@MainActivity) { _, _ -> }.also { it.start() } }; return ok }
         @JavascriptInterface fun askCal(id: String) = runOnUiThread {
             val need = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
             if (need.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) reply(id, true, "true") else { askedCal = id; askDiary.launch(need) }

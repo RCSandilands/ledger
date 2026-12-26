@@ -23,6 +23,8 @@ export const native = N ? {
   file: N.openedFile ? () => { const t = N.openedFile(); if (!t) return null; const o = JSON.parse(t); return new File([Uint8Array.from(atob(o.b64), c => c.charCodeAt(0))], o.name); } : null,
   /** Where a workout went, from whatever recorded it: {points}, {ask: true} if Android wants to check first, or {none: true}. */
   route: N.route ? (s, e, ask) => call('route', s, e, !!ask).then(JSON.parse) : null,
+  /** Recording a run or ride. start gives ok, no (not allowed), rough (only roughly allowed) or off (location is switched off). */
+  track: N.trackStart ? { start: o => call('trackStart', JSON.stringify(o)), pause: on => N.trackPause(on), stop: () => N.trackStop(), warm: on => N.trackWarm(on), read: from => N.trackRead(from) } : null,
   strap: N.strap ? on => N.strap(on) : null, onBeat: f => { globalThis.ledgerBeat = f; },
   askCal: N.askCal ? () => call('askCal').then(v => v === 'true') : null,
   /** Puts the list in the phone's calendar in place of what was there. null takes Ledger's calendar away. */

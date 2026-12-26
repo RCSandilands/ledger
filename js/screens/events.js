@@ -9,7 +9,7 @@ import { levelOf } from '../lib/coach.js';
 import { Thumb } from '../ui/demo.js';
 import { COL, PHASE, Columns, Strip, Slide, Key } from '../ui/viz.js';
 import { Days, DAY, Multi, Pick, Step, plural, startPlan, startPlanDay, Session, nameSheetFor } from './plan.js';
-import { Intervals, beginRun, SPOT } from './programmes.js';
+import { Intervals, beginRun, SPOT, GpsToggle } from './programmes.js';
 import { armSound, chime, useTick } from './timer.js';
 const ctxNow = () => ({ exercises: S.exercises, index: index(), now: today() }), hm = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`, per = s => `${clock(Math.round(s))} /km`;
 const FULL = KIT.map(k => k[0]), TICK = { lift: 'dumbbell', run: 'shoe', ride: 'bolt', hike: 'flag', swim: 'drop', mix: 'flame', erg: 'bolt', race: 'trophy' };
@@ -91,7 +91,7 @@ function EventSession({ p, w, d, s }) {
     ${l && html`<ol class="method">${phrase(s.run, name).map(t => html`<li>${t[0].toUpperCase() + t.slice(1)}</li>`)}</ol>${kinds.map(q => html`<div class="kindrow"><i class=${'k' + q}></i><b>${name(q)}</b><small>${E.paceName(q, s.kind)[1]}</small></div>`)}`}
     ${s.list && html`<ol class="method">${s.list.map(t => html`<li>${t}</li>`)}</ol>`}
     ${gym && html`<${Steps} steps=${s.steps} />`}
-    <div class="stack mt">${s.kind !== 'swim' && html`<button class="btn primary xl" onClick=${() => launch(p, w, d, s)}>Start</button>`}<button class=${'btn' + (s.kind === 'swim' ? ' primary xl' : '')} onClick=${() => openSheet(() => html`<${LogIt} p=${p} w=${w} d=${d} s=${s} />`, { label: 'Log it' })}>${s.kind === 'swim' ? 'Log this swim' : 'Already done it? Log it'}</button>${!g.done.has(k) && !g.skip.has(k) && html`<button class="btn ghost" onClick=${skip}>Skip this one</button>`}</div></div>
+    ${['run', 'ride', 'hike'].includes(s.kind) && html`<div class="bleed mt"><${GpsToggle} /></div>`}<div class="stack mt">${s.kind !== 'swim' && html`<button class="btn primary xl" onClick=${() => launch(p, w, d, s)}>Start</button>`}<button class=${'btn' + (s.kind === 'swim' ? ' primary xl' : '')} onClick=${() => openSheet(() => html`<${LogIt} p=${p} w=${w} d=${d} s=${s} />`, { label: 'Log it' })}>${s.kind === 'swim' ? 'Log this swim' : 'Already done it? Log it'}</button>${!g.done.has(k) && !g.skip.has(k) && html`<button class="btn ghost" onClick=${skip}>Skip this one</button>`}</div></div>
     ${l && html`<${Toggle} label="Speak each change" sub="Over your music, while Ledger is open" on=${S.profile.voice !== false} onChange=${voice => saveProfile({ voice })} />`}${long && html`<p class="note pad">For the long ones, it is easier to use your watch and log the time afterwards.</p>`}</main>`;
 }
 const Steps = ({ steps }) => { const out = []; for (const s of steps) { const q = out.at(-1), k = s.n + stepKey(s); if (q && q.k === k) q.n++; else out.push({ k, s, n: 1 }); } return html`<div class="steps-l">${out.map(({ s, n }) => s.gap ? html`<p class="note">${s.n}</p>` : html`<button class=${'qrow' + (s.run ? ' runr' : '')} onClick=${() => s.ex && go('exercise/' + encodeURIComponent(s.ex))}>${s.run ? html`<span class="evicon"><${Icon} n="shoe" s="22" /></span>` : html`<${Thumb} x=${ex(s.ex)} s=${56} />`}<span class="grow"><b>${n > 1 ? `${n} × ` : ''}${s.n.replace(/^Run \d$/, 'Run')}</b><small>${E.stepText(s)}</small></span><${Icon} n="next" s="18" /></button>`)}</div>`; };

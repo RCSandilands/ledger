@@ -216,6 +216,6 @@ export function plan(state, r, want, over = false) {
 /** The same log with everything a watch added taken out. */
 export function without(state) {
   const days = [], gone = []; for (const d of Object.values(state.days)) if (d.from && Object.keys(d.from).length) { const { from, ...x } = d; if (from.sleep) { delete x.sleep; delete x.night; } if (from.steps) delete x.steps; if (from.heart) HEART.forEach(k => delete x[k]); if (from.signs) SIGN.forEach(k => delete x[k]); if (Object.keys(x).length > 1) days.push(x); else gone.push(d.date); }
-  return { days, gone, workouts: state.workouts.filter(w => ((w.pulse && !w.pulse.live) || w.track) && !String(w.id).startsWith('wt-')).map(({ track, pulse, ...w }) => pulse?.live ? { ...w, pulse } : w), bodyweight: state.bodyweight.filter(b => !b.src), drop: state.workouts.filter(w => String(w.id).startsWith('wt-')).map(w => w.id) };
+  return { days, gone, workouts: state.workouts.filter(w => ((w.pulse && !w.pulse.live) || w.track) && !String(w.id).startsWith('wt-')).map(({ track, pulse, ...w }) => ({ ...w, ...(pulse?.live && { pulse }), ...(track?.live && { track }) })), bodyweight: state.bodyweight.filter(b => !b.src), drop: state.workouts.filter(w => String(w.id).startsWith('wt-')).map(w => w.id) };
 }
 

@@ -28,6 +28,7 @@ object Alerts {
 
     fun channels(c: Context) = manager(c).createNotificationChannels(listOf(
         NotificationChannel("remind", "Reminders", NotificationManager.IMPORTANCE_DEFAULT),
+        NotificationChannel("track", "Recording a run or ride", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
         NotificationChannel("rest", "Rest countdown", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
         NotificationChannel("restend", "Rest is over", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true); vibrationPattern = longArrayOf(0, 300, 150, 300); setShowBadge(false) },
     ))

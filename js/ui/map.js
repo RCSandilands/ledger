@@ -28,6 +28,15 @@ const RAD = Math.PI / 180, turn = ([lat, lon]) => { const c = Math.cos(lat * RAD
 /** Longitude and latitude of each stored point. */
 export const places = t => { const f = turn(t.o), out = []; for (let i = 0; i < t.xy.length; i += 2) out.push(f(t.xy[i], t.xy[i + 1])); return out; };
 const pin = (cls, text) => { const e = document.createElement('div'); e.className = 'mpin ' + cls; if (text) e.textContent = text; e.setAttribute('aria-hidden', 'true'); return e; };
+/** A map that follows someone as they go. `line(points)` draws the way so far and `at(point)` moves the dot. */
+export async function liveMap(el, here) {
+  if (globalThis.claude) throw new Error('blocked'); if (navigator.onLine === false) throw new Error('offline');
+  const M = await load(), map = new M.Map({ container: el, style: { ...STYLE, layers: [...STYLE.layers, ...NAMES] }, center: [here.lo, here.la], zoom: 15.6, attributionControl: false, interactive: false, fadeDuration: 0 }), dot = new M.Marker({ element: pin('here') }).setLngLat([here.lo, here.la]).addTo(map), shape = l => ({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: l } });
+  await new Promise((ok, no) => { let good = false; const quit = setTimeout(() => no(new Error('slow')), 15000), fail = e => { if (!good) { clearTimeout(quit); no(e); } }; map.on('error', e => { if (e.sourceId === 'm' || /planet|tiles|fetch/i.test(e.error?.message || '')) fail(e.error); }); map.getCanvas().addEventListener('webglcontextlost', () => fail(new Error('gl')));
+    map.on('style.load', () => { map.addSource('r', { type: 'geojson', data: shape([]) }); const layout = { 'line-cap': 'round', 'line-join': 'round' }; map.addLayer({ id: 'r0', type: 'line', source: 'r', layout, paint: { 'line-color': '#0B120F', 'line-width': 9 } }, 'n-water'); map.addLayer({ id: 'r1', type: 'line', source: 'r', layout, paint: { 'line-color': '#F4C02E', 'line-width': 5 } }, 'n-water'); });
+    map.once('idle', () => { if (!map.isSourceLoaded('m')) return fail(new Error('none')); good = true; clearTimeout(quit); ok(); }); }).catch(e => { map.remove(); throw e; });
+  return { line(pts) { const l = []; for (const p of pts) { if (p.b || !l.length) l.push([]); l.at(-1).push([p.lo, p.la]); } map.getSource('r').setData(shape(l.filter(s => s.length > 1))); }, at(p) { if (!p) return; dot.setLngLat([p.lo, p.la]); map.easeTo({ center: [p.lo, p.la], duration: 700 }); }, stop() { map.remove(); } };
+}
 /**
  * Draws the map in `el`. `free` lets it be moved and zoomed. `onPick(i)` gets the point on the route nearest a tap.
  * Resolves once the streets are on screen, and rejects if they cannot be had, so the caller can fall back to the bare shape.

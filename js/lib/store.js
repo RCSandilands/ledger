@@ -38,9 +38,9 @@ const setKv = (k, v) => bg(write(s => s('kv').put(clone(v), k)));
 
 export async function init() {
   db = await open();
-  let [workouts, exercises, routines, foods, meals, plans, diary, days, profile, bodyweight, active, rest, measures, eat, lib, run, race, cls] = await Promise.all([...LISTS.map(all), ...DATED.map(all), ...['profile', 'bodyweight', 'active', 'rest', 'measures', 'eat', 'lib', 'run', 'race', 'cls'].map(kv)]);
+  let [workouts, exercises, routines, foods, meals, plans, diary, days, profile, bodyweight, active, rest, measures, eat, lib, run, race, cls, gps] = await Promise.all([...LISTS.map(all), ...DATED.map(all), ...['profile', 'bodyweight', 'active', 'rest', 'measures', 'eat', 'lib', 'run', 'race', 'cls', 'gps'].map(kv)]);
   if ((lib || 0) < LIB_VERSION) { const more = missing(exercises); exercises.push(...more); await write(s => { more.forEach(e => s('exercises').put(e)); s('kv').put(LIB_VERSION, 'lib'); }); }
-  Object.assign(S, { workouts, exercises, routines, foods, meals, plans, diary: byDate(diary), days: byDate(days), profile: profile ? { ...DEFAULTS, ...profile } : null, bodyweight: bodyweight || [], active: active || null, rest: rest || null, measures: measures || [], eat: eat || null, run: run || null, race: race || null, cls: cls || null, ready: true });
+  Object.assign(S, { workouts, exercises, routines, foods, meals, plans, diary: byDate(diary), days: byDate(days), profile: profile ? { ...DEFAULTS, ...profile } : null, bodyweight: bodyweight || [], active: active || null, rest: rest || null, measures: measures || [], eat: eat || null, run: run || null, race: race || null, cls: cls || null, gps: gps || null, ready: true });
   sortW(); emit(true);
   navigator.storage?.persist?.().catch(() => {});
 }
@@ -150,6 +150,13 @@ export function savePlan(p) { if (p.on) S.plans.filter(q => clashes(p, q)).forEa
 export const activePlan = () => S.plans.find(p => p.on && !p.kind), activeRun = () => S.plans.find(p => p.on && p.kind === 'run'), activeEvent = () => S.plans.find(p => p.on && p.kind === 'event');
 /** A guided run under way. Kept on the phone, so it carries on if the app is closed and opened again. */
 export function setRun(r) { S.run = r; setKv('run', r); emit(); }
+/** A run or ride being recorded with GPS. Its points are written apart from it, sixty to a page, so saving one more never means writing them all. */
+export function setGps(g) { S.gps = g; setKv('gps', g); emit(); }
+const page = n => `gps:${n}`, SIZE = 60;
+/** Writes the pages holding points from number `from` on. */
+export function keepPoints(pts, from) { const a = Math.floor(from / SIZE), b = Math.floor((pts.length - 1) / SIZE); if (b < a) return; return bg(write(s => { for (let i = a; i <= b; i++) s('kv').put(pts.slice(i * SIZE, (i + 1) * SIZE), page(i)); })); }
+export async function readPoints() { const out = []; for (let i = 0; ; i++) { const l = await kv(page(i)); if (!l?.length) return out; out.push(...l); if (l.length < SIZE) return out; } }
+export function dropPoints() { return bg(write(s => s('kv').delete(IDBKeyRange.bound('gps:', 'gps:\uffff')))); }
 /** A session of stations timed step by step, or a race. */
 export function setRace(r) { S.race = r; setKv('race', r); emit(); }
 /** A follow-along class under way. */

@@ -8,7 +8,7 @@ const B = { is: 'off', bpm: 0, name: '', bat: null, t: 0 }, subs = new Set(), te
 const SAY = { off: 'Not connected', looking: 'Looking for your strap', joining: 'Connecting', on: 'Connected', lost: 'Lost it. Trying again', none: 'No strap found', no: 'Ledger is not allowed to use Bluetooth', bt: 'Bluetooth is switched off', bad: 'It would not connect' };
 export const canBeat = !!native?.strap;
 if (canBeat) native.onBeat(m => { if (m.is) B.is = m.is; if (m.name) B.name = m.name; if (m.bat != null) B.bat = m.bat; if (m.is === 'on' && !S.profile?.strap) saveProfile({ strap: true }); if (m.bpm > 0) { B.bpm = m.bpm; B.t = Date.now(); if (busy()) add(m.bpm, B.t, B.name); } if (['off', 'none', 'no', 'bt', 'bad'].includes(B.is)) B.bpm = 0; tell(); });
-const busy = () => !!(S.active || S.run || S.cls || S.race), fresh = () => B.bpm > 0 && Date.now() - B.t < 8000;
+const busy = () => !!(S.active || S.run || S.cls || S.race || S.gps), fresh = () => B.bpm > 0 && Date.now() - B.t < 8000;
 export function useBeat() { const [, f] = useState(0); useEffect(() => { const g = () => f(n => n + 1), i = setInterval(g, 4000); subs.add(g); return () => { subs.delete(g); clearInterval(i); }; }, []); return { ...B, bpm: fresh() ? B.bpm : 0 }; }
 const start = () => { B.is = 'looking'; tell(); native.strap(true); }, stop = () => { B.is = 'off'; B.bpm = 0; tell(); native.strap(false); };
 /** Mounted for the whole app. Once a strap has been used, it is looked for whenever something is under way, and let go afterwards. */

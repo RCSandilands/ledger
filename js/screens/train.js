@@ -6,6 +6,7 @@ import { MUSCLES, MAIN_MUSCLES } from '../lib/muscles.js';
 import { workoutTitle, exNames, repeatWorkout, startRoutine, begin } from './common.js';
 import { NextUp, plural } from './plan.js';
 import { NextRun } from './programmes.js';
+import { RecordCard } from './record.js';
 import { NextEvent } from './events.js';
 import { EVENTS } from '../lib/events.js';
 import { COL } from '../ui/viz.js';
@@ -20,7 +21,7 @@ export function Train() {
     : html`<${QuickCard} />
       <div class="card"><h2>Follow a programme</h2><p class="mut">Women’s and men’s splits, big lifts, phased programmes and classes, or have one built around you.</p><div class="thumbs">${['barbell squat', 'pull up', 'flat barbell bench press', 'running (outdoor)', 'deadlift'].map(x => html`<${Thumb} x=${ex(x)} s="60" />`)}</div><div class="two-a"><button class="btn primary" onClick=${() => go('find')}>Find my plan</button><button class="btn" onClick=${() => go('programmes')}>See them all</button></div></div><div class="pad-x"><button class="btn" onClick=${() => begin([], '')}><${Icon} n="plus" s="20" />Start an empty workout</button></div>`}
     ${r && html`<${NextRun} p=${r} />`}
-    <${Extras} />
+    <${RecordCard} /><${Extras} />
     ${!ev && html`<${Sec} title="Train for an event" right=${html`<button class="link" onClick=${() => go('programmes/event')}>See all</button>`}><div class="evrow">${EVENTS.slice(0, 6).map(e => html`<button class="evcard" style=${`--c:${COL[e.col]}`} onClick=${() => go('event/' + e.id)}><${Thumb} x=${ex(e.x)} s=${84} /><b>${e.name}</b><small>${e.sub}</small></button>`)}</div></${Sec}>`}
     <div class="tiles">${(p || r || ev) && html`<button onClick=${() => go('programmes')}><${Icon} n="list" /><b>Programmes</b><small>Strength, running and big goals</small></button>`}<button onClick=${() => go('exercises')}><${Icon} n="dumbbell" /><b>Exercises</b><small>${S.exercises.length} with moving diagrams</small></button><button onClick=${() => go('history')}><${Icon} n="history" /><b>History</b><small>${S.workouts.length === 1 ? '1 workout' : `${thousands(S.workouts.length)} workouts`}</small></button></div>
     ${due.length > 0 && html`<${Sec} title="Due">${due.slice(0, 3).map(s => html`<${Line} m=${s.since} m2=${s.since === 1 ? 'day' : 'days'} hot=${s.ratio >= 2} title=${MUSCLES[s.muscle]} sub=${`You usually train it every ${s.usual === 1 ? 'day' : `${s.usual} days`}`} right=${html`<${Icon} n="next" s="18" />`} onClick=${() => go('progress/muscles/' + s.muscle)} />`)}</${Sec}>`}

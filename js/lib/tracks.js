@@ -4,7 +4,7 @@ import { blank, finish, session, kindFrom, here, csvRows } from './watch.js';
 const MIN = 6e4, RAD = Math.PI / 180, num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
 const isTrack = n => /\.(gpx|tcx|fit)(\.gz)?$/i.test(n), isIndex = n => /(^|\/)activities\.csv$/i.test(n);
 export const isTracks = files => files.some(f => isTrack(f.name)) || files.some(f => isIndex(f.name));
-const metres = (a, b) => { const la = (a.la + b.la) / 2 * RAD, x = (b.lo - a.lo) * RAD * Math.cos(la), y = (b.la - a.la) * RAD; return Math.hypot(x, y) * 6371000; };
+export const metres = (a, b) => { const la = (a.la + b.la) / 2 * RAD, x = (b.lo - a.lo) * RAD * Math.cos(la), y = (b.la - a.la) * RAD; return Math.hypot(x, y) * 6371000; };
 /* ---------- FIT ---------- */
 const FIT0 = 631065600, BASE = { 0: ['Uint8', 1, 255], 1: ['Int8', 1, 127], 2: ['Uint8', 1, 255], 0x83: ['Int16', 2, 0x7fff], 0x84: ['Uint16', 2, 0xffff], 0x85: ['Int32', 4, 0x7fffffff], 0x86: ['Uint32', 4, 0xffffffff], 0x88: ['Float32', 4, NaN], 0x89: ['Float64', 8, NaN], 0x0a: ['Uint8', 1, 0], 0x8b: ['Uint16', 2, 0], 0x8c: ['Uint32', 4, 0], 0x0d: ['Uint8', 1, 255] };
 const SPORT = { 1: 'run', 2: 'bike', 5: 'swim', 11: 'walk', 15: 'row', 17: 'hike' }, SUB = { 1: 'tread', 45: 'tread', 5: 'spin', 6: 'spin', 14: 'row', 15: 'ell', 16: 'stair' };
@@ -48,15 +48,15 @@ function readTcx(x) {
 function measure(pts) {
   const l = pts.filter((p, i) => !i || p.t > pts[i - 1].t), own = l.filter(p => p.d != null).length > l.length / 2; let d = 0, m = 0, was = null, prev = null; const out = [];
   for (const p of l) {
-    let step = 0; if (prev) { if (own) step = p.d != null ? Math.max(0, p.d - d) : 0; else if (p.la != null && was) step = metres(was, p); const dt = (p.t - prev.t) / 1000; if (!own && step / dt > 40) step = 0; if (step / dt > .3 && !(dt > 30 && step / dt < .6)) m += dt; } else if (own) d = p.d || 0;
+    let step = 0; if (prev) { if (own) step = p.d != null ? Math.max(0, p.d - d) : 0; else if (p.la != null && was) step = metres(was, p); const dt = (p.t - prev.t) / 1000; if (!own && (step / dt > 40 || p.b)) step = 0; if (step / dt > .3 && !(dt > 30 && step / dt < .6)) m += dt; } else if (own) d = p.d || 0;
     d = own ? p.d ?? d : d + step; if (p.la != null) was = p; prev = p; out.push({ ...p, d, m });
   } const zero = out[0]?.d || 0; for (const p of out) p.d -= zero; return out;
 }
 /** Metres climbed, counting only rises of three metres or more so that a jumpy reading does not add up to a mountain. */
 export function climb(al) { let up = 0, low = al[0], high = al[0]; for (const a of al) { if (a > high) high = a; else if (high - a >= 3) { if (high - low >= 3) up += high - low; low = high = a; } if (a < low) { low = a; high = a; } } return Math.round(up + (high - low >= 3 ? high - low : 0)); }
-/** What Ledger keeps of a route: up to 240 evenly spaced points, {km, o: [latitude, longitude] of the start, xy: metres east and north of it, al, e: seconds since the start where stops make that differ from m, m: moving seconds, up, split: seconds for each kilometre, end: [km, seconds]}. */
-export function trackOf(points, up) {
-  const p = measure(points), total = p.at(-1)?.d || 0; if (p.length < 10 || total < 200) return null; const n = Math.min(240, Math.max(20, Math.round(total / 20))), gps = p.filter(q => q.la != null), xy = gps.length > p.length / 2, high = p.filter(q => q.al != null).length > p.length / 2, o = gps[0];
+/** What Ledger keeps of a route: up to `most` evenly spaced points, {km, o: [latitude, longitude] of the start, xy: metres east and north of it, al, e: seconds since the start where stops make that differ from m, m: moving seconds, up, split: seconds for each kilometre, end: [km, seconds]}. */
+export function trackOf(points, up, most = 240) {
+  const p = measure(points), total = p.at(-1)?.d || 0; if (p.length < 10 || total < 200) return null; const n = Math.min(most, Math.max(20, Math.round(total / 20))), gps = p.filter(q => q.la != null), xy = gps.length > p.length / 2, high = p.filter(q => q.al != null).length > p.length / 2, o = gps[0];
   let i = 0; const at = m => { while (i < p.length - 2 && p[i + 1].d < m) i++; const a = p[i], b = p[i + 1], f = b.d > a.d ? Math.min(1, Math.max(0, (m - a.d) / (b.d - a.d))) : 0; return [a, b, f]; }, mix = (a, b, f) => a == null ? b : b == null ? a : a + (b - a) * f;
   const t = { km: Math.round(total) / 1000, m: [] }; const went = []; if (xy) { t.o = [+o.la.toFixed(5), +o.lo.toFixed(5)]; t.xy = []; } if (high) t.al = []; const cos = xy ? Math.cos(o.la * RAD) : 1; let spot = o;
   for (let k = 0; k < n; k++) { const [a, b, f] = at(total * k / (n - 1)); t.m.push(Math.round(mix(a.m, b.m, f))); went.push(Math.round((mix(a.t, b.t, f) - p[0].t) / 1000)); if (xy) { const la = mix(a.la, b.la, f) ?? spot.la, lo = mix(a.lo, b.lo, f) ?? spot.lo; spot = { la, lo }; t.xy.push(Math.round((lo - o.lo) * RAD * cos * 6371000), Math.round((la - o.la) * RAD * 6371000)); } if (high) t.al.push(Math.round((mix(a.al, b.al, f) ?? t.al.at(-1) ?? 0) * 10) / 10); }
