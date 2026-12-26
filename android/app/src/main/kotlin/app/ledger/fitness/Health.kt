@@ -6,9 +6,13 @@ import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.aggregate.AggregationResult
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BasalMetabolicRateRecord
 import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.BodyWaterMassRecord
+import androidx.health.connect.client.records.BoneMassRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.LeanBodyMassRecord
 import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
@@ -44,17 +48,21 @@ import kotlin.reflect.KClass
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Resting energy is often worked out from height and weight, so it only counts beside a measurement. Weight by itself is not a scan. */
+fun scans(days: Map<String, JSONObject>) = JSONArray().apply { for ((d, o) in days) { if (!o.has("fat") && !o.has("lean")) o.remove("bmr"); if (o.keys().asSequence().any { it != "kg" }) put(JSONArray().put(d).put(o)) } }
+
 /** Reads what other apps have put in Health Connect and, for the kinds someone switches on, adds what Ledger holds. */
 class Health(private val context: Context) {
     companion object {
         private val TYPES: List<KClass<out Record>> = listOf(SleepSessionRecord::class, StepsRecord::class, HeartRateRecord::class, RestingHeartRateRecord::class, HeartRateVariabilityRmssdRecord::class, WeightRecord::class, ExerciseSessionRecord::class, DistanceRecord::class,
-            ActiveCaloriesBurnedRecord::class, TotalCaloriesBurnedRecord::class, FloorsClimbedRecord::class, OxygenSaturationRecord::class, RespiratoryRateRecord::class, Vo2MaxRecord::class, BodyFatRecord::class)
+            ActiveCaloriesBurnedRecord::class, TotalCaloriesBurnedRecord::class, FloorsClimbedRecord::class, OxygenSaturationRecord::class, RespiratoryRateRecord::class, Vo2MaxRecord::class, BodyFatRecord::class,
+            LeanBodyMassRecord::class, BodyWaterMassRecord::class, BoneMassRecord::class, BasalMetabolicRateRecord::class)
         val READS = TYPES.map { HealthPermission.getReadPermission(it) }.toSet()
         /** What each switch on the page may add. */
         private val GIVES: Map<String, List<KClass<out Record>>> = mapOf("workouts" to listOf(ExerciseSessionRecord::class, DistanceRecord::class), "weight" to listOf(WeightRecord::class), "water" to listOf(HydrationRecord::class), "food" to listOf(NutritionRecord::class))
         fun gives(kind: String) = GIVES[kind].orEmpty().map { HealthPermission.getWritePermission(it) }.toSet()
         /** What the sources list names each kind. Heart rate is read a page at a time, newest first. */
-        private val NAMES: Map<String, KClass<out Record>> = mapOf("Sleep" to SleepSessionRecord::class, "Steps" to StepsRecord::class, "Heart rate" to HeartRateRecord::class, "Resting heart rate" to RestingHeartRateRecord::class, "Heart rate variability" to HeartRateVariabilityRmssdRecord::class, "Workouts" to ExerciseSessionRecord::class, "Weight" to WeightRecord::class, "Body fat" to BodyFatRecord::class, "Energy burned" to TotalCaloriesBurnedRecord::class, "Active energy" to ActiveCaloriesBurnedRecord::class, "Floors" to FloorsClimbedRecord::class, "Blood oxygen" to OxygenSaturationRecord::class, "Breathing rate" to RespiratoryRateRecord::class, "VO2 max" to Vo2MaxRecord::class)
+        private val NAMES: Map<String, KClass<out Record>> = mapOf("Sleep" to SleepSessionRecord::class, "Steps" to StepsRecord::class, "Heart rate" to HeartRateRecord::class, "Resting heart rate" to RestingHeartRateRecord::class, "Heart rate variability" to HeartRateVariabilityRmssdRecord::class, "Workouts" to ExerciseSessionRecord::class, "Weight" to WeightRecord::class, "Body fat" to BodyFatRecord::class, "Lean mass" to LeanBodyMassRecord::class, "Body water" to BodyWaterMassRecord::class, "Bone mass" to BoneMassRecord::class, "Resting energy" to BasalMetabolicRateRecord::class, "Energy burned" to TotalCaloriesBurnedRecord::class, "Active energy" to ActiveCaloriesBurnedRecord::class, "Floors" to FloorsClimbedRecord::class, "Blood oxygen" to OxygenSaturationRecord::class, "Breathing rate" to RespiratoryRateRecord::class, "VO2 max" to Vo2MaxRecord::class)
         /** Apps the page can open, by the name it uses for them. */
         val APPS = mapOf("samsung" to "com.sec.android.app.shealth", "garmin" to "com.garmin.android.apps.connectmobile", "google" to "com.fitbit.FitbitMobile", "oura" to "com.ouraring.oura", "fit" to "com.google.android.apps.fitness", "strava" to "com.strava", "polar" to "fi.polar.polarflow")
     }
@@ -118,6 +126,7 @@ class Health(private val context: Context) {
         val hrv = all(HeartRateVariabilityRmssdRecord::class, may, a, b).groupBy { day(it.time, it.zoneOffset) }
         out.put("hrv", list(hrv.entries.toList()) { (d, l) -> arr(d, l.map { it.heartRateVariabilityMillis }.average()) })
         out.put("weight", list(all(WeightRecord::class, may, a, b).filter { !it.ours }) { arr(day(it.time, it.zoneOffset), it.weight.inKilograms) })
+        out.put("comp", comp(may, a, b))
 
         val ex = JSONArray()
         for (x in all(ExerciseSessionRecord::class, may, a, b)) if (!x.ours) ex.put(JSONObject().apply {
@@ -127,6 +136,18 @@ class Health(private val context: Context) {
             if (canBeat) average(x.startTime, x.endTime)?.let { put("hr", it) }
         })
         return out.put("ex", ex)
+    }
+    /** A body scan for each day there was one, from a watch or scales: the last reading that day of each part. */
+    private suspend fun comp(may: Set<String>, a: Instant, b: Instant): JSONArray {
+        val days = java.util.TreeMap<String, JSONObject>()
+        suspend fun <T : Record> part(k: String, type: KClass<T>, time: (T) -> Instant, zone: (T) -> ZoneOffset?, v: (T) -> Double) = all(type, may, a, b).filter { !it.ours }.sortedBy(time).forEach { days.getOrPut(day(time(it), zone(it))) { JSONObject() }.put(k, v(it)) }
+        part("fat", BodyFatRecord::class, { it.time }, { it.zoneOffset }) { it.percentage.value }
+        part("lean", LeanBodyMassRecord::class, { it.time }, { it.zoneOffset }) { it.mass.inKilograms }
+        part("water", BodyWaterMassRecord::class, { it.time }, { it.zoneOffset }) { it.mass.inKilograms }
+        part("bone", BoneMassRecord::class, { it.time }, { it.zoneOffset }) { it.mass.inKilograms }
+        part("bmr", BasalMetabolicRateRecord::class, { it.time }, { it.zoneOffset }) { it.basalMetabolicRate.inKilocaloriesPerDay }
+        part("kg", WeightRecord::class, { it.time }, { it.zoneOffset }) { it.weight.inKilograms }
+        return scans(days)
     }
     /** Heart rate during each workout, thinned to at most 120 even steps. spans: [{id, s, e}] */
     suspend fun pulse(spans: JSONArray): JSONArray {

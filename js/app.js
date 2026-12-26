@@ -1,10 +1,12 @@
 import { html, render, useStore, useRoute, useEffect, SheetHost, ToastHost, Icon, toast, go } from './ui/kit.js';
 import { follow as watchNew, useUpdate } from './lib/fresh.js';
 import { S, init, subscribe } from './lib/store.js';
+import { accentIs } from './ui/tint.js';
 import { Today } from './screens/today.js';
 import { demo } from './lib/demo.js';
 import { TourCard } from './screens/tour.js';
 import { Recover, Recovery, Recovering } from './screens/recover.js';
+import { Guided } from './screens/guide.js';
 import { Workout, EditWorkout } from './screens/workout.js';
 import { History, WorkoutView } from './screens/history.js';
 import { Progress } from './screens/progress.js';
@@ -34,12 +36,12 @@ import { Week } from './screens/week.js';
 import { Cycle } from './screens/cycle.js';
 import { ClassMaker } from './screens/classmaker.js';
 import { listen } from './screens/pass.js';
-import { syncPhone } from './screens/remind.js';
+import { drain, syncPhone } from './screens/remind.js';
 import { own } from './lib/classes.js';
 own.list = () => S.profile?.myClasses || [];
 import { Calm } from './screens/calm.js';
 import { Trends } from './screens/trends.js';
-import { Year } from './screens/year.js';
+import { Year, MonthStory } from './screens/year.js';
 import { Welcome } from './screens/welcome.js';
 import { Snap } from './screens/snap.js';
 import { Sleep } from './screens/sleep.js';
@@ -49,29 +51,30 @@ import { BeatWatch } from './screens/beat.js';
 import { Record, GpsWatch, RecBar } from './screens/record.js';
 import { follow as keepCopies } from './lib/safe.js';
 import { autoSync, follow } from './screens/sync.js';
+import { BodyPage } from './screens/shape.js';
 import { Ready } from './screens/body.js';
 import { Watch, MiniBar } from './screens/timer.js';
 const TABS = [['today', 'Today', 'today'], ['train', 'Train', 'dumbbell'], ['food', 'Food', 'food'], ['wellbeing', 'Wellbeing', 'heart'], ['progress', 'Progress', 'progress']];
-const OWN = { together: 'train', pair: 'train', split: 'train', recover: 'train', recovery: 'train', recovering: 'train', workout: 'train', history: 'train', exercise: 'train', exercises: 'train', routine: 'train', plan: 'train', settings: 'today', search: 'today', scan: 'food', add: 'food', eat: 'food', recipes: 'food', recipe: 'food', shopping: 'food', targets: 'food', review: 'wellbeing', trends: 'food', ideas: 'food', fridge: 'food', make: 'food', dish: 'food', year: 'progress', quick: 'train', coach: 'train', life: 'train', calm: 'wellbeing', programmes: 'train', programme: 'train', goal: 'train', event: 'train', race: 'train', classes: 'train', class: 'train', challenges: 'train', challenge: 'train', find: 'train', photos: 'progress', week: 'train', cycle: 'wellbeing', classmake: 'train', snap: 'food', sleep: 'wellbeing', devices: 'wellbeing', connections: 'today', record: 'train', ready: 'wellbeing' };
+const OWN = { guided: 'train', month: 'progress', together: 'train', pair: 'train', split: 'train', recover: 'train', recovery: 'train', recovering: 'train', workout: 'train', history: 'train', exercise: 'train', exercises: 'train', routine: 'train', plan: 'train', settings: 'today', search: 'today', scan: 'food', add: 'food', eat: 'food', recipes: 'food', recipe: 'food', shopping: 'food', targets: 'food', review: 'wellbeing', trends: 'food', ideas: 'food', fridge: 'food', make: 'food', dish: 'food', year: 'progress', quick: 'train', coach: 'train', life: 'train', calm: 'wellbeing', programmes: 'train', programme: 'train', goal: 'train', event: 'train', race: 'train', classes: 'train', class: 'train', challenges: 'train', challenge: 'train', find: 'train', photos: 'progress', week: 'train', cycle: 'wellbeing', classmake: 'train', snap: 'food', sleep: 'wellbeing', devices: 'wellbeing', connections: 'today', record: 'train', ready: 'wellbeing', body: 'wellbeing' };
 const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s : undefined;
 const PAGES = {
   today: () => html`<${Today} />`, train: () => html`<${Train} />`, history: () => html`<${History} />`, exercises: () => html`<${Exercises} />`, settings: (b, c) => html`<${Settings} key=${b} page=${b} hit=${c} />`, search: () => html`<${Search} />`, targets: () => html`<${Targets} />`, recipes: () => html`<${Recipes} />`, shopping: () => html`<${Shopping} />`,
-  workout: b => b ? html`<${WorkoutView} key=${b} id=${b} />` : html`<${Workout} />`, done: b => html`<${WorkoutView} key=${b} id=${b} done />`, edit: () => html`<${EditWorkout} />`, progress: (b, c) => html`<${Progress} tab=${b} arg=${c} />`, exercise: b => html`<${ExercisePage} key=${b} id=${b} />`, routine: b => html`<${Routine} key=${b} id=${b} />`,
+  guided: () => html`<${Guided} />`, workout: b => b ? html`<${WorkoutView} key=${b} id=${b} />` : html`<${Workout} />`, done: b => html`<${WorkoutView} key=${b} id=${b} done />`, edit: () => html`<${EditWorkout} />`, progress: (b, c) => html`<${Progress} tab=${b} arg=${c} />`, exercise: b => html`<${ExercisePage} key=${b} id=${b} />`, routine: b => html`<${Routine} key=${b} id=${b} />`,
   quick: () => html`<${Quick} />`, together: () => html`<${Together} />`, pair: b => html`<${Pair} key=${b} id=${b} />`, split: b => html`<${Split} key=${b} id=${b} />`, batch: id => id ? html`<${Batch} id=${id} key=${id} />` : html`<${BatchList} />`, pot: id => html`<${Pot} id=${id} key=${id} />`, pool: (b, c, d) => html`<${Pool} key=${b + c + d} id=${b} w=${+c} d=${+d} />`, coach: () => html`<${Coach} />`, recover: b => html`<${Recover} key=${b} id=${b} />`, recovery: () => html`<${Recovery} />`, recovering: () => html`<${Recovering} />`, life: b => html`<${Life} key=${b} kind=${b} />`, calm: () => html`<${Calm} />`, programmes: b => html`<${Programmes} key=${b} tag=${b} />`, programme: (b, c, d) => html`<${Programme} key=${b} id=${b} days=${c} place=${d} />`, classes: b => html`<${Classes} key=${b} kind=${b} />`, class: b => html`<${ClassPage} key=${b} id=${b} />`, live: () => html`<${Live} />`, challenges: () => html`<${Challenges} />`, challenge: b => html`<${Challenge} key=${b} id=${b} />`, find: () => html`<${Finder} />`, photos: () => html`<${Photos} />`, week: b => html`<${Week} key=${b} date=${isDate(b)} />`, cycle: () => html`<${Cycle} />`, classmake: (b, c) => html`<${ClassMaker} key=${b + c} id=${b} from=${c} />`, goal: (b, c) => html`<${GoalSetup} key=${b} kind=${b} id=${c} />`, running: () => html`<${Running} />`, record: () => html`<${Record} />`, event: b => html`<${EventSetup} key=${b} id=${b} />`, race: b => html`<${RaceTool} key=${b} pid=${b} />`, racing: () => html`<${Racing} />`,
   ideas: (b, c) => html`<${Ideas} key=${b + c} date=${isDate(b)} meal=${c} />`, fridge: () => html`<${Fridge} />`, make: b => html`<${Maker} key=${b} id=${b} />`, dish: (b, c, d) => html`<${Mine} key=${b} id=${b} date=${isDate(c)} meal=${d} />`, cook: (b, c, d) => html`<${Cook} key=${b} id=${b} x=${c} people=${d} />`,
-  snap: (b, c) => html`<${Snap} date=${isDate(b)} meal=${c} />`, sleep: b => html`<${Sleep} date=${isDate(b)} />`, devices: () => html`<${Devices} />`, connections: () => html`<${Connections} />`, ready: b => html`<${Ready} date=${isDate(b)} />`, trends: () => html`<${Trends} />`, year: b => html`<${Year} key=${b} y=${b} />`,
+  snap: (b, c) => html`<${Snap} date=${isDate(b)} meal=${c} />`, sleep: b => html`<${Sleep} date=${isDate(b)} />`, devices: () => html`<${Devices} />`, connections: () => html`<${Connections} />`, body: b => html`<${BodyPage} key=${b} open=${b} />`, ready: b => html`<${Ready} date=${isDate(b)} />`, trends: () => html`<${Trends} />`, year: b => html`<${Year} key=${b} y=${b} />`, month: b => html`<${MonthStory} m=${b} />`,
   plan: (b, c, d) => b === 'new' ? html`<${PlanSetup} />` : html`<${Plan} key=${b} id=${b} w=${c} d=${d} />`, food: b => html`<${Food} date=${isDate(b)} />`, add: (b, c) => html`<${AddFood} key=${b + c} date=${isDate(b)} meal=${c} />`, eat: b => html`<${EatPlan} edit=${b === 'setup'} />`, scan: () => html`<${Food} scan />`, recipe: (b, c, d, e) => html`<${Recipe} key=${b} id=${b} g=${c} date=${isDate(d)} meal=${e} />`, wellbeing: b => html`<${Wellbeing} date=${isDate(b)} />`, review: b => html`<${Review} date=${isDate(b)} />`,
 };
 function App() {
   useStore(); const r = useRoute(), [a, ...rest] = r.split('/').map(decodeURIComponent), p = S.profile;
-  useEffect(() => { document.documentElement.dataset.accent = p?.accent || 'yellow'; }, [p?.accent]); useEffect(() => { if (p) globalThis.ledgerLook?.(p); }, [p?.mode, p?.text]); useEffect(() => { document.documentElement.dataset.area = OWN[a] || a || 'today'; }, [a]);
+  useEffect(() => { document.documentElement.dataset.accent = p?.accent || 'yellow'; accentIs(getComputedStyle(document.documentElement).getPropertyValue('--ac').trim()); }, [p?.accent]); useEffect(() => { if (p) globalThis.ledgerLook?.(p); }, [p?.mode, p?.text]); useEffect(() => { document.documentElement.dataset.area = OWN[a] || a || 'today'; }, [a]);
   if (!S.ready) return null;
-  if (!p) return html`<${Welcome} /><${SheetHost} /><${ToastHost} />`;
-  const live = a === 'workout' && !rest[0], solo = live || a === 'edit' || a === 'done' || a === 'year' || a === 'calm' || a === 'cook' || a === 'running' || (a === 'record' && S.gps && !S.gps.guide) || a === 'racing' || a === 'recovering' || a === 'live', view = (PAGES[a] || PAGES.today)(...rest);
+  if (!p || p.setup != null) return html`<${Welcome} /><${SheetHost} /><${ToastHost} />`;
+  const live = a === 'workout' && !rest[0], solo = live || a === 'guided' || a === 'edit' || a === 'done' || a === 'year' || a === 'month' || a === 'calm' || a === 'cook' || a === 'running' || (a === 'record' && S.gps && !S.gps.guide) || a === 'racing' || a === 'recovering' || a === 'live', view = (PAGES[a] || PAGES.today)(...rest);
   const on = OWN[a] || a;
   return html`<${Watch} /><${RunWatch} /><${ClassWatch} /><${BeatWatch} /><${GpsWatch} />${view}${!solo && html`<div class="dock"><${MiniBar} /><${RunBar} /><${RecBar} /><${RaceBar} /><${ClassBar} />${demo && html`<${TourCard} key="tour" r=${r} />`}<nav aria-label="Main">${TABS.map(([k, t, i]) => html`<a href=${'#/' + k} aria-current=${on === k ? 'page' : undefined} onClick=${e => { if (r === k) { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } }}><${Icon} n=${i} /><span>${t}</span></a>`)}</nav></div>`}${solo && demo && html`<div class="dock"><${TourCard} key="tour" r=${r} /></div>`}<${SheetHost} /><${ToastHost} />`;
 }
-init().then(() => { const o = S.profile?.open; if (!location.hash && o && TABS.some(t => t[0] === o)) history.replaceState(history.state, '', '#/' + o); render(html`<${App} />`, document.getElementById('app')); }).then(() => { subscribe(syncPhone); syncPhone(); listen(); follow(); keepCopies(); return autoSync(); }).catch(e => { console.error(e); document.getElementById('app').innerHTML = '<div class="empty"><h2>Ledger could not open its storage</h2><p>Private browsing blocks it. Open Ledger in a normal window, or restart your phone if it is low on space.</p></div>'; });
+init().then(() => { const o = S.profile?.open; if (!location.hash && o && TABS.some(t => t[0] === o)) history.replaceState(history.state, '', '#/' + o); render(html`<${App} />`, document.getElementById('app')); }).then(() => { subscribe(syncPhone); drain(); syncPhone(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { drain(); syncPhone(); } }); listen(); follow(); keepCopies(); return autoSync(); }).catch(e => { console.error(e); document.getElementById('app').innerHTML = '<div class="empty"><h2>Ledger could not open its storage</h2><p>Private browsing blocks it. Open Ledger in a normal window, or restart your phone if it is low on space.</p></div>'; });
 // Some hosts, claude.ai among them, run pages in a frame where this is refused. The app works without it.
 if (!globalThis.claude && !globalThis.LedgerNative) try { if ('serviceWorker' in navigator) offline(); } catch {}
 function offline() {

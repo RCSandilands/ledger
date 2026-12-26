@@ -13,7 +13,7 @@ const KM = { km: 1, m: .001, mi: 1.609344, yd: .0009144, ft: .0003048, cm: 1e-5 
 const share = v => v <= 1 ? v * 100 : v; // Percentages are written as 0.97.
 const STAGE = { AsleepCore: 2, AsleepDeep: 3, AsleepREM: 1, Awake: 0, Asleep: 2, AsleepUnspecified: 2 };
 export async function readApple(f, say) {
-  const r = blank('Apple Health'), sums = { steps: new Map(), act: new Map(), rest: new Map(), floors: new Map() }, means = { hrv: new Map(), spo2: new Map(), br: new Map() }, last = { rhr: new Map(), vo2: new Map(), fat: new Map(), kg: new Map() }, beats = new Map(), sleep = new Map(), rings = new Map();
+  const r = blank('Apple Health'), sums = { steps: new Map(), act: new Map(), rest: new Map(), floors: new Map() }, means = { hrv: new Map(), spo2: new Map(), br: new Map() }, last = { rhr: new Map(), vo2: new Map(), fat: new Map(), lean: new Map(), kg: new Map() }, beats = new Map(), sleep = new Map(), rings = new Map();
   // A phone and a watch both count the same steps, so each hour uses whichever counted most, never the two added up.
   const add = (m, t, src, v) => { const h = Math.floor(t / HOUR); let o = m.get(h); if (!o) m.set(h, o = {}); o[src] = (o[src] || 0) + v; };
   const mean = (m, t, v) => { const d = dateOf(t), o = m.get(d); if (o) { o[0] += v; o[1]++; } else m.set(d, [v, 1]); }, late = (m, t, v) => { const d = dateOf(t), o = m.get(d); if (!o || t >= o[1]) m.set(d, [v, t]); };
@@ -21,7 +21,7 @@ export async function readApple(f, say) {
     StepCount: (t, v, x) => add(sums.steps, t, attr(x, 'sourceName'), v), FlightsClimbed: (t, v, x) => add(sums.floors, t, attr(x, 'sourceName'), v),
     ActiveEnergyBurned: (t, v, x) => add(sums.act, t, attr(x, 'sourceName'), v * (KCAL[attr(x, 'unit')] || 1)), BasalEnergyBurned: (t, v, x) => add(sums.rest, t, attr(x, 'sourceName'), v * (KCAL[attr(x, 'unit')] || 1)),
     HeartRate: (t, v) => { if (v > 25 && v < 220) { const k = Math.floor(t / (10 * MIN)), o = beats.get(k); if (o) { o[0] += v; o[1]++; } else beats.set(k, [v, 1]); } },
-    RestingHeartRate: (t, v) => late(last.rhr, t, v), VO2Max: (t, v) => late(last.vo2, t, v), BodyFatPercentage: (t, v) => late(last.fat, t, share(v)), BodyMass: (t, v, x) => late(last.kg, t, v * (KG[attr(x, 'unit')] || 1)),
+    RestingHeartRate: (t, v) => late(last.rhr, t, v), VO2Max: (t, v) => late(last.vo2, t, v), BodyFatPercentage: (t, v) => late(last.fat, t, share(v)), LeanBodyMass: (t, v, x) => late(last.lean, t, v * (KG[attr(x, 'unit')] || 1)), BodyMass: (t, v, x) => late(last.kg, t, v * (KG[attr(x, 'unit')] || 1)),
     HeartRateVariabilitySDNN: (t, v) => mean(means.hrv, t, v), OxygenSaturation: (t, v) => mean(means.spo2, t, share(v)), RespiratoryRate: (t, v) => mean(means.br, t, v),
   };
   let w = null;
@@ -62,7 +62,7 @@ export async function readApple(f, say) {
   for (const [d, [v]] of last.rhr) if (okDate(d) && v < 150) put(r, d, { rhr: Math.round(v) });
   for (const [d, [a, n]] of means.hrv) if (okDate(d) && a / n > 3 && a / n < 300) put(r, d, { hrv: Math.round(a / n) });
   for (const k of ['spo2', 'br']) for (const [d, [a, n]] of means[k]) if (okDate(d)) sign(r, d, k, a / n);
-  for (const k of ['vo2', 'fat']) for (const [d, [v]] of last[k]) if (okDate(d)) sign(r, d, k, v);
+  for (const k of ['vo2', 'fat', 'lean']) for (const [d, [v]] of last[k]) if (okDate(d)) sign(r, d, k, v);
   for (const [d, [v]] of last.kg) if (okDate(d) && v > 25 && v < 400) r.weights.set(d, Math.round(v * 100) / 100);
   // Each stage is its own entry. Entries from one device with less than an hour and a half between them are one sleep.
   for (const l of sleep.values()) { let o = null; for (const [k, a, b, real] of l.sort((x, y) => x[1] - y[1])) { if (!o || a - o.e > 90 * MIN) r.sleep.push(o = { s: a, e: b, st: [], real: false }); o.e = Math.max(o.e, b); o.st.push([k, a, b]); o.real ||= real; } }

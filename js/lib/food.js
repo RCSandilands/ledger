@@ -36,7 +36,7 @@ export const bmr = ({ sex, age, kg, cm }) => 10 * kg + 6.25 * cm - 5 * age + (se
 export function targets(b) {
   if (b.age < 18) return { stop: 'These sums are for adults. If you are under 18, eat to appetite and speak to a GP or school nurse before changing your diet.' };
   if (b.care) return { stop: 'Needs change in pregnancy, while breastfeeding and with some health conditions. Your midwife, GP or a dietitian can give you a safe target, and you can enter it yourself.' };
-  const rest = bmr(b), burn = b.burn || rest * b.act, i = bmi(b.kg, b.cm); let goal = b.goal, note = '';
+  const rest = b.rest || bmr(b), burn = b.burn || rest * b.act, i = bmi(b.kg, b.cm); let goal = b.goal, note = '';
   if (goal === 'lose' && i < 18.5) { goal = 'keep'; note = 'Your weight is already below the healthy range for your height, so this keeps you where you are. A GP can help if you are worried about your weight.'; }
   else if (goal === 'lose' && i < 20) { goal = 'keep'; note = 'Your weight is near the bottom of the healthy range for your height, so this keeps you where you are.'; }
   const pace = goal === 'lose' ? (b.pace === 'faster' ? .8 : .88) : goal === 'gain' ? (b.pace === 'faster' ? 1.12 : 1.06) : 1, floor = Math.max(rest, b.sex === 'male' ? 1500 : 1200);

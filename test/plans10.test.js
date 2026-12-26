@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { periods, cycles, standing, byQuarter } from '../js/lib/cycle.js';
-import { schedule, weekOf, reminders, glance } from '../js/lib/week.js';
+import { schedule, weekOf, reminders } from '../js/lib/week.js';
 import { passPlan, passClass, passRecipe, readPass, canPass, cleanClass } from '../js/lib/pass.js';
 import { library } from '../js/lib/muscles.js'; import { addDays } from '../js/lib/dates.js';
 import { CLASSES, CLASSPLANS, makeClassPlan, DO, GROUPS } from '../js/lib/classes.js'; import { PHASED, makePhased } from '../js/lib/phased.js'; import { makeReady, READY, makeRun, RUNS } from '../js/lib/programmes.js';
@@ -31,7 +31,7 @@ test('a week gathers sessions, runs, meals and notes', () => {
 });
 test('reminders cover a fortnight, skip what is done, and stop', () => {
   const S = state({ plans: [plan()] }), c = new Date(2026, 11, 28, 9).getTime(); assert.equal(reminders(S, '2026-12-28', c).length, 0); S.profile.remind = { train: '17:30', water: true, bed: '22:15', weigh: '08:00', weighDay: 0 };
-  const r = reminders(S, '2026-12-28', c); assert.ok(r.every((x, i) => x.at > c && (!i || r[i - 1].at <= x.at))); assert.equal(r.filter(x => x.id === 'train').length, 6); assert.equal(r.filter(x => x.id === 'weigh').length, 1); assert.equal(r.filter(x => x.id === 'bed').length, 14); assert.equal(glance(S, '2026-12-28').length, 7);
+  const r = reminders(S, '2026-12-28', c); assert.ok(r.every((x, i) => x.at > c && (!i || r[i - 1].at <= x.at))); assert.equal(r.filter(x => x.id === 'train').length, 6); assert.equal(r.filter(x => x.id === 'weigh').length, 1); assert.equal(r.filter(x => x.id === 'bed').length, 14);
   S.workouts = [{ id: 'w', date: '2026-12-28', name: 'x', entries: [] }]; assert.ok(!reminders(S, '2026-12-28', c).some(x => x.id === 'train' && new Date(x.at).getDate() === 28));
 });
 test('programmes, classes and recipes survive the trip to another phone', () => {

@@ -194,8 +194,8 @@ class MainActivity : ComponentActivity() {
         page(i).let { if (it.isNotEmpty()) js("location.hash='#/$it'") }
         take(i)
     }
-    /** A page name from one of Ledger's own notifications. Anything else is ignored. */
-    private fun page(i: Intent?) = i?.getStringExtra("to")?.takeIf { Regex("[a-z]{1,20}").matches(it) } ?: ""
+    /** A page name from one of Ledger's own notifications or widgets. Anything else is ignored. */
+    private fun page(i: Intent?) = i?.getStringExtra("to")?.takeIf { Regex("[a-z]{1,20}(/[a-z0-9-]{1,40}){0,2}").matches(it) } ?: ""
     /** A file from another app, of up to 24 MB, handed to the pages as it is. Bigger ones are chosen from inside Ledger, which reads them bit by bit. */
     private fun takeFile(from: Uri) = lifecycleScope.launch {
         val o = withContext(Dispatchers.IO) { runCatching {
@@ -224,8 +224,8 @@ class MainActivity : ComponentActivity() {
     private fun cool() { ears?.stop(); ears = null }
     private fun js(code: String) { if (!gone) web.evaluateJavascript(code, null) }
 
-    override fun onStart() { super.onStart(); Alerts.restOff(this); if (gone) recreate() }
-    override fun onStop() { super.onStop(); cool(); if (restEnd > 0) Alerts.rest(this, restEnd) }
+    override fun onStart() { super.onStart(); Alerts.restOff(this); Widgets.heard = { runOnUiThread { js("globalThis.ledgerTapped&&ledgerTapped()") } }; if (gone) recreate() }
+    override fun onStop() { super.onStop(); Widgets.heard = null; cool(); if (restEnd > 0) Alerts.rest(this, restEnd) }
 
     override fun onDestroy() { if (wearing) strap.stop(); voice?.shutdown(); if (!gone) web.destroy(); super.onDestroy() }
 
@@ -324,6 +324,12 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun remind(list: String) = Alerts.remind(applicationContext, list)
         @JavascriptInterface fun glance(days: String) = Alerts.glance(applicationContext, days)
+        /** What was tapped on widgets and the watch, given once. */
+        @JavascriptInterface fun pending(): String = Store.take(applicationContext)
+        /** Whether a watch is paired, and has Ledger on it. */
+        @JavascriptInterface fun watch(id: String) { answer(id, "Ledger could not check for a watch.") { Watch.state(applicationContext).toString() } }
+        /** Asks the home screen to add a widget. False if it does not take them this way. */
+        @JavascriptInterface fun pinWidget(kind: String): Boolean = runCatching { Widgets.pin(applicationContext, kind) }.getOrDefault(false)
         @JavascriptInterface fun rest(end: String) { restEnd = end.toLongOrNull() ?: 0 }
         @JavascriptInterface fun readText(id: String, b64: String) {
             val f = File(cacheDir, "read.img")

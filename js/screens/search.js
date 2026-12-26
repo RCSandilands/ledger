@@ -1,4 +1,5 @@
 // One place to find anything or log anything.
+import { feel } from '../ui/feel.js';
 import { html, useState, useEffect, useStore, Icon, Sec, go, goBack, toast } from '../ui/kit.js';
 import { S, dayLog, setDay } from '../lib/store.js';
 import { native } from '../lib/native.js';
@@ -14,14 +15,14 @@ import { CLASSES, CLASSPLANS, own } from '../lib/classes.js';
 import { CHALLENGES } from '../lib/challenges.js';
 import { Thumb } from '../ui/demo.js';
 import { SearchBox, searchExercises } from './picker.js';
-import { begin, workoutTitle, exNames } from './common.js';
+import { begin, reopen, workoutTitle, exNames } from './common.js';
 import { openScanner } from './scan.js';
 import { logWeight, sleepSheet } from './well.js';
 import { lookFor } from './food.js';
 let keep = '';
 export const settingsHere = () => SETTINGS.filter(s => s[0] !== 'reminders' || native?.remind);
 const PLANS = () => [...READY.map(r => ['programme/' + r.id, r.name, 'Programme', r.who]), ...PHASED.map(r => ['programme/' + r.id, r.name, 'Programme', r.who]), ...CLASSPLANS.map(r => ['programme/' + r.id, r.name, 'Class programme', r.who]), ...RUNS.map(r => ['programme/' + r.id, r.name, 'Running plan', r.who]), ...RIDES.map(r => ['programme/' + r.id, r.name, 'Cycling plan', r.who]), ...SWIMS.map(r => ['programme/' + r.id, r.name, 'Swimming plan', r.who]), ['programme/both', 'Lift and run', 'Programme', 'running strength hybrid concurrent'], ['goal/total', 'Squat, bench and deadlift', 'Goal', 'powerlifting total strength one rep max test'], ['goal/stuck', 'Get a lift unstuck', 'Goal', 'plateau stuck bench squat deadlift'], ...Object.entries(REPS).map(([k, r]) => ['goal/' + k, `More ${r.name.toLowerCase()}`, 'Goal', 'reps']), ...EVENTS.map(e => ['event/' + e.id, e.name, 'Event', e.sub]), ...INJURIES.map(r => ['recover/' + r.id, r.name, 'Recovery', `${r.sub} injury rehab pain`]), ...CHALLENGES.map(c => ['challenge/' + c.id, c.name, 'Challenge', c.sub]), ...[...own.list(), ...CLASSES].map(c => ['class/' + c.id, c.name, 'Class', c.sub || ''])];
-const water = () => { const d = today(), was = dayLog(d).water || 0, g = S.profile.glass; setDay(d, { water: was + g }); navigator.vibrate?.(8); toast(`${g} ml of water added. ${Math.round((was + g) / 100) / 10} litres today`, { action: 'Undo', run: () => setDay(d, { water: was || null }) }); };
+const water = () => { const d = today(), was = dayLog(d).water || 0, g = S.profile.glass; setDay(d, { water: was + g }); feel.tap(); toast(`${g} ml of water added. ${Math.round((was + g) / 100) / 10} litres today`, { action: 'Undo', run: () => setDay(d, { water: was || null }) }); };
 const Hit = ({ i, pic, t, s, on }) => html`<button class="pick" onClick=${on}>${pic || html`<span class="lk"><${Icon} n=${i} /></span>`}<span class="grow"><span>${t}</span>${s && html`<small>${s}</small>`}</span><${Icon} n="next" s="18" /></button>`;
 function Group({ title, list, row }) { const [all, set] = useState(false); if (!list.length) return null; return html`<${Sec} title=${title}>${(all ? list.slice(0, 60) : list.slice(0, 4)).map(row)}${!all && list.length > 4 && html`<div class="pad-x"><button class="link" onClick=${() => set(true)}>${`Show ${Math.min(60, list.length)}`}</button></div>`}</${Sec}>`; }
 export function Search() {
@@ -29,7 +30,7 @@ export function Search() {
   useEffect(() => { if (t.length > 1 && !book) recipeBook().then(setBook, () => {}); }, [t.length > 1]);
   const head = html`<header class="head"><button class="iconbtn" aria-label="Back" onClick=${() => { keep = ''; goBack('today'); }}><${Icon} n="back" /></button><div class="grow"><${SearchBox} q=${q} set=${setQ} ph="Search Ledger" /></div></header>`;
   if (!t) return html`<main>${head}<h1 class="sr">Search and log</h1>
-    <${Sec} title="Log something"><div class="quick8">${[['dumbbell', 'Workout', () => S.active ? go('workout') : begin([], '')], ['shoe', 'Run or ride', () => go('record')], ['food', 'Food', () => go(`add/${today()}/${mealNow()}`)], ['scan', 'Scan', () => openScanner({ date: today(), meal: mealNow() })], ['drop', 'Water', water], ['scale', 'Weight', logWeight], ['moon', 'Sleep', () => sleepSheet(today())], ['heart', 'Breathe', () => go('calm')]].map(([i, n, f]) => html`<button onClick=${f}><${Icon} n=${i} s="24" />${n}</button>`)}</div></${Sec}>
+    <${Sec} title="Log something"><div class="quick8">${[['dumbbell', 'Workout', () => S.active ? reopen() : begin([], '')], ['shoe', 'Run or ride', () => go('record')], ['food', 'Food', () => go(`add/${today()}/${mealNow()}`)], ['scan', 'Scan', () => openScanner({ date: today(), meal: mealNow() })], ['drop', 'Water', water], ['scale', 'Weight', logWeight], ['moon', 'Sleep', () => sleepSheet(today())], ['heart', 'Breathe', () => go('calm')]].map(([i, n, f]) => html`<button onClick=${f}><${Icon} n=${i} s="24" />${n}</button>`)}</div></${Sec}>
     <${Sec} title="Everything in Ledger">${['Train', 'Food', 'Wellbeing', 'Progress'].map(tab => html`<h3 class="jumph">${tab}</h3><div class="jump">${PLACES.filter(p => p[2] === tab && (p[0] !== 'cycle' || S.profile.cycle)).map(p => html`<button onClick=${() => go(p[0])}>${p[1]}</button>`)}</div>`)}<h3 class="jumph">Ledger</h3><div class="jump">${[['settings', 'Settings'], ['settings/look', 'Appearance'], ['connections', 'Connections'], ['settings/data', 'Backups']].map(([r, n]) => html`<button onClick=${() => go(r)}>${n}</button>`)}</div></${Sec}></main>`;
   const places = best(t, PLACES.filter(p => p[0] !== 'cycle' || S.profile.cycle).concat([['settings', 'Settings', 'Ledger', 'options preferences'], ['connections', 'Connections and imports', 'Ledger', 'strava garmin samsung apple google oura polar strong hevy fitnotes calendar'], ['devices', 'Watches and health data', 'Ledger', 'samsung garmin apple google oura polar fitbit']]), p => p[1], p => p[3]);
   const sets = best(t, settingsHere(), s => s[2], s => s[3]), ex = searchExercises(t, null), plans = best(t, PLANS(), p => p[1], p => `${p[2]} ${p[3]}`), works = t.length > 1 ? best(t, S.workouts, workoutTitle, w => `${w.note || ''} ${w.entries.map(e => e.note || '').join(' ')}`).sort((a, b) => b.date.localeCompare(a.date)) : [], rec = book ? best(t, book.recipes, r => r.name) : [], mine = best(t, S.routines, r => r.name);

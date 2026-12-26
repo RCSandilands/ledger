@@ -144,7 +144,7 @@ export function finishWorkout() {
 export function discardActive() { S.active = null; S.rest = null; native?.rest?.(0); setKv('active', null); setKv('rest', null); emit(); }
 /** Drops sets that were never ticked, and exercises left with none. */
 export function clean(w) {
-  const c = clone(w); if (c.duo?.name && c.entries.some(e => e.mate?.sets?.some(s => s.done))) c.with = c.duo.name; delete c.duo; delete c.prep; delete c.held;
+  const c = clone(w); if (c.duo?.name && c.entries.some(e => e.mate?.sets?.some(s => s.done))) c.with = c.duo.name; delete c.duo; delete c.prep; delete c.held; delete c.guide; delete c.passed;
   c.entries = c.entries.map(({ goal, why, mate, main, fin, rest, each, rows, ...e }) => ({ ...e, sets: e.sets.filter(s => s.done).map(({ done, ...s }) => s) })).filter(e => e.sets.length);
   return c;
 }

@@ -34,7 +34,9 @@ export const native = N && !demo ? {
   /** Puts the list in the phone's calendar in place of what was there. null takes Ledger's calendar away. */
   cal: N.calendar ? l => call('calendar', l ? JSON.stringify(l) : '') : null,
   askNotify: () => call('askNotify').then(v => v === 'true'),
-  remind: N.remind ? l => N.remind(l) : null, glance: l => N.glance?.(l), rest: N.rest ? end => N.rest(String(end)) : null,
+  remind: N.remind ? l => N.remind(l) : null, glance: l => N.glance?.(l),
+  /** Widgets and the watch. */
+  pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null, rest: N.rest ? end => N.rest(String(end)) : null,
 } : null;
 // A web view has no screen lock or speech of its own, so the app stands in for both.
 if (N) {

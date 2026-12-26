@@ -13,15 +13,16 @@ export function poseAt(mv, sec) {
   const o = {}, A = mv.a, B = mv.b; for (const key of new Set([...Object.keys(A), ...Object.keys(B)])) { const d = Array.isArray(A[key] ?? B[key]) ? (key === 'body' ? [0, 0, 0] : A[key] ?? B[key]) : key === 'fist' ? 1 : A[key] === undefined && key.startsWith('out') ? B[key] : 0; o[key] = mix(A[key] ?? d, B[key] ?? d, k); } return o;
 }
 
-const LOOK = { skin: '#77736D', kit: '#16211D', shoe: '#26332D', hair: '#2A2320' };
+import { lookOf } from '../lib/looks.js';
+const LOOK = { kit: '#1B2723', shoe: '#24312C' };
 /** A soft studio for the metal to reflect: a dark room with three light panels. */
 const room = r => { const sc = new T.Scene(), box = (w, h, d, x, y, z, c, k, side) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side })); m.position.set(x, y, z); sc.add(m); return m; }; box(10, 8, 10, 0, 2, 0, '#22332C', .55, T.BackSide); box(3, .1, 3, 0, 5.6, 1, '#FFF4DF', 9); box(.1, 3.4, 1.6, 4.6, 2.2, 1.6, '#FFF7EA', 6); box(.1, 3.6, 1, -4.6, 2, -1.6, '#CDEBDD', 7); box(2.4, .1, .5, 0, .8, -4.7, '#CDEBDD', 3); const g = new T.PMREMGenerator(r), t = g.fromScene(sc, .035); g.dispose(); sc.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); return t; };
 export class Stage {
   static async create(canvas, opts) { const D = await loadData(); return new Stage(canvas, D, opts); }
-  constructor(canvas, D, { sex = 'male', accent = '#F2C230', still = false } = {}) {
+  constructor(canvas, D, { sex = 'male', accent = '#F2C230', still = false, look } = {}) {
     this.r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: still, powerPreference: 'low-power' });
     this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap; this.r.setClearColor(0, 0);
-    this.sc = new T.Scene(); this.cam = new T.PerspectiveCamera(26, 1, .1, 20); this.look = { ...LOOK, accent }; this.still = still; const deep = new T.Color(accent), q = {}; deep.getHSL(q); deep.setHSL(q.h, Math.min(1, q.s * 1.15), q.l * .8);
+    this.sc = new T.Scene(); this.cam = new T.PerspectiveCamera(26, 1, .1, 20); this.look = { ...LOOK, ...lookOf(look), accent }; this.still = still; const deep = new T.Color(accent), q = {}; deep.getHSL(q); deep.setHSL(q.h, Math.min(1, q.s * 1.15), q.l * .8);
     this.r.toneMapping = T.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.0; this.env = room(this.r); this.sc.environment = this.env.texture; this.sc.environmentIntensity = .62;
     this.sc.add(new T.HemisphereLight('#E9F2EC', '#16231E', .75));
     const key = new T.DirectionalLight('#FFF3DE', 2.9); key.position.set(1.3, 2.6, 1.7); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const c = key.shadow.camera; c.left = c.bottom = -1.1; c.right = c.top = 1.1; c.near = .5; c.far = 6; key.shadow.bias = -.0012; key.shadow.normalBias = .014; key.shadow.radius = 5;
@@ -67,6 +68,8 @@ export class Stage {
     this.az = (mv.cam?.[0] ?? 40) * RAD; this.el = (mv.cam?.[1] ?? 9) * RAD; this.fit(); this.trace(); this.frame(0);
   }
   paint(levels) { this.body.paint(levels, this.look); }
+  /** Draws which part is skin (red), hair (green) and accent (blue), for recolouring the pictures afterwards. */
+  mask(on) { this.body.u.uMask.value = on ? 1 : 0; this.flat ||= Object.fromEntries([['k', 0], ['h', '#00FF00'], ['a', '#0000FF']].map(([k, c]) => [k, new T.MeshBasicMaterial({ color: c, toneMapped: false })])); this.sc.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; if (o.material.isShadowMaterial) { o.visible = !on; return; } if (on) { o.was = o.material; o.material = o.was === this.mat.plate ? this.flat.a : o.was === this.mat.hair ? this.flat.h : this.flat.k; } else if (o.was) { o.material = o.was; delete o.was; } }); }
   /** Seconds one full rep, or one round of a repeating movement, takes. */
   get secs() { const m = this.mv; return m.loop ? m.secs || 2 : (m.tempo || [1.5, .25, 1.05, .45]).reduce((a, b) => a + b, 0); }
   /** Frame everything the movement passes through, whatever the canvas shape. */
@@ -93,5 +96,5 @@ export class Stage {
     const m = this.mv, k = m.loop ? .5 - .5 * Math.cos(sec / this.secs * Math.PI * 4) : (() => { const [d, h, u] = m.tempo || [1.5, .25, 1.05], t = sec % this.secs; return t < d ? .25 + .6 * t / d : t < d + h ? .85 : t < d + h + u ? 1 - .35 * ((t - d - h) / u) ** 2 : .65 - .4 * Math.min(1, (t - d - h - u) / .45); })(); this.body.u.uEffort.value = this.still ? .8 : k;
     if (!this.pts) this.fit(); this.camera(); this.r.render(this.sc, this.cam);
   }
-  dispose() { this.sc.traverse(o => { o.geometry?.dispose(); }); this.floor.forEach(o => o.material.dispose()); this.pathM.dispose(); Object.values(this.mat).forEach(m => m.dispose()); this.env.dispose(); this.body.mesh.material.dispose(); this.body.mesh.skeleton.dispose(); this.r.dispose(); this.r.forceContextLoss?.(); }
+  dispose() { this.sc.traverse(o => { o.geometry?.dispose(); }); this.floor.forEach(o => o.material.dispose()); this.pathM.dispose(); Object.values(this.mat).forEach(m => m.dispose()); this.env.dispose(); this.body.mesh.material.dispose(); this.body.shoeM.dispose(); this.body.mesh.skeleton.dispose(); this.r.dispose(); this.r.forceContextLoss?.(); }
 }

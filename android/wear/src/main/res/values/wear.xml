@@ -1,0 +1,2 @@
+<!-- How the phone knows this watch has Ledger. -->
+<resources><string-array name="android_wear_capabilities"><item>ledger_watch</item></string-array></resources>

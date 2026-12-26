@@ -31,9 +31,11 @@ export const bestText = (x, sessions) => {
   if (k === 'cardio') return r.dist ? `${kg(r.dist.v)} km` : r.time ? setText({ t: r.time.v }) : '';
   return k === 'reps' ? (r.reps ? many(r.reps.v, 'rep') : '') : r.weight ? `${kg(r.weight.v)} kg` : '';
 };
+/** Back to the open workout, the way it was being followed. */
+export const reopen = () => go(S.active?.guide && !S.active.duo ? 'guided' : 'workout');
 /** Starting while another workout is open would lose it, so check first. */
 export function begin(entries, name, extra) {
-  const run = () => { startWorkout(entries, name, extra); go('workout'); };
+  const run = () => { startWorkout(entries, name, extra); if (S.profile.guide && entries.length) { S.active.guide = true; persistActive(); } reopen(); };
   if (S.active && S.active.entries.some(e => e.sets.some(s => s.done))) confirmSheet({ title: 'A workout is already open', body: 'Starting another one discards the sets you have ticked in it. To keep them, go back and finish it first.', yes: 'Discard and start new', run });
   else run();
 }

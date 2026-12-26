@@ -1,0 +1,15 @@
+<resources>
+    <color name="bg">#101A17</color>
+    <style name="Ledger" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorAccent">#F4C02E</item>
+    </style>
+    <string name="t_today">Today</string><string name="t_today_what">Training, water, steps, protein and sleep, each against its goal</string>
+    <string name="t_next">Next workout</string><string name="t_next_what">The next session in your plan</string>
+    <string name="t_water">Water</string><string name="t_water_what">What you have drunk today, and a button that adds a glass</string>
+    <string name="t_food">Food left</string><string name="t_food_what">Calories, protein, carbs and fat left for today</string>
+    <string name="t_sleep">Sleep</string><string name="t_sleep_what">Last night’s hours and stages</string>
+    <string name="t_body">Body</string><string name="t_body_what">Weight, body fat and muscle</string>
+    <string name="t_week">This week</string><string name="t_week_what">Which days had a session</string>
+    <string name="t_rest">Rest timer</string><string name="t_rest_what">60, 90 or 120 seconds between sets</string>
+</resources>

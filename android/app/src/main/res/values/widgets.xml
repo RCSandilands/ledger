@@ -1,0 +1,15 @@
+<resources>
+    <dimen name="w_round">24dp</dimen>
+    <string name="w_today">Ledger today</string><string name="w_today_what">Today’s session, with food, water and steps when it is made bigger</string>
+    <string name="w_rings">Rings</string><string name="w_rings_what">Training, water, steps, protein and sleep, each against its goal</string>
+    <string name="w_next">Next workout</string><string name="w_next_what">The next session in your plan, with a button to start it</string>
+    <string name="w_water">Water</string><string name="w_water_what">What you have drunk today, and a button that adds a glass</string>
+    <string name="w_food">Food left</string><string name="w_food_what">Calories and protein left for today</string>
+    <string name="w_sleep">Sleep</string><string name="w_sleep_what">Last night’s hours and how much was deep, REM and light</string>
+    <string name="w_body">Body</string><string name="w_body_what">Weight, body fat and muscle, with a trend line</string>
+    <string name="w_steps">Steps</string><string name="w_steps_what">Today’s steps against your goal</string>
+    <string name="w_week">This week</string><string name="w_week_what">The seven days of this week and which had a session</string>
+    <string name="w_muscles">Muscle map</string><string name="w_muscles_what">Which muscles you have worked, front and back</string>
+    <string name="w_quick">Quick start</string><string name="w_quick_what">Start a workout, scan or add food, or record a run</string>
+    <string name="w_habits">Habits</string><string name="w_habits_what">Tick off today’s habits without opening Ledger</string>
+</resources>

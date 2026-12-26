@@ -8,10 +8,10 @@ const hyrox = 'pair/tour-plan', lastRun = () => S.workouts.find(w => w.track)?.i
 export const STOPS = [
   ['Today', 'today', null, 'Have a look round', 'This is the real app with a made-up log. Tap, scroll and try whatever you like. None of it is saved, and nothing of yours is touched.'],
   ['Today', 'today', '.hero', 'What you have trained', 'Brighter muscles have had more sets this week. Tap one to see its history, or press Rested to see what is ready to go again.'],
-  ['Today', 'today', '"Food', 'The day at a glance', 'Food, water, sleep and steps each have a place on Today. You choose which parts show, and in what order.'],
+  ['Today', 'today', '"Food', 'The day at a glance', 'Food, sleep, your body and your rings each have a place on Today. You choose which parts show, and in what order.'],
   ['Today', 'today', '.gobar', 'Find anything, or log it', 'Type “bench”, “500 ml water” or “dark mode”. It finds the page, or logs it there and then.'],
   ['Train', 'train', '.evnext, .card', 'Your next session', 'Whatever plan you follow, the next session waits here with the weights worked out. This one is for a Hyrox race.'],
-  ['Train', 'workout', '.ent', 'Logging a workout', 'Tap a set when you finish it. Your rest counts down by itself, and the arrows swap an exercise if the kit is taken.', 'lift'],
+  ['Train', 'workout', '.ent', 'Logging a workout', 'Tap a set when you finish it. Your rest counts down by itself, and the arrows swap an exercise if the kit is taken. Prefer to be led? Choose Guide me through it.', 'lift'],
   ['Train', 'exercise/barbell%20squat', '.demo', 'See how each move is done', 'More than 300 exercises move like this, with pointers on form. Drag the figure to turn it.'],
   ['Train', 'quick', null, 'No plan today?', 'Say how long you have and what kit is around. Ledger builds a session from whatever is rested.'],
   ['Train', 'programmes', null, 'Programmes and events', 'Strength, muscle, running, kettlebells and more, plus countdown plans for races and big days out.'],

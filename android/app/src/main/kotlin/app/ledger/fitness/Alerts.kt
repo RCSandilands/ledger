@@ -4,20 +4,15 @@ import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
-import java.time.LocalDate
 import org.json.JSONArray
 
 /**
- * Reminders, the rest countdown and the widget. The pages work out what to say and when, and leave it here.
+ * Reminders and the rest countdown, and what the pages say for the widgets. The pages work out what to say and when, and leave it here.
  * Only the next reminder is ever set with the phone, and each one sets the one after it.
  */
 object Alerts {
@@ -68,22 +63,12 @@ object Alerts {
     fun restOver(c: Context) { manager(c).cancel(REST); show(c, REST, null, NotificationCompat.Builder(c, "restend").setContentTitle("Rest is over").setContentText("Time for your next set").setCategory(NotificationCompat.CATEGORY_ALARM).setAutoCancel(true).setTimeoutAfter(120_000).setContentIntent(open(c, "workout", REST))) }
     fun restOff(c: Context) { c.getSystemService(AlarmManager::class.java).cancel(alarm(c, "rest", REST)); manager(c).cancel(REST) }
 
-    fun glance(c: Context, days: String) { store(c).edit().putString("glance", days).apply(); val m = AppWidgetManager.getInstance(c); draw(c, m, m.getAppWidgetIds(ComponentName(c, Glance::class.java))) }
-    fun draw(c: Context, m: AppWidgetManager, ids: IntArray) {
-        if (ids.isEmpty()) return
-        val l = runCatching { JSONArray(store(c).getString("glance", "[]")) }.getOrDefault(JSONArray()); val today = LocalDate.now().toString()
-        val d = (0 until l.length()).map { l.getJSONObject(it) }.firstOrNull { it.getString("date") == today }
-        val v = RemoteViews(c.packageName, R.layout.glance)
-        v.setTextViewText(R.id.top, d?.getString("top") ?: "Ledger"); v.setTextViewText(R.id.big, d?.getString("big") ?: "Open to see today"); v.setTextViewText(R.id.sub, d?.getString("sub") ?: "")
-        v.setOnClickPendingIntent(R.id.all, open(c, "today", 9)); ids.forEach { m.updateAppWidget(it, v) }
-    }
+    fun glance(c: Context, json: String) { Store.said(c, json); Widgets.redraw(c); Watch.send(c) }
 }
 
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         Alerts.channels(c)
-        when (i.action) { "remind" -> Alerts.due(c); "rest" -> Alerts.restOver(c); Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Alerts.next(c) }
+        when (i.action) { "remind" -> Alerts.due(c); "rest" -> Alerts.restOver(c); Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> { Alerts.next(c); Widgets.redraw(c) } }
     }
 }
-
-class Glance : AppWidgetProvider() { override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = Alerts.draw(c, m, ids) }

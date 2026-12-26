@@ -44,14 +44,31 @@ try { history.scrollRestoration = 'manual'; } catch {}
 addEventListener('scroll', () => { if (!sheets.length) spots.set(here, scrollY); }, { passive: true });
 addEventListener('touchstart', () => { turn++; }, { passive: true });
 function settle() { const id = ++turn, y = aim; let n = 0; const f = () => { if (id !== turn) return; window.scrollTo(0, y); if (Math.abs(scrollY - y) > 2 && ++n < 12) setTimeout(f, 50); }; f(); }
+// A picture tapped on a card grows into the page it opens, where the browser can do that.
+let lifted = null; const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+addEventListener('click', e => { const b = e.target.closest?.('button, a'), c = b?.querySelector('.cover') || b?.parentElement?.closest('.scw, .pcov, .card')?.querySelector('.cover'); lifted = c && b.closest('main') ? { c, at: Date.now() } : null; }, true);
+function change(draw) {
+  const l = lifted; lifted = null; if (!l || !document.startViewTransition || document.hidden || still() || Date.now() - l.at > 900 || !l.c.isConnected || !/^(plan|programme|class|event)\//.test(route())) return draw();
+  const root = document.documentElement; l.c.style.viewTransitionName = 'cover'; root.classList.add('growing');
+  const t = document.startViewTransition(() => new Promise(ok => { draw(); setTimeout(() => { l.c.style.viewTransitionName = ''; const c = document.querySelector('.shero .cover, .pcov-t .cover'); if (c) c.style.viewTransitionName = 'cover'; ok(); }, 30); }));
+  t.finished.catch(() => {}).finally(() => { root.classList.remove('growing'); document.querySelectorAll('.cover').forEach(c => { if (c.style.viewTransitionName) c.style.viewTransitionName = ''; }); }); t.ready.catch(() => {});
+}
 export function useRoute() {
   const [r, set] = useState(() => { mark(); return { r: route() }; });
-  useEffect(() => { const f = () => { mark(); aim = spots.get(here) || 0; set({ r: route() }); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => { mark(); aim = spots.get(here) || 0; change(() => set({ r: route() })); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useLayoutEffect(settle, [r]);
   return r.r;
 }
+/** Lets a sheet be pulled down and away. It follows the finger, and goes back if let go early. */
+function pull(d, shut) {
+  let y0 = 0, x0 = 0, dy = 0, on = 0, t0 = 0; const grab = e => e.target.closest?.('.grab'), busy = e => e.target.closest?.('input[type=range], textarea, .demo, canvas, .chips, .cols, svg[tabindex], .slide');
+  const start = e => { on = 0; if (e.touches.length > 1 || busy(e) && !grab(e)) return; if (d.scrollTop > 0 && !grab(e)) return; let p = e.target; while (p && p !== d) { if (p.scrollTop > 0) return; p = p.parentElement; } on = 1; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; t0 = e.timeStamp; };
+  const move = e => { if (!on) return; const y = e.touches[0].clientY - y0, x = e.touches[0].clientX - x0; if (on === 1) { if (Math.abs(y) < 7 && Math.abs(x) < 7) return; if (y < 0 || Math.abs(x) > y) { on = 0; return; } on = 2; d.style.transition = 'none'; d.style.animation = 'none'; } if (e.cancelable) e.preventDefault(); dy = Math.max(0, y); d.style.transform = `translateY(${dy}px)`; d.style.setProperty('--gone', Math.min(1, dy / d.offsetHeight)); };
+  const end = e => { if (on !== 2) { on = 0; return; } on = 0; const fast = dy / Math.max(1, e.timeStamp - t0), go = e.type !== 'touchcancel' && (dy > Math.min(180, d.offsetHeight * .35) || fast > .55 && dy > 30); d.style.transition = still() ? 'none' : 'transform .2s ease-out'; d.style.transform = go ? 'translateY(105%)' : ''; if (go) { d.style.setProperty('--gone', 1); setTimeout(shut, still() ? 0 : 160); setTimeout(() => { if (d.isConnected && d.open) { d.style.transform = ''; d.style.removeProperty('--gone'); } }, 900); } else d.style.removeProperty('--gone'); };
+  d.addEventListener('touchstart', start, { passive: true }); d.addEventListener('touchmove', move, { passive: false }); d.addEventListener('touchend', end); d.addEventListener('touchcancel', end);
+}
 function Sheet({ s, top }) {
-  const ref = useRef();
+  const ref = useRef(); useEffect(() => { if (!s.opts.full) pull(ref.current, () => closeSheet()); }, []);
   useEffect(() => { const d = ref.current; if (!d.open) { d.setAttribute('autofocus', ''); d.showModal(); d.focus(); d.scrollTop = 0; } }, []);
   return html`<dialog ref=${ref} tabindex="-1" class=${'sheet ' + (s.opts.full ? 'full ' : '') + (s.opts.cls || '')} aria-label=${s.opts.label || 'Panel'}
     onCancel=${e => { e.preventDefault(); if (top) closeSheet(); }} onClick=${e => { if (e.target === ref.current) closeSheet(); }}>
@@ -119,3 +136,8 @@ export async function sendFile(content, name, type) {
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); return true;
 }
+
+/** Places to go next, as one quiet list. rows: [icon, title, sub, run] */
+export const Shelf = ({ title, rows }) => html`<section class="shelf" aria-label=${title}>${title && html`<h2>${title}</h2>`}<div class="blk">${rows.filter(Boolean).map(([i, t, sub, run]) => html`<button onClick=${run}><span class="shelf-i">${typeof i === 'string' ? html`<${Icon} n=${i} s="22" />` : i}</span><span class="grow"><b>${t}</b>${sub && html`<small>${sub}</small>`}</span><${Icon} n="next" s="18" /></button>`)}</div></section>`;
+/** Something lesser used, folded away under its name until wanted. */
+export const Fold = ({ title, sub, children }) => { const [on, set] = useState(false); return html`<section class=${'fold' + (on ? ' on' : '')}><button class="fold-b" aria-expanded=${on} onClick=${() => set(!on)}><span class="grow"><b>${title}</b>${sub && html`<small>${sub}</small>`}</span><${Icon} n="down" s="20" /></button>${on && html`<div class="fold-c">${children}</div>`}</section>`; };

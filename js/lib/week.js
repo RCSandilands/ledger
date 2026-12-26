@@ -58,7 +58,3 @@ export function reminders(S, now, clock, title) {
   }
   return out.sort((a, b) => a.at - b.at).slice(0, 80);
 }
-/** What the home-screen widget says on each of the next seven days. */
-export function glance(S, now, title) {
-  return weekOf(S, now, now, title).map(d => { const f = d.date === now ? S.days[now] || {} : {}, x = d.due[0], done = d.done.length > 0; return { date: d.date, top: done ? 'Done today' : x ? `Today, about ${x.mins} minutes` : 'Today', big: done ? d.done[0].name : x ? x.name : 'Rest day', sub: [`${Math.round((f.water || 0) / 100) / 10} of ${S.profile.water / 1000} litres`, f.steps ? `${f.steps.toLocaleString('en-GB')} steps` : ''].filter(Boolean).join(', ') }; });
-}

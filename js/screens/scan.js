@@ -1,4 +1,5 @@
 import { html, useState, useEffect, useRef, Icon, openSheet, closeSheet, toast, pickFile } from '../ui/kit.js';
+import { feel } from '../ui/feel.js';
 import { barcode } from '../lib/food.js';
 import { byBarcode, lookOnline } from '../lib/foods.js';
 import { openFood, foodForm } from './food.js';
@@ -19,7 +20,7 @@ export const openCodeScanner = onText => openSheet(() => html`<${Scanner} onText
 function Scanner({ date, meal, onText }) {
   const v = useRef(), [msg, setMsg] = useState('wait'), [torch, setTorch] = useState(null), track = useRef(), [typing, setTyping] = useState(false);
   const qr = !!onText, scan = qr ? readCode : read, found = async code => {
-    navigator.vibrate?.(30); if (qr) return closeSheet(() => onText(code)); let f = null, bad = false; try { f = await byBarcode(code); } catch { bad = true; }
+    feel.tap(); if (qr) return closeSheet(() => onText(code)); let f = null, bad = false; try { f = await byBarcode(code); } catch { bad = true; }
     closeSheet(() => f ? openFood(f, { date, meal }) : openSheet(() => html`<${Missing} code=${code} bad=${bad} date=${date} meal=${meal} />`, { label: 'Not found' }));
   };
   useEffect(() => {

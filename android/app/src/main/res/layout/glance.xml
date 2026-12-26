@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/all" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/glance_bg" android:gravity="center_vertical" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="10dp">
-    <TextView android:id="@+id/top" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:text="Ledger" android:textColor="@color/gold" android:textSize="13sp" />
-    <TextView android:id="@+id/big" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:text="Open to see today" android:textColor="@color/ink" android:textSize="20sp" android:textStyle="bold" />
-    <TextView android:id="@+id/sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="@color/mut" android:textSize="13sp" />
-</LinearLayout>

@@ -4,7 +4,6 @@
     <color name="ink">#F2F1EA</color>
     <color name="mut">#A3B5AD</color>
     <color name="gold">#F4C02E</color>
-    <string name="glance">Today’s session, water and steps</string>
     <style name="Ledger" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:colorBackground">@color/bg</item>

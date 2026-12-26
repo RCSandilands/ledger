@@ -1,4 +1,5 @@
 // Build a class: blocks of moves, timed, then played like any other.
+import { feel } from '../ui/feel.js';
 import { html, useState, useStore, Icon, Head, Seg, Chips, go, toast, openSheet, closeSheet, confirmSheet } from '../ui/kit.js';
 import { S, ex, saveProfile, uid, clone } from '../lib/store.js';
 import { DO, GROUPS, KINDS, classById, timeline, secs, minutesOf } from '../lib/classes.js';
@@ -10,7 +11,7 @@ export const keepClass = c => saveProfile({ myClasses: mine().some(x => x.id ===
 const BLANK = () => ({ name: '', kind: 'low', level: 'some', sub: '', about: '', blocks: [['Warm up', 1, 40, 6, 'cat squat'], ['Main part', 2, 40, 15, ''], ['Cool down', 1, 45, 6, 'child']] });
 function Moves({ add }) {
   const [g, setG] = useState(GROUPS[0][0]), [n, setN] = useState([]);
-  return html`<div class="flushsheet"><div class="pad"><h2>Add moves</h2><p class="mut" aria-live="polite">${n.length ? `Added ${n.map(m => DO[m][1].toLowerCase()).join(', ')}` : 'Tap as many as you like, in order.'}</p></div><${Chips} label="Kind of move" value=${g} onChange=${setG} options=${GROUPS.map(x => [x[0], x[0]])} />${GROUPS.find(x => x[0] === g)[1].split(' ').map(m => html`<button class="qrow" onClick=${() => { add(m); setN([...n, m]); navigator.vibrate?.(8); }}><${Thumb} x=${ex(DO[m][0])} s="60" /><span class="grow"><b>${DO[m][1]}</b><small>${DO[m][2]}${DO[m][3] ? '. Both sides' : ''}</small></span><${Icon} n="plus" s="20" /></button>`)}<div class="pad"><button class="btn primary" onClick=${() => closeSheet()}>Done</button></div></div>`;
+  return html`<div class="flushsheet"><div class="pad"><h2>Add moves</h2><p class="mut" aria-live="polite">${n.length ? `Added ${n.map(m => DO[m][1].toLowerCase()).join(', ')}` : 'Tap as many as you like, in order.'}</p></div><${Chips} label="Kind of move" value=${g} onChange=${setG} options=${GROUPS.map(x => [x[0], x[0]])} />${GROUPS.find(x => x[0] === g)[1].split(' ').map(m => html`<button class="qrow" onClick=${() => { add(m); setN([...n, m]); feel.tap(); }}><${Thumb} x=${ex(DO[m][0])} s="60" /><span class="grow"><b>${DO[m][1]}</b><small>${DO[m][2]}${DO[m][3] ? '. Both sides' : ''}</small></span><${Icon} n="plus" s="20" /></button>`)}<div class="pad"><button class="btn primary" onClick=${() => closeSheet()}>Done</button></div></div>`;
 }
 export function ClassMaker({ id, from }) {
   useStore(); const old = mine().find(c => c.id === id), base = !old && from && classById(from), [d, set] = useState(() => clone(old || (base ? { ...base, name: `${base.name}, my version` } : BLANK()))), up = o => set(q => ({ ...q, ...o })), block = (i, k, v) => set(q => ({ ...q, blocks: q.blocks.map((b, j) => j === i ? b.map((x, n) => n === k ? v : x) : b) }));

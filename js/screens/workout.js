@@ -2,6 +2,7 @@ import { html, useState, useEffect, useStore, Icon, Mark, openSheet, closeSheet,
 import { S, ex, index, holdWorkout, setRest, persistActive, newEntry, finishWorkout, discardActive, saveWorkout, clean, emit, saveExercise, uid } from '../lib/store.js';
 import { achievements, kindOf, setText, leftText, many, kg, kg1, records, platesFor, e1rm } from '../lib/stats.js';
 import { nextUp, warmups, chain, turn } from '../lib/coach.js';
+import { feel } from '../ui/feel.js';
 import { STEP, BAR } from '../lib/muscles.js';
 import { fFull, ago, today, daysBetween, clock } from '../lib/dates.js';
 import { PlateDiagram, LineChart } from '../ui/charts.js';
@@ -19,40 +20,42 @@ import { DuoCard, afterSet, askDuo, stopDuo, keepTheirs, mateName } from './duo.
 
 const barOf = x => x.bar ?? BAR[x.equip];
 /** Whether a set is measured in distance or time rather than reps. A burpee is cardio, but it is still counted. */
-const timedSet = (s, kind) => kind === 'cardio' ? !(s.r && !s.d && !s.t) : !!(s.d || s.t && !s.r);
+export const timedSet = (s, kind) => kind === 'cardio' ? !(s.r && !s.d && !s.t) : !!(s.d || s.t && !s.r);
 const span = t => t < 60 ? [t, 'sec'] : [clock(t), 'min'], far = d => d < 1 ? [Math.round(d * 1000), 'm'] : [kg(d), 'km'];
 const save = live => live ? persistActive() : emit();
 /** The other person's half of an exercise, in the shape the set list and number pad work with. */
 const half = e => ({ id: 'm' + e.id, ex: e.ex, sets: e.mate.sets, of: e });
 /** A held set whose time is up. t is how long it really was, if it was cut short. */
-export function holdDone(h, t) { const e = S.active?.entries.find(q => q.id === h.id), s = e?.sets[h.i]; if (!s || s.done) return; if (t) s.t = t; tick(e, h.i, true); }
-function tick(e, i, live) {
+export function holdDone(h, t) { if (h.prep) { const p = S.active?.prep?.find(q => q.ex === h.prep); if (!p) return; const n = (p.did || 0) + 1, of = p.sets * (p.side ? 2 : 1); if (n >= of) { p.done = true; delete p.did; feel.done(); } else { p.did = n; feel.set(); } return persistActive(); } const e = S.active?.entries.find(q => q.id === h.id), s = e?.sets[h.i]; if (!s || s.done) return; if (t) s.t = t; tick(e, h.i, true); }
+export function tick(e, i, live) {
   const s = e.sets[i]; s.done = !s.done; delete s.left; if (live && s.done && S.active.held) holdWorkout();
-  if (s.done && live && S.active.duo) { armSound(); navigator.vibrate?.(12); if (e.of) e.of.mate.known = true; if (!s.warm) afterSet(S.active, e.of ? 'mate' : 'me'); }
+  if (s.done && live && S.active.duo) { armSound(); if (e.of) feel.set(); if (e.of) e.of.mate.known = true; if (!s.warm) afterSet(S.active, e.of ? 'mate' : 'me'); }
   if (e.of) return save(live);
   if (s.done && live) {
-    armSound(); navigator.vibrate?.(12);
-    const x = ex(e.ex), won = achievements(index().get(e.ex) || [], e.sets.filter((q, j) => j !== i && q.done), s, S.active.date);
-    if (won.length) toast(won.map(awardText).join('. '), { big: true });
+    armSound(); const x = ex(e.ex), won = achievements(index().get(e.ex) || [], e.sets.filter((q, j) => j !== i && q.done), s, S.active.date);
+    feel[won.length ? 'record' : e.sets.every(q => q.done) ? 'done' : 'set'](); if (won.length) toast(won.map(awardText).join('. '), { big: true });
     const run = chain(S.active.entries, S.active.entries.indexOf(e));
-    if (S.active.duo) { /* turns are worked out above */ } else if (!s.warm && run.length > 1) { const n = turn(run, e); if (n.rest) startRest(Math.max(...run.map(q => ex(q.ex).rest ?? q.rest ?? S.profile.rest))); if (n.to && n.to !== e) { if (!n.rest) toast(`Now ${ex(n.to.ex).name}`); setTimeout(() => document.getElementById('ent-' + n.to.id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }), 60); } }
+    if (S.active.duo) { /* turns are worked out above */ } else if (!s.warm && run.length > 1) { const n = turn(run, e); if (n.rest) startRest(Math.max(...run.map(q => ex(q.ex).rest ?? q.rest ?? S.profile.rest))); if (n.to && n.to !== e && !S.active.guide) { if (!n.rest) toast(`Now ${ex(n.to.ex).name}`); setTimeout(() => document.getElementById('ent-' + n.to.id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }), 60); } }
     else if (!s.warm) startRest(x.rest ?? e.rest ?? S.profile.rest);
   }
   save(live);
+}
+/** Ends the workout, asking first if anything is not ticked. */
+export function finishNow(w) {
+  const sets = w.entries.flatMap(e => [...e.sets, ...(w.duo ? e.mate.sets : [])]), done = sets.filter(s => s.done).length;
+  if (!done) return confirmSheet({ title: 'Nothing ticked yet', body: 'A workout needs at least one ticked set to be saved. Discard this one?', yes: 'Discard workout', run: () => { discardActive(); go('today'); } });
+  const end = () => { const t = keepTheirs(w), f = finishWorkout(); location.replace(f ? '#/done/' + f.id : '#/together'); if (!f && t) toast(`${t && S.profile.mate.name}’s sets are saved. You ticked none of your own.`, { ms: 6000 }); };
+  if (done < sets.length) confirmSheet({ title: 'Finish workout?', body: `${sets.length - done} of ${sets.length} sets are not ticked. They will be left out.`, yes: 'Finish workout', danger: false, run: end }); else end();
 }
 export function Workout() {
   useStore(); const w = S.active;
   if (!w) return html`<div class="empty"><h2>No workout open</h2><p>Start one from Train.</p><button class="btn primary" onClick=${() => go('train')}>Go to Train</button></div>`;
   if (w.duo) ensure(w, S.profile.mate); const sets = w.entries.flatMap(e => [...e.sets, ...(w.duo ? e.mate.sets : [])]), done = sets.filter(s => s.done).length;
-  const finish = () => {
-    if (!done) return confirmSheet({ title: 'Nothing ticked yet', body: 'A workout needs at least one ticked set to be saved. Discard this one?', yes: 'Discard workout', run: () => { discardActive(); go('today'); } });
-    const end = () => { const t = keepTheirs(w), f = finishWorkout(); location.replace(f ? '#/done/' + f.id : '#/together'); if (!f && t) toast(`${t && S.profile.mate.name}’s sets are saved. You ticked none of your own.`, { ms: 6000 }); };
-    if (done < sets.length) confirmSheet({ title: 'Finish workout?', body: `${sets.length - done} of ${sets.length} sets are not ticked. They will be left out.`, yes: 'Finish workout', danger: false, run: end }); else end();
-  };
-  const B = bandsOf(w.entries, q => q.main);
+  const finish = () => finishNow(w), B = bandsOf(w.entries, q => q.main);
   return html`<main class=${'wk' + (w.held ? ' held' : '')}><header class="wk-head live"><button class="iconbtn" aria-label="Leave open and go back" onClick=${() => go('train')}><${Icon} n="down" /></button>
       <button class="wk-title" onClick=${() => openSheet(() => html`<${Details} w=${w} live />`, { label: 'Workout details' })}><b>${w.name || 'Workout'}</b><span>${sets.length ? `${done} of ${many(sets.length, 'set')}` : 'No sets yet'}</span></button><${BeatChip} /><button class="btn sm primary" onClick=${finish}>Finish</button>
       <div class="wk-clock"><b><${Elapsed} from=${w.start} held=${w.held} /></b><button class="iconbtn" aria-label=${w.held ? 'Carry on' : 'Pause the clock'} onClick=${holdWorkout}><${Icon} n=${w.held ? 'play' : 'pause'} s="22" /></button>${sets.length > 0 && html`<span class="wk-bars" role="img" aria-label=${`${done} of ${sets.length} sets done`}>${B.map(b => { const q = b.l.flatMap(e => e.sets), n = q.filter(x => x.done).length; return q.length > 0 && html`<i style=${`flex:${q.length}`}><u style=${`width:${n / q.length * 100}%`}></u></i>`; })}</span>`}${w.held && html`<span class="wk-held">Paused</span>`}</div></header>
+    ${!w.duo && w.entries.length > 0 && done < sets.length && html`<button class="guideb" onClick=${() => { armSound(); w.guide = true; persistActive(); go('guided'); }}><span class="playb"><${Icon} n="play" s="22" /></span><span class="grow"><b>Guide me through it</b><small>One move at a time, with a big timer and a voice</small></span></button>`}
     ${w.prep?.length > 0 && html`<${Prep} w=${w} />`}
     ${w.duo && w.entries.length > 0 && html`<${DuoCard} w=${w} onDone=${n => tick(n.who === 'mate' ? half(n.e) : n.e, n.i, true)} onEdit=${n => openSheet(() => html`<${SetPad} w=${w} e=${n.who === 'mate' ? half(n.e) : n.e} i=${n.i} live />`, { label: 'Edit set', cls: 'padsheet' })} />`}
     <${Entries} w=${w} live />${!w.entries.length && html`<${Usual} w=${w} />`}
@@ -139,7 +142,7 @@ function MateSets({ w, e, cardio, x }) {
   return html`<div class="mateb"><div class="mateh"><b class="grow">${name}</b><button class="link" onClick=${() => { e.mate.sets = out ? [{ w: 0, r: e.sets[0]?.r || 10, done: false }] : []; save(true); }}>${out ? 'Put back in' : 'Sits this out'}</button></div>${!out && html`<div class="tbl" role="group" aria-label=${`${name}, ${x.name} sets`}>${e.mate.sets.map((s, i) => html`<div class=${'tr' + (s.done ? ' done' : '')} key=${i}><span class="no">${i + 1}</span><span class="prev"></span><button class="val" aria-label=${`${name}, set ${i + 1} ${cardio ? 'distance' : 'weight'}`} onClick=${() => open(i)}>${cardio ? kg(s.d || 0) : s.w ? kg(s.w) : x.equip === 'bodyweight' ? 'BW' : x.equip === 'band' ? 'Band' : '0'}</button><button class="val" aria-label=${`${name}, set ${i + 1} ${cardio ? 'time' : 'reps'}`} onClick=${() => open(i, true)}>${cardio ? clock(s.t || 0) : s.r}</button><button class="tick-b" aria-pressed=${!!s.done} aria-label=${`${name}, set ${i + 1} done`} onClick=${() => tick(h, i, true)}><${Icon} n="check" s="24" /></button></div>`)}</div><button class="addset" onClick=${() => { const p = e.mate.sets.at(-1); e.mate.sets.push({ ...p, done: false }); save(true); }}><${Icon} n="plus" s="18" />Add set for ${name}</button>`}</div>`;
 }
 /** How many more reps there were in a set. The next weight is worked out from it. */
-function Left({ s, name, live }) {
+export function Left({ s, name, live }) {
   return html`<div class="left" role="group" aria-label=${`${name}, how many more reps you could have done`}><span>${s.left == null ? 'How many more could you have done?' : s.left === 0 ? 'Nothing left' : `You had ${leftText(s)}`}</span><div>${[0, 1, 2, 3, 4].map(n => html`<button aria-pressed=${s.left === n} aria-label=${n === 4 ? '4 or more' : String(n)} onClick=${() => { if (s.left === n) delete s.left; else s.left = n; save(live); }}>${n === 4 ? '4+' : n}</button>`)}</div></div>`;
 }
 function EntryMenu({ w, e, n, live }) {
@@ -161,7 +164,7 @@ function Peek({ x }) {
     <button class="btn" onClick=${() => go('exercise/' + encodeURIComponent(x.id))}>Open full history</button></div>`;
 }
 /** Big-button entry for one set. Digits replace the value on first press, then append. */
-function SetPad({ w, e, i, live, second }) {
+export function SetPad({ w, e, i, live, second }) {
   const x = ex(e.ex), s = e.sets[i], kind = kindOf(x, index().get(e.ex)), cardio = !!s && timedSet(s, kind), loaded = cardio && kind === 'weight', [f, setF] = useState(cardio ? (second ? 't' : 'd') : second ? 'r' : 'w'), [fresh, setFresh] = useState(true);
   const [v, setV] = useState({ w: kg(s?.w || 0), r: String(s?.r || 0), d: kg(s?.d || 0), t: String(Math.floor((s?.t || 0) / 60) * 100 + (s?.t || 0) % 60) }), [warm, setWarm] = useState(!!s?.warm);
   if (!s) return null;

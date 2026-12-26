@@ -2,11 +2,12 @@
 import { html, useState, useEffect, useRef, Icon } from './kit.js';
 import { MOVES, moveFor } from '../lib/moves.js';
 import { S } from '../lib/store.js';
+import { sheetUrl } from './tint.js';
 import { BodyPair, exerciseLevels } from './bodymap.js';
-const KEYS = Object.keys(MOVES), COLS = 13, ROWS = Math.ceil(KEYS.length / COLS), sheet = f => `data/moves-${f === 'female' ? 'female' : 'male'}.webp`;
-export const Thumb = ({ x, s = 56, cls = '' }) => { const i = KEYS.indexOf(moveFor(x)); return html`<span class=${'thumb ' + cls} aria-hidden="true" style=${`width:${s}px;height:${s}px;background-image:url(${sheet(S.profile?.figure)});background-size:${COLS * s}px ${ROWS * s}px;background-position:${-(i % COLS) * s}px ${-Math.floor(i / COLS) * s}px`}></span>`; };
+const KEYS = Object.keys(MOVES), COLS = 13, ROWS = Math.ceil(KEYS.length / COLS);
+export const Thumb = ({ x, s = 56, cls = '' }) => { const i = KEYS.indexOf(moveFor(x)); return html`<span class=${'thumb ' + cls} aria-hidden="true" style=${`width:${s}px;height:${s}px;background-image:url(${sheetUrl('moves')});background-size:${COLS * s}px ${ROWS * s}px;background-position:${-(i % COLS) * s}px ${-Math.floor(i / COLS) * s}px`}></span>`; };
 /** The same picture as a background that fills whatever box it is given. */
-export const small = x => { const i = KEYS.indexOf(moveFor(x)); return `background-image:url(${sheet(S.profile?.figure)});background-size:${COLS * 100}% ${ROWS * 100}%;background-position:${i % COLS / (COLS - 1) * 100}% ${Math.floor(i / COLS) / (ROWS - 1) * 100}%`; };
+export const small = x => { const i = KEYS.indexOf(moveFor(x)); return `background-image:url(${sheetUrl('moves')});background-size:${COLS * 100}% ${ROWS * 100}%;background-position:${i % COLS / (COLS - 1) * 100}% ${Math.floor(i / COLS) / (ROWS - 1) * 100}%`; };
 const VIEWS = [['Front', 0], ['Side', Math.PI / 2], ['Back', Math.PI]];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function Demo({ x, compact }) {
@@ -21,9 +22,9 @@ export function Demo({ x, compact }) {
     st.current.turn = d => { view.az += d; dirty = true; wake(); };
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move2); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); document.addEventListener('visibilitychange', wake);
     c.addEventListener('webglcontextlost', () => { if (!off) setState('flat'); });
-    import('./stage.js').then(async ({ Stage }) => { if (off) return; const s = await Stage.create(c, { sex: S.profile.figure, accent: getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() }); if (off) return s.dispose(); stage = s; const r = el.getBoundingClientRect(); s.set(move); s.paint(exerciseLevels(x)); s.size(r.width, r.height, Math.min(2, devicePixelRatio || 1)); view.az0 = s.az; view.el0 = s.el; s.frame(0); setState('on'); io.observe(el); ro.observe(el); wake(); }).catch(e => { console.warn('No 3D here', e); if (!off) setState('flat'); });
+    import('./stage.js').then(async ({ Stage }) => { if (off) return; const s = await Stage.create(c, { sex: S.profile.figure, look: S.profile.look, accent: getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() }); if (off) return s.dispose(); stage = s; const r = el.getBoundingClientRect(); s.set(move); s.paint(exerciseLevels(x)); s.size(r.width, r.height, Math.min(2, devicePixelRatio || 1)); view.az0 = s.az; view.el0 = s.el; s.frame(0); setState('on'); io.observe(el); ro.observe(el); wake(); }).catch(e => { console.warn('No 3D here', e); if (!off) setState('flat'); });
     return () => { off = true; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); document.removeEventListener('visibilitychange', wake); stage?.dispose(); };
-  }, [id, x.id]);
+  }, [id, x.id, S.profile?.figure, S.profile?.look?.skin, S.profile?.look?.hair, S.profile?.accent]);
   useEffect(() => { st.current.wake?.(); }, [play, slow]);
   useEffect(() => { if (!full) return; const k = e => e.key === 'Escape' && setFull(false); addEventListener('keydown', k); document.documentElement.classList.add('locked'); return () => { removeEventListener('keydown', k); document.documentElement.classList.remove('locked'); }; }, [full]);
   if (state === 'flat') return html`<div class="demo flat"><${BodyPair} levels=${exerciseLevels(x)} /></div>`;

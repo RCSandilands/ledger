@@ -101,7 +101,7 @@ export function session(o) {
   const said = [o.hr > 30 && `average heart rate ${Math.round(o.hr)}`, o.kcal > 0 && `${Math.round(o.kcal)} kcal`].filter(Boolean).join(', '), km = o.km > .05 ? Math.round(o.km * 100) / 100 : 0;
   return { id: `wt-${o.id || o.s}`, date, name: ex, note: `From ${o.src}${said ? `: ${said}` : ''}`, start: o.s, end: o.e || o.s + secs * 1000, watch: o.kind, entries: [{ id: 'e' + (o.id || o.s), ex: exerciseId(ex), note: '', sets: [{ w: 0, r: 0, t: secs, ...(km && { d: km }) }] }] };
 }
-const SIGN = ['spo2', 'br', 'vo2', 'fat', 'act', 'burn', 'floors'], RANGE = { spo2: [60, 100.5, 0], br: [5, 50, 1], vo2: [10, 95, 1], fat: [2, 75, 1], act: [0, 12000, 0], burn: [500, 15000, 0], floors: [0, 1000, 0] };
+const SIGN = ['spo2', 'br', 'vo2', 'fat', 'act', 'burn', 'floors', 'smm', 'lean', 'bw', 'bone', 'bmr'], RANGE = { smm: [5, 90, 1], lean: [18, 200, 1], bw: [10, 130, 1], bone: [.4, 9, 1], bmr: [600, 5000, 0], spo2: [60, 100.5, 0], br: [5, 50, 1], vo2: [10, 95, 1], fat: [2, 75, 1], act: [0, 12000, 0], burn: [500, 15000, 0], floors: [0, 1000, 0] };
 /** Keeps a reading if it is one a person could have. */
 export const sign = (r, d, k, v) => { const [lo, hi, n] = RANGE[k]; if (d && v > lo && v < hi && +v.toFixed(n)) put(r, d, { [k]: Math.min(k === 'spo2' ? 100 : hi, +v.toFixed(n)) }); };
 export const blank = src => ({ src, sleep: [], days: new Map(), weights: new Map(), workouts: [] }), put = (r, d, o) => { if (d) r.days.set(d, { ...r.days.get(d), ...o }); };
@@ -122,7 +122,7 @@ async function readSamsung(files, say) {
     const N = [...r.sleep].sort((a, b) => a.s - b.s).map(o => Object.assign(o, { n: 0, sum: 0 })), find = t => { let a = 0, b = N.length - 1, hit = null; while (a <= b) { const m = a + b >> 1; if (N[m].s <= t) { hit = N[m]; a = m + 1; } else b = m - 1; } return hit && t <= hit.e ? hit : null; };
     await each('hr', ['start_time', 'time_offset', 'heart_rate'], x => { const v = num(x.heart_rate); if (!(v > 25 && v < 220)) return; const t = local(x.start_time, x.time_offset), o = t && find(t); if (o) { o.n++; o.sum += v; } }, 'Reading your heart rate'); for (const o of N) if (o.n >= 3) o.hr = o.sum / o.n;
   }
-  await each('kg', ['start_time', 'time_offset', 'weight', 'body_fat'], x => { const v = num(x.weight), t = local(x.start_time, x.time_offset); if (t) sign(r, dateOf(t), 'fat', num(x.body_fat)); if (v > 25 && v < 400 && t && okDate(dateOf(t))) r.weights.set(dateOf(t), Math.round(v * 100) / 100); }, 'Reading your weight');
+  await each('kg', ['start_time', 'time_offset', 'weight', 'body_fat', 'body_fat_mass', 'skeletal_muscle_mass', 'skeletal_muscle', 'fat_free_mass', 'total_body_water', 'basal_metabolic_rate'], x => { const v = num(x.weight), t = local(x.start_time, x.time_offset); if (t) { const d = dateOf(t), f = num(x.body_fat) || (v > 25 ? num(x.body_fat_mass) / v * 100 : 0); /* Older files give muscle only as a share of weight. */ for (const [k, y] of [['fat', f], ['smm', num(x.skeletal_muscle_mass) || (v > 25 ? num(x.skeletal_muscle) / 100 * v : 0)], ['lean', num(x.fat_free_mass)], ['bw', num(x.total_body_water)], ['bmr', num(x.basal_metabolic_rate)]]) if (y > 0) sign(r, d, k, y); } if (v > 25 && v < 400 && t && okDate(dateOf(t))) r.weights.set(dateOf(t), Math.round(v * 100) / 100); }, 'Reading your weight');
   await each('ex', ['datauuid', 'start_time', 'end_time', 'time_offset', 'exercise_type', 'duration', 'distance', 'total_calorie', 'calorie', 'mean_heart_rate', 'vo2_max'], x => { const s = moment(x.start_time); if (!s) return; sign(r, dateOf(s + (offset(x.time_offset) ?? here(s)) * MIN), 'vo2', num(x.vo2_max)); const w = session({ id: 's' + (x.datauuid || s), kind: SAMSUNG[+x.exercise_type], s, e: moment(x.end_time), off: offset(x.time_offset) ?? here(s), secs: num(x.duration) / 1000, km: num(x.distance) / 1000, kcal: num(x.calorie) || num(x.total_calorie), hr: num(x.mean_heart_rate), src: 'Samsung Health' }); if (w) r.workouts.push(w); }, 'Reading your workouts');
   for (const [k, col, key, how] of [['ox', 'spo2', 'spo2', 'mean'], ['br', 'average', 'br', 'mean'], ['floor', 'floor', 'floors', 'sum']]) { const by = new Map(); await each(k, ['start_time', 'time_offset', col], x => { const v = num(x[col]), t = local(x.start_time, x.time_offset); if (v > 0 && t) { const o = by.get(dateOf(t)) || [0, 0]; o[0] += v; o[1]++; by.set(dateOf(t), o); } }, 'Reading everything else'); for (const [d, [a, n]] of by) if (okDate(d)) sign(r, d, key, how === 'sum' ? a : a / n); }
   return finish(r);
@@ -177,6 +177,7 @@ export function readBridge(j) {
   for (const [k, lo, hi] of [['steps', 0, 2e5], ['rhr', 25, 150], ['hrv', 3, 300]]) for (const [d, v] of j[k] || []) if (okDate(d) && v > lo && v < hi) put(r, d, { [k]: Math.round(v) });
   for (const [d, v] of j.weight || []) if (okDate(d) && v > 25 && v < 400) r.weights.set(d, Math.round(v * 100) / 100);
   for (const k of SIGN) for (const [d, v] of j[k] || []) if (okDate(d)) sign(r, d, k, v);
+  for (const [d, o] of j.comp || []) if (okDate(d) && o) { for (const [k, v] of [['fat', o.fat], ['lean', o.lean], ['smm', o.muscle], ['bw', o.water], ['bone', o.bone], ['bmr', o.bmr]]) if (num(v) > 0) sign(r, d, k, num(v)); if (o.kg > 25 && o.kg < 400 && !r.weights.has(d)) r.weights.set(d, Math.round(o.kg * 100) / 100); }
   for (const x of j.ex || []) { const w = session({ ...x, id: 'h' + x.id, kind: kindFrom(x.type), off: x.off ?? here(x.s), src: x.app || 'Health Connect' }); if (w) r.workouts.push(w); }
   return finish(r);
 }
@@ -190,7 +191,7 @@ export async function readFiles(chosen, say) {
   const r = apple ? await readApple(apple, say) : oura ? await readOura(files, say) : sam ? await readSamsung(files, say) : gar ? await readGarmin(files, say) : await readGoogle(files, say); if (!r.from) throw new Error('Those files are the right kind, but there was nothing in them to add.'); return r;
 }
 /* ---------- into the log ---------- */
-export const PARTS = [['nights', 'Sleep', 'nights'], ['steps', 'Steps', 'days'], ['heart', 'Heart rate', 'days'], ['signs', 'Energy, breathing and fitness', 'days'], ['weights', 'Weight', 'days'], ['workouts', 'Runs, rides and swims', 'sessions'], ['walks', 'Walks', 'walks']];
+export const PARTS = [['nights', 'Sleep', 'nights'], ['steps', 'Steps', 'days'], ['heart', 'Heart rate', 'days'], ['signs', 'Body scan, energy and fitness', 'days'], ['weights', 'Weight', 'days'], ['workouts', 'Runs, rides and swims', 'sessions'], ['walks', 'Walks', 'walks']];
 const HEART = ['rhr', 'nhr', 'hrv'];
 /** What would change. Figures typed in by hand stay as they are unless `over` is set. Nothing is saved here. */
 export function plan(state, r, want, over = false) {
@@ -200,7 +201,8 @@ export function plan(state, r, want, over = false) {
     if (want.nights && x.sleep) { if (was?.sleep && !was.from?.sleep && !over) kept.add(date); else { if (was?.sleep !== x.sleep || JSON.stringify(was?.night) !== JSON.stringify(x.night)) n.nights++; set('sleep', { sleep: x.sleep, night: x.night || null }); } }
     if (want.steps && x.steps) { if (was?.steps && !was.from?.steps && !over) kept.add(date); else { if (was?.steps !== x.steps) n.steps++; set('steps', { steps: x.steps }); } }
     if (want.heart && HEART.some(k => x[k])) { if (HEART.some(k => x[k] && was?.[k] !== x[k])) n.heart++; set('heart', Object.fromEntries(HEART.filter(k => x[k]).map(k => [k, x[k]]))); }
-    if (want.signs && SIGN.some(k => x[k])) { if (SIGN.some(k => x[k] && was?.[k] !== x[k])) n.signs++; set('signs', Object.fromEntries(SIGN.filter(k => x[k]).map(k => [k, x[k]]))); }
+    // Readings typed in by hand are listed in `own`.
+    const S2 = SIGN.filter(k => x[k] && (over || !was?.own?.includes(k))); if (want.signs && S2.length) { if (S2.some(k => was?.[k] !== x[k])) n.signs++; set('signs', Object.fromEntries(S2.map(k => [k, x[k]]))); if (over && d.own) { d.own = d.own.filter(k => !S2.includes(k)); if (!d.own.length) delete d.own; } }
     if (hit && JSON.stringify(d) !== JSON.stringify(was)) days.push(d);
   }
   let bodyweight = state.bodyweight; if (want.weights) { const by = new Map(bodyweight.map(b => [b.date, b])); for (const [date, v] of r.weights) { const b = by.get(date); if (b && !b.src && !over) { kept.add(date); continue; } if (b?.v !== v) n.weights++; by.set(date, { date, v, src: r.src }); } if (n.weights) bodyweight = [...by.values()].sort((a, b) => a.date < b.date ? -1 : 1); }
@@ -215,7 +217,7 @@ export function plan(state, r, want, over = false) {
 }
 /** The same log with everything a watch added taken out. */
 export function without(state) {
-  const days = [], gone = []; for (const d of Object.values(state.days)) if (d.from && Object.keys(d.from).length) { const { from, ...x } = d; if (from.sleep) { delete x.sleep; delete x.night; } if (from.steps) delete x.steps; if (from.heart) HEART.forEach(k => delete x[k]); if (from.signs) SIGN.forEach(k => delete x[k]); if (Object.keys(x).length > 1) days.push(x); else gone.push(d.date); }
+  const days = [], gone = []; for (const d of Object.values(state.days)) if (d.from && Object.keys(d.from).length) { const { from, ...x } = d; if (from.sleep) { delete x.sleep; delete x.night; } if (from.steps) delete x.steps; if (from.heart) HEART.forEach(k => delete x[k]); if (from.signs) SIGN.forEach(k => { if (!x.own?.includes(k)) delete x[k]; }); if (Object.keys(x).length > 1) days.push(x); else gone.push(d.date); }
   return { days, gone, workouts: state.workouts.filter(w => ((w.pulse && !w.pulse.live) || w.track) && !String(w.id).startsWith('wt-')).map(({ track, pulse, ...w }) => ({ ...w, ...(pulse?.live && { pulse }), ...(track?.live && { track }) })), bodyweight: state.bodyweight.filter(b => !b.src), drop: state.workouts.filter(w => String(w.id).startsWith('wt-')).map(w => w.id) };
 }
 
