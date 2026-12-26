@@ -1,0 +1,100 @@
+// Watches and health data: Samsung Health, Garmin, Google Health and Oura, through Health Connect in the Android app, or from files, which is also how Apple Health works.
+import { html, useState, useEffect, useStore, Icon, Head, Sec, Seg, Toggle, go, toast, pickFiles, confirmSheet } from '../ui/kit.js';
+import { S, saveProfile, applyWatch } from '../lib/store.js';
+import { today, addDays, fFull, ago, iso } from '../lib/dates.js';
+import { readFiles, readBridge, plan, without, PARTS } from '../lib/watch.js';
+import { GIVES } from '../lib/health.js';
+import { thousands } from '../lib/stats.js';
+import { native } from '../lib/native.js';
+import { want, pull, push, pulses, forget } from './sync.js';
+import { inbox, ACCEPT } from './bring.js';
+const BRANDS = [['samsung', 'Samsung'], ['garmin', 'Garmin'], ['google', 'Google'], ['apple', 'Apple'], ['oura', 'Oura'], ['strava', 'Strava'], ['polar', 'Polar']], IPHONE = /iPhone|iPad/.test(navigator.userAgent);
+/** live: how to switch on the link inside the maker's own app. file: how to save the older history. */
+const HOW = {
+  samsung: { app: 'Samsung Health', for: 'Galaxy Watch, Galaxy Ring and Galaxy Fit, or just the phone.',
+    live: ['Open Samsung Health and go to Settings, then Health Connect.', 'Go to App permissions, then Samsung Health, and allow everything.', 'Pull down on the Samsung Health home screen so your watch sends its latest.'],
+    know: 'It works both ways: Samsung Health can also read what you share from Ledger below. Samsung decides which kinds it shows.',
+    file: ['Open Samsung Health and pull down on the home screen, so your watch sends its latest.', 'Tap the three dots at the top right, then Settings.', 'Scroll down to Download personal data and tap Download. It saves a folder to your phone, usually in Download, then Samsung Health.', 'Come back here, tap Choose files, open that folder, and select all the files. A zip of the folder works too.'] },
+  garmin: { app: 'Garmin Connect', for: 'Any Garmin watch that syncs to Garmin Connect.',
+    live: ['Open Garmin Connect and tap More, then Settings.', 'Open Connected Apps, then Health Connect.', 'Allow everything on the list, then sync your watch.'],
+    know: 'It only goes one way: Garmin sends, and does not read what you share from Ledger. Heart rate variability, Body Battery and stress stay in Garmin’s app. The file below has your heart rate variability.',
+    file: ['On a computer or phone browser, sign in at garmin.com and open Account, then Data Management.', 'Choose Export Your Data, then Request Data Export.', 'Garmin emails you a link, which can take from an hour to a few days. Download the zip.', 'Come back here, tap Choose files, and pick that zip. There is no need to open it.'] },
+  google: { app: 'Google Health', for: 'Fitbit and Pixel Watch. Google Health is the new name for the Fitbit app.',
+    live: ['Open Google Health and go to Connections, then Partner apps.', 'Under Add connections, choose Set up and pick what to share. Allow both reading and writing.', 'Wait for it to say Synced, then come back here.'],
+    know: 'Google is replacing Google Fit with this app. If you still use Google Fit, it has its own Health Connect switch in its settings.',
+    file: ['In a browser, open takeout.google.com and sign in.', 'Choose Deselect all, then tick Google Health. It may still say Fitbit. Tick Fit as well if you used Google Fit.', 'Create the export and download the zip when Google emails you.', 'Come back here, tap Choose files, and pick that zip. There is no need to open it.'] },
+  apple: { app: 'Apple Health', for: 'Apple Watch and iPhone, and anything else that saves to the Health app.',
+    know: 'Apple only lets iPhone apps read Health directly, so here it comes in as a file.',
+    file: ['On the iPhone, open Health and tap your picture at the top right.', 'Scroll to the bottom, tap Export All Health Data, then Export. It can take a few minutes.', 'Choose Save to Files.', 'Come back here, tap Choose files, and pick that zip. If your phone opened it into a folder, pick the larger file inside that ends in xml.'] },
+  oura: { app: 'Oura', for: 'Oura Ring.',
+    live: ['Open Oura, tap the menu at the top left, then Settings.', 'Look under data sharing for Health Connect and switch it on.', 'Allow everything on the list, then come back here.'],
+    know: 'Oura decides what it shares, and its sleep score is not included. The file below has more, with your sleep score and heart rate variability.',
+    file: ['In a browser, sign in to Oura’s Membership Hub at membership.ouraring.com.', 'Choose Export data, then Request your data. Oura says it can take up to 10 days, and emails you when it is ready.', 'Download the zip from the same page.', 'Come back here, tap Choose files, and pick that zip. There is no need to open it.'] },
+  strava: { app: 'Strava', for: 'Runs, rides, walks and swims, with the route, each kilometre and heart rate.',
+    live: ['Open Strava, tap You at the bottom, then the cog at the top.', 'Tap Manage Apps and Devices, then Health Connect.', 'Allow what it asks for, then come back here.'],
+    know: 'Strava sends the time, distance and calories of activities with GPS. It keeps the route to itself, so use the file below for those: a route joins the run already here and nothing is added twice.',
+    file: ['In a browser, sign in at strava.com and open Settings, then My Account.', 'Find the part about downloading or deleting your account and choose to get started. Nothing is deleted by asking for a download.', 'Press Request download. Strava emails you a link, which can take a few hours.', 'Download the zip, tap Choose files here, and pick it. There is no need to open it.', 'For one activity, open it on the website and choose Export GPX from its menu, then pick that file here.'] },
+  polar: { app: 'Polar Flow', for: 'Polar watches. A Polar chest strap can also link straight to Ledger while you train.',
+    live: ['Open Polar Flow and go to General settings.', 'Switch on Health Connect and allow what it asks for.', 'Sync your watch, then come back here.'],
+    know: 'Routes stay in Polar Flow. The file below has them, one session at a time.',
+    file: ['In a browser, sign in at flow.polar.com and open a training session.', 'Choose to export the session, as TCX or GPX.', 'Come back here, tap Choose files, and pick what you saved. You can choose several at once.'] },
+};
+const Steps = ({ l }) => html`<ol class="method flushm">${l.map(s => html`<li>${s}</li>`)}</ol>`;
+async function save(p, src, once) {
+  const undo = await applyWatch(p), was = S.profile.watch; if (!once) saveProfile({ watch: { ...was, src, last: today() } });
+  toast(`${thousands(p.total)} ${p.total === 1 ? 'entry' : 'entries'} added from ${src}`, { action: 'Undo', run: () => undo().then(() => once || saveProfile({ watch: was || null })).catch(() => toast('That could not be undone. Use Remove watch data instead.')), ms: 8000 });
+}
+function Preview({ r, done }) {
+  const [w, setW] = useState(() => r.tracks ? { ...want(), workouts: true, walks: true } : want()), [over, setOver] = useState(false), [busy, setBusy] = useState(false), all = plan(S, r, Object.fromEntries(PARTS.map(([k]) => [k, true])), over), p = plan(S, r, w, over);
+  const run = async () => { setBusy(true); try { if (!r.tracks) saveProfile({ watch: { ...S.profile.watch, want: w } }); await save(p, r.src, r.tracks); if (r.src === 'Health Connect') pulses(r.from).catch(e => console.error('Health Connect', e)); done(); go(!r.tracks ? 'ready' : p.workouts.length === 1 ? 'workout/' + p.workouts[0].id : 'history'); } catch { setBusy(false); toast('Your phone refused to save it, often because it is out of space. Nothing was changed.', { ms: 7000 }); } };
+  return html`<${Sec} title=${r.src === 'Health Connect' ? 'Found in Health Connect' : 'Found in your files'} note=${`${r.src[0].toUpperCase()}${r.src.slice(1)}, ${fFull(r.from)}${r.to !== r.from ? ` to ${fFull(r.to)}` : ''}. Nothing is saved yet.`}>${PARTS.map(([k, name, unit]) => r.found[k] > 0 && html`<${Toggle} key=${k} label=${name} sub=${`${thousands(r.found[k])} ${r.found[k] === 1 ? unit.replace(/s$/, '') : unit}${all.n[k] < r.found[k] ? all.n[k] ? `, ${thousands(all.n[k])} new` : ', already in Ledger' : ''}`} on=${w[k]} onChange=${v => setW({ ...w, [k]: v })} />`)}
+    ${all.kept > 0 || over ? html`<${Toggle} label="Replace what I typed in" sub=${over ? 'The watch’s figures are used for every day' : `Off keeps your own figures on ${thousands(all.kept)} ${all.kept === 1 ? 'day' : 'days'}`} on=${over} onChange=${setOver} />` : ''}
+    <div class="pad stack"><button class="btn primary xl" disabled=${!p.total || busy} onClick=${run}>${busy ? 'Saving' : p.total ? `Add ${thousands(p.total)} ${p.total === 1 ? 'entry' : 'entries'}` : 'Nothing new to add'}</button><button class="btn ghost" onClick=${done}>Cancel</button></div>
+    ${r.left > 0 && html`<p class="note pad-x">${`${thousands(r.left)} left out: shorter than five minutes, or a kind Ledger does not time, such as weights or skiing.`}</p>`}${!r.tracks && r.found.walks > 0 && html`<p class="note pad-x">Walks count as training days once added, so they start switched off.</p>`}</${Sec}>`;
+}
+const listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '', lower = s => /^VO2/.test(s) ? s : s[0].toLowerCase() + s.slice(1);
+const when = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 120 ? 'an hour ago' : m < 1440 && iso(new Date(t)) === today() ? `${Math.floor(m / 60)} hours ago` : ago(iso(new Date(t))); };
+/** Who has sent what in the last two weeks, grouped by app. */
+function Sources({ c, allow }) {
+  const by = new Map(); for (const f of c.from) { const a = by.get(f.app) || { l: [], t: 0 }; a.l.push(f.k); a.t = Math.max(a.t, f.t); by.set(f.app, a); }
+  return html`${[...by].sort((a, b) => b[1].t - a[1].t).map(([app, a]) => html`<div class="src" key=${app}><span class="lk"><${Icon} n="watch" /></span><span class="grow"><b>${app}</b><small>${listed(a.l.map((k, i) => i ? lower(k) : k))}</small></span><small class="srct">${when(a.t)}</small></div>`)}
+    ${!by.size && html`<p class="pad-x">Connected, but no app has sent anything in the last two weeks. Follow the steps for your watch below, then check again.</p>`}
+    ${c.no.length > 0 && html`<div class="pad-x"><div class="need"><p>${`Ledger is not allowed to read ${listed(c.no.map(lower))}.`}</p><button class="btn sm" onClick=${allow}>Allow</button></div></div>`}
+    ${!c.old && html`<p class="note pad-x">Ledger can see the last 30 days. Allow past data in Health Connect to go back further.</p>`}`;
+}
+function Live({ setR, setBad, setSay }) {
+  const w = S.profile.watch, [c, setC] = useState(null), [busy, setBusy] = useState(false), linked = !!(w?.auto != null || w?.src === 'Health Connect'), state = native.health();
+  const look = () => native.check && linked && state === 'ready' ? native.check().then(setC, () => setC(null)) : null; useEffect(() => { look(); }, [linked]);
+  const connect = async () => { setBad(''); try { if (!await native.ask()) return setBad('Health Connect did not give permission, so nothing was read. You can allow it in Health Connect, under App permissions, Ledger.'); saveProfile({ watch: { ...S.profile.watch, auto: true } }); setSay('Reading Health Connect'); const r = readBridge(await native.read(Date.parse(addDays(today(), -365)))); if (r.from) setR(r); else { look(); toast('Connected. There is nothing in Health Connect yet.'); } } catch (e) { setBad(e.message); } setSay(''); };
+  const now = async () => { setBusy(true); setBad(''); try { const n = await pull(), h = await pulses(), s = await push(); await look(); toast(n || h ? `${thousands(n + h)} new ${n + h === 1 ? 'entry' : 'entries'}${s?.done.length ? `, ${thousands(s.done.length)} sent` : ''}` : s?.done.length ? `${thousands(s.done.length)} sent` : 'Already up to date'); } catch (e) { setBad(e.message); } setBusy(false); };
+  if (state === 'none') return html`<${Sec} title="Health Connect"><p class="pad-x mut">This phone does not have Health Connect.</p></${Sec}>`;
+  if (state === 'update') return html`<${Sec} title="Health Connect"><p class="pad-x">Health Connect needs an update before Ledger can use it. Open the Play Store, search for Health Connect, and update it.</p></${Sec}>`;
+  if (!linked) return html`<section class="card hlink"><h2>Connect your watch</h2><p>Ledger reads your sleep, steps, heart rate and workouts from Health Connect, where Samsung Health, Garmin Connect, Google Health, Oura, Strava and Polar Flow leave them. It stays on this phone.</p><button class="btn primary xl" onClick=${connect}>Connect</button></section>`;
+  return html`<${Sec} title="Connected" right=${html`<button class="link" disabled=${busy} onClick=${now}>${busy ? 'Checking' : 'Check now'}</button>`} note="What has reached Health Connect in the last two weeks.">${c ? html`<${Sources} c=${c} allow=${connect} />` : ''}
+      <${Toggle} label="Update when Ledger opens" on=${!!w?.auto} onChange=${auto => saveProfile({ watch: { ...S.profile.watch, auto } })} />
+      <div class="pad two-b"><button class="btn" onClick=${connect}>Read it all again</button>${native.open && html`<button class="btn" onClick=${() => native.open('hc') || toast('Health Connect could not be opened. Look for it in your phone’s Settings.')}>Health Connect</button>`}</div></${Sec}>`;
+}
+/** The other direction: each kind has its own switch and its own permission. */
+function Share({ setBad }) {
+  const on = S.profile.give || {}, any = Object.values(on).some(Boolean), used = S.profile.gave, [key, setKey] = useState(0);
+  const flip = async (k, v) => { setBad(''); if (!v) return saveProfile({ give: { ...on, [k]: false } }); try { if (!await native.askGive(k)) { setKey(key + 1); return toast('Health Connect did not give permission. You can allow it there, under App permissions, Ledger.', { ms: 6000 }); } saveProfile({ give: { ...S.profile.give, [k]: true }, gave: true }); const r = await push(); toast(r?.done.length ? `${thousands(r.done.length)} ${r.done.length === 1 ? 'entry' : 'entries'} shared` : 'On. New entries are shared as you log them.'); } catch (e) { setKey(key + 1); setBad(e.message); } };
+  const back = () => confirmSheet({ title: 'Take back what Ledger shared?', body: 'Every workout, weight, drink and meal that Ledger added to Health Connect is removed from it, and sharing is switched off. Your log in Ledger stays as it is. Other apps may keep a copy they already made.', yes: 'Take it back', danger: true, run: async () => { try { await native.takeBack(); forget(); saveProfile({ give: null, gave: null }); toast('Taken back'); } catch (e) { setBad(e.message); } } });
+  return html`<${Sec} title="Share from Ledger" note="Adds what you log here to Health Connect, so Samsung Health, Google Health and others can show it.">${GIVES.map(([k, name, sub]) => html`<${Toggle} key=${k + key} label=${name} sub=${sub} on=${!!on[k]} onChange=${v => flip(k, v)} />`)}
+    <p class="note pad-x">${any ? 'The last 30 days are shared, and changes follow when you edit or delete. Nothing that came from your watch is sent back, and a workout your watch also recorded is left to the watch.' : 'All off to start with. Apps you allow to read Health Connect can then see what is shared.'}</p>${used && html`<div class="pad"><button class="btn ghost" onClick=${back}>Take back what was shared</button></div>`}</${Sec}>`;
+}
+export function Devices() {
+  useStore(); const [k, setK] = useState(S.profile.watch?.brand || (IPHONE ? 'apple' : 'samsung')), [r, setR] = useState(() => inbox.take()), [say, setSay] = useState(''), [bad, setBad] = useState(''), H = HOW[k], last = S.profile.watch, has = Object.values(S.days).some(d => d.from) || S.workouts.some(w => String(w.id).startsWith('wt-')) || S.bodyweight.some(b => b.src) || S.workouts.some(w => w.track), ready = native?.health() === 'ready', here = native?.open;
+  const pick = async () => { const f = await pickFiles(ACCEPT); if (!f.length) return; setBad(''); setSay('Opening your files'); try { setR(await readFiles(f, setSay)); } catch (e) { setBad(e.message || 'Those files could not be read.'); } setSay(''); };
+  const brand = v => { setK(v); saveProfile({ watch: { ...S.profile.watch, brand: v } }); }, open = () => here(k) || toast(`${H.app} is not on this phone. You can get it from the Play Store.`);
+  const remove = () => confirmSheet({ title: 'Remove watch data?', body: 'Routes, nights, steps, heart rate, weights and workouts that came from a watch are taken out. Anything you typed in stays.', yes: 'Remove watch data', run: async () => { const o = without(S); try { await applyWatch({ days: o.days, gone: o.gone, bodyweight: o.bodyweight, workouts: o.workouts, drop: o.drop }); saveProfile({ watch: null }); toast('Watch data removed'); } catch { toast('It could not be removed. Nothing was changed.'); } } });
+  const files = html`<div class="pad-x"><${Steps} l=${H.file} /></div><div class="pad"><button class=${native ? 'btn' : 'btn primary xl'} onClick=${pick}>Choose files</button></div><p class="note pad-x">Files are read on this phone and never sent anywhere. Do it again whenever you like: only what is new is added, and figures you typed in stay as they are.</p>`;
+  return html`<main><${Head} back="wellbeing" title="Watches and health data" sub=${last?.last ? `${last.src}, updated ${ago(last.last)}` : ''} />
+    ${bad && html`<div class="pad-x"><p class="err" role="alert">${bad}</p></div>`}
+    ${say ? html`<div class="pad reading" role="status"><span class="spin"></span><b>${say}</b><p class="mut">Years of data can take a few minutes. Keep this page open. It stays on this phone.</p></div>` : r ? html`<${Preview} r=${r} done=${() => setR(null)} />` : html`
+    ${native && html`<${Live} setR=${setR} setBad=${setBad} setSay=${setSay} />`}
+    <${Sec} title=${native ? 'Set up your app or watch' : 'Bring your data in'}><div class="pad-x"><div class="chips flush" role="group" aria-label="Which app">${BRANDS.map(([v, t]) => html`<button key=${v} aria-pressed=${v === k} onClick=${() => brand(v)}>${t}</button>`)}</div><p class="note flush mt">${html`<b>${H.app}.</b> ${H.for}`}</p></div>
+      ${native && H.live ? html`<div class="pad-x"><${Steps} l=${H.live} /><p class="note flush">${H.know}</p></div>${here && html`<div class="pad"><button class="btn" onClick=${open}>${`Open ${H.app}`}</button></div>`}<details class="older"><summary>Bring in older history from a file</summary>${files}</details>` : html`${H.know && !H.live && html`<div class="pad-x"><p class="note flush">${H.know}</p></div>`}${files}`}</${Sec}>
+    ${ready && native.askGive && html`<${Share} setBad=${setBad} />`}
+    ${!native && html`<${Sec} title="Can it update by itself?"><p class="pad-x mut">In the Ledger app for Android, yes. It connects to Samsung Health, Garmin Connect, Google Health, Oura, Strava and Polar Flow through Health Connect, updates each time you open it, and can share your workouts and meals back. A web page is not allowed to, on Android or iPhone, so here it is a file every so often.</p></${Sec}>`}
+    ${has && html`<div class="pad"><button class="btn ghost" onClick=${remove}>Remove watch data</button></div>`}`}</main>`;
+}

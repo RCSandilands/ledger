@@ -1,0 +1,72 @@
+import { html, render, useStore, useRoute, useEffect, SheetHost, ToastHost, Icon, toast, go } from './ui/kit.js';
+import { S, init, subscribe } from './lib/store.js';
+import { Today } from './screens/today.js';
+import { Workout, EditWorkout } from './screens/workout.js';
+import { History, WorkoutView } from './screens/history.js';
+import { Progress } from './screens/progress.js';
+import { Exercises, ExercisePage } from './screens/exercises.js';
+import { Routine } from './screens/routines.js';
+import { Settings } from './screens/settings.js';
+import { Train } from './screens/train.js';
+import { Plan, PlanSetup } from './screens/plan.js';
+import { Food, AddFood } from './screens/food.js';
+import { Ideas, Fridge, Maker, Mine, Cook } from './screens/kitchen.js';
+import { Targets } from './screens/targets.js';
+import { EatPlan, Recipes, Recipe, Shopping } from './screens/eat.js';
+import { Wellbeing, Review } from './screens/well.js';
+import { Quick } from './screens/quick.js';
+import { Programmes, Programme, GoalSetup, Running, RunWatch, RunBar } from './screens/programmes.js';
+import { EventSetup, RaceTool, Racing, RaceBar } from './screens/events.js';
+import { Classes, ClassPage, Live, ClassWatch, ClassBar } from './screens/classes.js';
+import { Challenges, Challenge } from './screens/challenges.js';
+import { Finder } from './screens/finder.js';
+import { Photos } from './screens/photos.js';
+import { Week } from './screens/week.js';
+import { Cycle } from './screens/cycle.js';
+import { ClassMaker } from './screens/classmaker.js';
+import { listen } from './screens/pass.js';
+import { syncPhone } from './screens/remind.js';
+import { own } from './lib/classes.js';
+own.list = () => S.profile?.myClasses || [];
+import { Calm } from './screens/calm.js';
+import { Trends } from './screens/trends.js';
+import { Year } from './screens/year.js';
+import { Welcome } from './screens/welcome.js';
+import { Snap } from './screens/snap.js';
+import { Sleep } from './screens/sleep.js';
+import { Devices } from './screens/devices.js';
+import { Connections } from './screens/connections.js';
+import { BeatWatch } from './screens/beat.js';
+import { autoSync, follow } from './screens/sync.js';
+import { Ready } from './screens/body.js';
+import { Watch, MiniBar } from './screens/timer.js';
+const TABS = [['today', 'Today', 'today'], ['train', 'Train', 'dumbbell'], ['food', 'Food', 'food'], ['wellbeing', 'Wellbeing', 'heart'], ['progress', 'Progress', 'progress']];
+const OWN = { workout: 'train', history: 'train', exercise: 'train', exercises: 'train', routine: 'train', plan: 'train', settings: 'today', scan: 'food', add: 'food', eat: 'food', recipes: 'food', recipe: 'food', shopping: 'food', targets: 'food', review: 'wellbeing', trends: 'food', ideas: 'food', fridge: 'food', make: 'food', dish: 'food', year: 'progress', quick: 'train', calm: 'wellbeing', programmes: 'train', programme: 'train', goal: 'train', event: 'train', race: 'train', classes: 'train', class: 'train', challenges: 'train', challenge: 'train', find: 'train', photos: 'progress', week: 'train', cycle: 'wellbeing', classmake: 'train', snap: 'food', sleep: 'wellbeing', devices: 'wellbeing', connections: 'today', ready: 'wellbeing' };
+const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s : undefined;
+const PAGES = {
+  today: () => html`<${Today} />`, train: () => html`<${Train} />`, history: () => html`<${History} />`, exercises: () => html`<${Exercises} />`, settings: () => html`<${Settings} />`, targets: () => html`<${Targets} />`, recipes: () => html`<${Recipes} />`, shopping: () => html`<${Shopping} />`,
+  workout: b => b ? html`<${WorkoutView} key=${b} id=${b} />` : html`<${Workout} />`, done: b => html`<${WorkoutView} key=${b} id=${b} done />`, edit: () => html`<${EditWorkout} />`, progress: (b, c) => html`<${Progress} tab=${b} arg=${c} />`, exercise: b => html`<${ExercisePage} key=${b} id=${b} />`, routine: b => html`<${Routine} key=${b} id=${b} />`,
+  quick: () => html`<${Quick} />`, calm: () => html`<${Calm} />`, programmes: b => html`<${Programmes} key=${b} tag=${b} />`, programme: (b, c, d) => html`<${Programme} key=${b} id=${b} days=${c} place=${d} />`, classes: b => html`<${Classes} key=${b} kind=${b} />`, class: b => html`<${ClassPage} key=${b} id=${b} />`, live: () => html`<${Live} />`, challenges: () => html`<${Challenges} />`, challenge: b => html`<${Challenge} key=${b} id=${b} />`, find: () => html`<${Finder} />`, photos: () => html`<${Photos} />`, week: b => html`<${Week} key=${b} date=${isDate(b)} />`, cycle: () => html`<${Cycle} />`, classmake: (b, c) => html`<${ClassMaker} key=${b + c} id=${b} from=${c} />`, goal: (b, c) => html`<${GoalSetup} key=${b} kind=${b} id=${c} />`, running: () => html`<${Running} />`, event: b => html`<${EventSetup} key=${b} id=${b} />`, race: b => html`<${RaceTool} key=${b} pid=${b} />`, racing: () => html`<${Racing} />`,
+  ideas: (b, c) => html`<${Ideas} key=${b + c} date=${isDate(b)} meal=${c} />`, fridge: () => html`<${Fridge} />`, make: b => html`<${Maker} key=${b} id=${b} />`, dish: (b, c, d) => html`<${Mine} key=${b} id=${b} date=${isDate(c)} meal=${d} />`, cook: (b, c, d) => html`<${Cook} key=${b} id=${b} x=${c} people=${d} />`,
+  snap: (b, c) => html`<${Snap} date=${isDate(b)} meal=${c} />`, sleep: b => html`<${Sleep} date=${isDate(b)} />`, devices: () => html`<${Devices} />`, connections: () => html`<${Connections} />`, ready: b => html`<${Ready} date=${isDate(b)} />`, trends: () => html`<${Trends} />`, year: b => html`<${Year} key=${b} y=${b} />`,
+  plan: (b, c, d) => b === 'new' ? html`<${PlanSetup} />` : html`<${Plan} key=${b} id=${b} w=${c} d=${d} />`, food: b => html`<${Food} date=${isDate(b)} />`, add: (b, c) => html`<${AddFood} key=${b + c} date=${isDate(b)} meal=${c} />`, eat: b => html`<${EatPlan} edit=${b === 'setup'} />`, scan: () => html`<${Food} scan />`, recipe: (b, c, d, e) => html`<${Recipe} key=${b} id=${b} g=${c} date=${isDate(d)} meal=${e} />`, wellbeing: b => html`<${Wellbeing} date=${isDate(b)} />`, review: b => html`<${Review} date=${isDate(b)} />`,
+};
+function App() {
+  useStore(); const r = useRoute(), [a, ...rest] = r.split('/').map(decodeURIComponent), p = S.profile;
+  useEffect(() => { document.documentElement.dataset.accent = p?.accent || 'yellow'; }, [p?.accent]); useEffect(() => { document.documentElement.dataset.area = OWN[a] || a || 'today'; }, [a]);
+  if (!S.ready) return null;
+  if (!p) return html`<${Welcome} /><${SheetHost} /><${ToastHost} />`;
+  const live = a === 'workout' && !rest[0], solo = live || a === 'edit' || a === 'done' || a === 'year' || a === 'calm' || a === 'cook' || a === 'running' || a === 'racing' || a === 'live', view = (PAGES[a] || PAGES.today)(...rest);
+  const on = OWN[a] || a;
+  return html`<${Watch} /><${RunWatch} /><${ClassWatch} /><${BeatWatch} />${view}${!solo && html`<div class="dock"><${MiniBar} /><${RunBar} /><${RaceBar} /><${ClassBar} /><nav aria-label="Main">${TABS.map(([k, t, i]) => html`<a href=${'#/' + k} aria-current=${on === k ? 'page' : undefined}><${Icon} n=${i} /><span>${t}</span></a>`)}</nav></div>`}<${SheetHost} /><${ToastHost} />`;
+}
+init().then(() => render(html`<${App} />`, document.getElementById('app'))).then(() => { subscribe(syncPhone); syncPhone(); listen(); follow(); return autoSync(); }).catch(e => { console.error(e); document.getElementById('app').innerHTML = '<div class="empty"><h2>Ledger could not open its storage</h2><p>Private browsing blocks it. Open Ledger in a normal window, or restart your phone if it is low on space.</p></div>'; });
+// Some hosts, claude.ai among them, run pages in a frame where this is refused. The app works without it.
+if (!globalThis.claude && !globalThis.LedgerNative) try { if ('serviceWorker' in navigator) offline(); } catch {}
+function offline() {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js').then(reg => reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) toast('A new version is ready.', { action: 'Update', run: () => w.postMessage('activate') }); }); })).catch(() => {});
+  // Once the app is up, fetch the big files (diagrams, food lists, scanner) so they work with no signal.
+  navigator.serviceWorker.ready.then(reg => setTimeout(() => { if (!navigator.connection?.saveData) reg.active?.postMessage('warm'); }, 4000));
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); });
+}

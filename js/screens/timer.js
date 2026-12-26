@@ -1,0 +1,35 @@
+import { html, useState, useEffect, Icon, useStore, go, useRoute } from '../ui/kit.js';
+import { S, setRest } from '../lib/store.js';
+import { clock } from '../lib/dates.js';
+let ac;
+/** Phones only allow sound after a tap, so this is called from the tick that starts the rest. */
+export function armSound() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} }
+export function chime() {
+  if (!S.profile?.sound || !ac) return;
+  [0, .18, .36].forEach((t, i) => { const o = ac.createOscillator(), g = ac.createGain(), a = ac.currentTime + t; o.frequency.value = i === 2 ? 1175 : 880; g.gain.setValueAtTime(.0001, a); g.gain.exponentialRampToValueAtTime(.35, a + .02); g.gain.exponentialRampToValueAtTime(.0001, a + .3); o.connect(g).connect(ac.destination); o.start(a); o.stop(a + .32); });
+}
+export function useTick(ms = 500, on = true) { const [, f] = useState(0); useEffect(() => { if (!on) return; const i = setInterval(() => f(n => n + 1), ms); return () => clearInterval(i); }, [on]); }
+export function startRest(sec) { if (sec > 0) { armSound(); setRest({ end: Date.now() + sec * 1000, total: sec }); } }
+/** Mounted once for the whole app: ends the rest, chimes, and keeps the screen on while training. */
+export function Watch() {
+  useStore(); useTick(250, !!S.rest);
+  useEffect(() => { if (S.rest && Date.now() >= S.rest.end) { const late = Date.now() - S.rest.end; setRest(null); if (late < 5000) { chime(); navigator.vibrate?.([200, 100, 200]); } } });
+  const want = !!S.active && S.profile?.awake;
+  useEffect(() => {
+    if (!want || !navigator.wakeLock) return; let lock, off = false;
+    const get = () => document.visibilityState === 'visible' && navigator.wakeLock.request('screen').then(l => { if (off) l.release(); else lock = l; }).catch(() => {});
+    get(); document.addEventListener('visibilitychange', get); return () => { off = true; lock?.release(); document.removeEventListener('visibilitychange', get); };
+  }, [want]);
+  return null;
+}
+export function RestBar() {
+  useTick(250); const r = S.rest; if (!r) return null; const left = Math.max(0, (r.end - Date.now()) / 1000);
+  const add = n => setRest({ end: Math.max(Date.now(), r.end + n * 1000), total: Math.max(1, r.total + n) });
+  return html`<div class="restbar" role="timer" aria-label="Rest timer"><i style=${`transform:scaleX(${Math.min(1, left / r.total)})`}></i>
+    <button onClick=${() => add(-15)} aria-label="15 seconds less">−15</button><b>${clock(Math.ceil(left))}</b><button onClick=${() => add(15)} aria-label="15 seconds more">+15</button><button onClick=${() => setRest(null)}>Skip</button></div>`;
+}
+export const Elapsed = ({ from }) => { useTick(1000); return html`<span class="num">${clock((Date.now() - from) / 1000)}</span>`; };
+export function MiniBar() {
+  useTick(500, !!S.active); if (!S.active) return null; const left = S.rest ? (S.rest.end - Date.now()) / 1000 : 0;
+  return html`<button class="minibar" onClick=${() => go('workout')}><${Icon} n="timer" /><span class="grow">Workout in progress</span><b class="num">${left > 0 ? `Rest ${clock(Math.ceil(left))}` : clock((Date.now() - S.active.start) / 1000)}</b><${Icon} n="up" s="18" /></button>`;
+}

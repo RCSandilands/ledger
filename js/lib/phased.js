@@ -1,0 +1,47 @@
+// Longer programmes that change as they go: each phase has its own exercises, sets and reps.
+import { build, KIT, WEEKDAYS } from './plan.js';
+import { daysBetween } from './dates.js';
+const GYM = ['barbell', 'dumbbell', 'bench', 'machines', 'bar', 'cardio'], HOME = ['dumbbell'];
+// sets, low reps, high reps, seconds of rest, for main lifts, assistance and small muscles
+const D = (a, b, c) => ({ 1: a, 2: b, 3: c });
+const BASE = { name: 'Base', note: 'Higher reps while you learn each lift and get used to the work.', dose: D([3, 10, 12, 105], [3, 10, 12, 75], [2, 12, 15, 60]) };
+const BUILD = { name: 'Build', note: 'More sets in the range that grows muscle best.', dose: D([4, 8, 10, 120], [3, 8, 12, 90], [3, 10, 15, 60]) };
+const STRONG = { name: 'Strength', note: 'Heavier weights, fewer reps and longer rests on the main lifts.', dose: D([4, 4, 6, 180], [3, 6, 8, 120], [3, 8, 12, 75]) };
+const SHORT = [
+  { name: 'Settle in', note: 'Find your weights and get into the habit.', dose: D([3, 10, 12, 60], [3, 10, 12, 45], [2, 12, 15, 45]) },
+  { name: 'Build up', note: 'The same time in the gym, a little more in each session.', dose: D([3, 8, 10, 75], [3, 8, 12, 60], [3, 10, 15, 40]) },
+  { name: 'Finish strong', note: 'Your heaviest weights, then an easy last week so you arrive rested.', dose: D([3, 6, 8, 90], [3, 8, 10, 60], [3, 10, 12, 45]) },
+];
+export const PHASED = [
+  { id: 'p-strong', name: 'Twelve weeks to stronger', tag: 'phase', level: 'some', aim: 'strength', goals: ['strength', 'muscle'], weeks: 12, mins: 60, homeMins: 45, who: 'Squats, hinges, presses and pulls, built up in three phases', about: 'Four weeks each of base, build and strength work. The big lifts stay throughout so you can watch them climb. The smaller ones change with each phase to keep things fresh.', phases: [BASE, BUILD, STRONG],
+    splits: { 3: [['Squat and press', 'squat press row lunge side core'], ['Hinge and pull', 'hinge pull ohp hams bi core2'], ['Whole body', 'squat2 press2 row2 thrust tri core']], 4: [['Lower, squat', 'squat hinge2 lunge calves core'], ['Upper, press', 'press row ohp side tri'], ['Lower, hinge', 'hinge squat2 thrust hams core2'], ['Upper, pull', 'pull press2 row2 rear bi']], 5: [['Lower, squat', 'squat lunge hinge2 calves core'], ['Push', 'press ohp press2 side tri'], ['Pull', 'pull row rear bi core2'], ['Lower, hinge', 'hinge thrust squat2 hams'], ['Whole body, lighter', 'squat2 press2 row2 side bi2']] } },
+  { id: 'p-sweat', name: 'Lift and sweat', tag: 'phase', level: 'some', aim: 'lean', goals: ['lean', 'fit'], weeks: 12, mins: 45, homeMins: 45, pairs: true, then: ['f-heart', 'f-core', 'f-heart', 'f-core', 'f-heart'], who: 'Supersets, then a short finisher if you fancy it', about: 'One big lift to start, then exercises done in pairs so there is little standing about. Every session has an optional finisher of about seven minutes.', phases: [{ ...BASE, name: 'Learn' }, { ...BUILD, name: 'Push on' }, { ...STRONG, name: 'Peak', dose: D([4, 5, 7, 150], [3, 8, 10, 75], [3, 10, 12, 45]) }],
+    splits: { 3: [['Legs and shoulders', 'squat hinge2 side lunge core'], ['Chest and back', 'press row press2 pull2 bi'], ['Hips and arms', 'hinge thrust ohp bi2 tri']], 4: [['Legs', 'squat hinge2 calves lunge core'], ['Push and pull', 'press row side tri bi'], ['Glutes and hamstrings', 'hinge thrust lunge hams core2'], ['Shoulders and back', 'ohp pull press2 rear bi2']], 5: [['Legs', 'squat hinge2 calves lunge core'], ['Push', 'press press2 side tri core2'], ['Glutes and hamstrings', 'hinge thrust lunge hams'], ['Pull', 'pull row rear bi core'], ['Whole body', 'squat2 ohp row2 thrust tri2']] } },
+  { id: 'p-lower', name: 'Glutes and legs, twelve weeks', tag: 'phase', level: 'some', aim: 'muscle', goals: ['muscle', 'glutes'], weeks: 12, mins: 60, homeMins: 45, focus: ['glutes'], then: ['f-glute', '', 'f-glute', 'f-core', 'f-glute'], who: 'Lower body first, with upper body to match', about: 'Hip thrusts, hinges and split squats that get heavier in three phases, with a glute finisher on leg days when you want one.', phases: [BASE, BUILD, STRONG],
+    splits: { 3: [['Glutes', 'thrust hinge lunge hams core'], ['Upper body', 'press row ohp pull2 tri'], ['Legs', 'squat hinge2 thrust quads calves']], 4: [['Glutes', 'thrust hinge lunge hams'], ['Upper body', 'press row side bi tri'], ['Legs', 'squat lunge thrust calves'], ['Shoulders and back', 'ohp pull rear row2 core']], 5: [['Glutes, heavy', 'thrust hinge lunge hams'], ['Upper body', 'press row side tri'], ['Quads', 'squat lunge quads calves'], ['Shoulders and back', 'ohp pull rear bi core'], ['Glutes, lighter', 'hinge2 thrust hams core2']] } },
+  { id: 'p-day', name: 'Countdown to a big day', tag: 'phase', level: 'some', aim: 'lean', goals: ['lean', 'fit', 'short'], weeks: 12, mins: 30, homeMins: 30, pairs: true, dated: true, then: ['f-core', 'f-heart', 'f-glute', 'f-core', 'f-heart'], who: 'Short sessions that count back from your date', about: 'A wedding, a holiday, a birthday. Give it the date and it spreads three phases over the weeks you have, with an easy last week. Half-hour sessions, with an optional finisher.', phases: SHORT,
+    splits: { 3: [['Lower body', 'squat hinge2 lunge core'], ['Upper body', 'press row ohp bi'], ['Whole body', 'thrust press2 row2 core2']], 4: [['Lower body', 'squat hinge2 lunge core'], ['Upper body', 'press row side tri'], ['Glutes and core', 'thrust lunge hams core2'], ['Shoulders and back', 'ohp pull rear bi']], 5: [['Legs', 'squat hinge2 lunge core'], ['Push', 'press ohp side tri'], ['Glutes', 'thrust hinge lunge hams'], ['Pull', 'pull row rear bi'], ['Whole body', 'squat2 press2 row2 core2']] } },
+];
+/** Shares the weeks between the phases, spare weeks going to the middle first. */
+export function spread(weeks, n) { const each = Math.floor(weeks / n), out = Array(n).fill(each); [1, 2, 0].slice(0, weeks - each * n).forEach(i => out[i]++); let at = 0; return out.map(k => ({ from: at, to: (at += k) - 1 })); }
+export const weeksTo = (now, date) => Math.max(4, Math.min(24, Math.floor(daysBetween(now, date) / 7)));
+const MAIN = /^(squat|hinge|press|ohp|row|pull|thrust)$/;
+export function makePhased(r, { days = 4, home = false, weeks = r.weeks, date = null, on7 = WEEKDAYS[days] } = {}, ctx) {
+  const kit = home ? HOME : GYM, mins = home ? r.homeMins : r.mins, spans = spread(weeks, r.phases.length), used = new Set(), out = r.splits[days].map(([name]) => ({ name, items: [] }));
+  const built = r.phases.map((ph, i) => {
+    const o = { aim: r.aim, days, level: r.level, mins, weeks, kit, focus: r.focus || [], cardio: false, split: r.splits[days], dose: ph.dose }, fresh = build({ ...o, never: [...used] }, ctx), full = build(o, ctx);
+    // A home kit can run out of new exercises. Fall back on earlier ones rather than leave a gap.
+    const b = { days: fresh.days.map((d, k) => d.items.length >= Math.min(4, full.days[k].items.length) ? d : full.days[k]) };
+    b.days.forEach(d => d.items.forEach(it => { if (!MAIN.test(it.slot)) used.add(it.ex); })); return b.days;
+  });
+  out.forEach((d, k) => {
+    const long = Math.max(...built.map(b => b[k].items.length));
+    for (let j = 0; j < long; j++) built.forEach((b, i) => {
+      const it = b[k].items[j]; if (!it) return; const { ex, slot, sets, lo, hi, rest } = it, next = b[k].items[j + 1], pair = r.pairs && j % 2 === 1 && !!next, q = { ...spans[i], sets, lo, hi, rest, ...(pair && { pair }) };
+      const same = d.items.find(x => x.ex === ex && x.at === j); if (same) same.ph.push(q); else d.items.push({ ex, slot, at: j, sets, lo, hi, rest, ph: [q], end: weeks - 1 });
+    });
+    d.items.forEach(x => delete x.at); if (r.then?.some(Boolean)) d.then = Array(1).fill(r.then[k]);
+  });
+  return { name: r.name, prog: r.id, on7, skip: [], days: out, weeks, aim: r.aim, level: r.level, kit, mins, focus: r.focus || [], phases: r.phases.map((ph, i) => ({ name: ph.name, note: ph.note, ...spans[i] })), ...(date && { date }) };
+}
+export const kitText = home => KIT.filter(k => (home ? HOME : GYM).includes(k[0])).map(k => k[1].toLowerCase()).join(', ');

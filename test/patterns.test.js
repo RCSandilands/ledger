@@ -1,0 +1,2 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { pattern } from '../js/lib/insights.js';
+test('comparing training with anything has no cut-off, and the screen copes with that', () => { const S = { profile: { sleep: 8, steps: 8000, water: 2000 }, workouts: [], days: {}, diary: {} }; assert.equal(pattern(S, new Map(), 'train', 'mood', '2026-12-25').cut, undefined); assert.ok(!/r\.cut\.toLocale/.test(readFileSync(new URL('../js/screens/trends.js', import.meta.url), 'utf8'))); });

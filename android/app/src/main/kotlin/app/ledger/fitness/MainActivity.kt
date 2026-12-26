@@ -1,0 +1,286 @@
+package app.ledger.fitness
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.NotificationManager
+import android.content.ClipData
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.speech.tts.TextToSpeech
+import android.util.Base64
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
+import androidx.core.content.IntentCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.webkit.WebViewAssetLoader
+import androidx.health.connect.client.contracts.ExerciseRouteRequestContract
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+private const val HOST = "appassets.androidplatform.net"
+/** When the page last crashed. More than three times in a minute and Ledger closes instead of going round and round. */
+private val crashes = mutableListOf<Long>()
+
+/** Shows Ledger's own pages, which are inside the app, and gives them what a browser may not do. */
+class MainActivity : ComponentActivity() {
+    private lateinit var web: WebView
+    private val health by lazy { Health(this) }
+    private val diary by lazy { Diary(applicationContext) }
+    private val strap by lazy { Strap(applicationContext) { js("globalThis.ledgerBeat&&ledgerBeat($it)") } }
+    private var wearing = false
+    private var askedCal: String? = null
+    private var askedRoute: String? = null
+    @Volatile private var file = ""
+    private var chosen: ValueCallback<Array<Uri>>? = null
+    private var photo: Uri? = null
+    private var camera: ((Boolean) -> Unit)? = null
+    private var asked: String? = null
+    private var giving: String? = null
+    private var saving: Pair<String, ByteArray>? = null
+    private var voice: TextToSpeech? = null
+    @Volatile private var restEnd = 0L
+    @Volatile private var arrived = ""
+    private var askedNotify: String? = null
+    private var ready = false
+    private var gone = false
+
+    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> camera?.invoke(ok); camera = null }
+    private val askHealth = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+        asked?.let { reply(it, true, if (giving != null) granted.containsAll(Health.gives(giving!!)).toString() else granted.any { p -> p in Health.READS }.toString()) }; asked = null; giving = null
+    }
+    private val askNote = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> askedNotify?.let { reply(it, true, ok.toString()) }; askedNotify = null }
+    private val askRoute = registerForActivityResult(ExerciseRouteRequestContract()) { r -> askedRoute?.let { reply(it, true, (if (r == null) JSONObject().put("none", true) else health.points(r)).toString()) }; askedRoute = null }
+    private val askRadio = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got -> if (got.values.all { it }) { if (wearing) strap.start() } else { wearing = false; js("globalThis.ledgerBeat&&ledgerBeat({is:'no'})") } }
+    private val askDiary = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got -> askedCal?.let { reply(it, true, got.values.all { ok -> ok }.toString()) }; askedCal = null }
+    private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val d = r.data
+        val uris = when {
+            r.resultCode != Activity.RESULT_OK -> null
+            photo != null -> arrayOf(photo!!)
+            d?.clipData != null -> Array(d.clipData!!.itemCount) { d.clipData!!.getItemAt(it).uri }
+            d?.data != null -> arrayOf(d.data!!)
+            else -> null
+        }
+        chosen?.onReceiveValue(uris); chosen = null; photo = null
+    }
+    private val save = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val (id, bytes) = saving ?: return@registerForActivityResult
+        saving = null
+        val to = r.data?.data
+        if (r.resultCode != Activity.RESULT_OK || to == null) return@registerForActivityResult reply(id, true, "false")
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { contentResolver.openOutputStream(to, "wt")!!.use { it.write(bytes) } }.isSuccess }
+            reply(id, ok, if (ok) "true" else "The file could not be saved there.")
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
+        web = WebView(this)
+        val frame = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.bg)); addView(web, FrameLayout.LayoutParams(-1, -1)) }
+        setContentView(frame)
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { v, i ->
+            val b = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            v.setPadding(b.left, b.top, b.right, b.bottom); WindowInsetsCompat.CONSUMED
+        }
+        val pages = WebViewAssetLoader.Builder().setDomain(HOST).addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        web.setBackgroundColor(getColor(R.color.bg))
+        web.settings.run { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; allowFileAccess = false; allowContentAccess = false }
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, r: WebResourceRequest) = pages.shouldInterceptRequest(r.url)
+            override fun shouldOverrideUrlLoading(view: WebView, r: WebResourceRequest): Boolean {
+                if (r.url.host == HOST) return false
+                if (r.url.scheme == "https") runCatching { startActivity(Intent(Intent.ACTION_VIEW, r.url)) }
+                return true
+            }
+            /** Android may close the page to save memory while Ledger is in the background. Everything is already saved, so open it again. */
+            override fun onRenderProcessGone(view: WebView, d: RenderProcessGoneDetail): Boolean {
+                if (gone) return true
+                gone = true
+                val now = SystemClock.elapsedRealtime()
+                if (d.didCrash()) { crashes.removeAll { it < now - 60_000 }; crashes += now }
+                val at = view.url?.substringAfter("#/", "").orEmpty()
+                setIntent(Intent(this@MainActivity, MainActivity::class.java).putExtra("to", at))
+                frame.removeView(view); view.destroy()
+                if (crashes.size > 3) finish() else if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) recreate()
+                return true
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(r: PermissionRequest) {
+                if (r.origin.host != HOST || PermissionRequest.RESOURCE_VIDEO_CAPTURE !in r.resources) return r.deny()
+                withCamera { if (it) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else r.deny() }
+            }
+            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                chosen?.onReceiveValue(null); chosen = cb
+                val images = p.acceptTypes.isNotEmpty() && p.acceptTypes.all { it.startsWith("image/") }
+                if (images && p.isCaptureEnabled) withCamera { if (it) takePhoto() else { chosen?.onReceiveValue(null); chosen = null } }
+                else open(Intent(if (images) Intent.ACTION_GET_CONTENT else Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (images) "image/*" else "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == FileChooserParams.MODE_OPEN_MULTIPLE))
+                return true
+            }
+        }
+        web.addJavascriptInterface(Bridge(), "LedgerNative")
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { if (!gone && web.canGoBack()) web.goBack() else moveTaskToBack(true) }
+        })
+        Alerts.channels(this)
+        if (state == null) take(intent)
+        web.loadUrl("https://$HOST/index.html" + page(intent).let { if (it.isEmpty()) "" else "#/$it" })
+        ready = true
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i); setIntent(i); if (!ready) return
+        page(i).let { if (it.isNotEmpty()) js("location.hash='#/$it'") }
+        take(i)
+    }
+    /** A page name from one of Ledger's own notifications. Anything else is ignored. */
+    private fun page(i: Intent?) = i?.getStringExtra("to")?.takeIf { Regex("[a-z]{1,20}").matches(it) } ?: ""
+    /** A file from another app, of up to 24 MB, handed to the pages as it is. Bigger ones are chosen from inside Ledger, which reads them bit by bit. */
+    private fun takeFile(from: Uri) = lifecycleScope.launch {
+        val o = withContext(Dispatchers.IO) { runCatching {
+            val name = contentResolver.query(from, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: from.lastPathSegment ?: "file"
+            val b = contentResolver.openInputStream(from)!!.use { s -> val out = ByteArrayOutputStream(); val part = ByteArray(65_536); while (out.size() <= 24_000_000) { val r = s.read(part); if (r < 0) break; out.write(part, 0, r) }; out.toByteArray() }
+            if (b.size > 24_000_000) null else JSONObject().put("name", name).put("b64", Base64.encodeToString(b, Base64.NO_WRAP)).toString()
+        }.getOrNull() }
+        if (o == null) Toast.makeText(this@MainActivity, "Ledger could not open that file here. In Ledger, open Connections and choose it there.", Toast.LENGTH_LONG).show() else { file = o; js("globalThis.ledgerOpened&&ledgerOpened()") }
+    }
+    /** Reads a file that was opened with Ledger. The pages check what is in it. */
+    private fun take(i: Intent?) {
+        val from = when (i?.action) { Intent.ACTION_VIEW -> i.data; Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java); else -> null } ?: return
+        if (from.scheme != "content" || from.authority == "$packageName.files") return
+        if ((i?.type ?: runCatching { contentResolver.getType(from) }.getOrNull()) != "application/json") { takeFile(from); return }
+        lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) { runCatching { contentResolver.openInputStream(from)!!.use { s -> val b = ByteArray(2_000_001); var n = 0; while (n < b.size) { val r = s.read(b, n, b.size - n); if (r < 0) break; n += r }; if (n == b.size) "" else String(b, 0, n) } }.getOrDefault("") }
+            arrived = text.ifEmpty { "x" }; js("globalThis.ledgerOpened&&ledgerOpened()")
+        }
+    }
+
+    private fun js(code: String) { if (!gone) web.evaluateJavascript(code, null) }
+
+    override fun onStart() { super.onStart(); Alerts.restOff(this); if (gone) recreate() }
+    override fun onStop() { super.onStop(); if (restEnd > 0) Alerts.rest(this, restEnd) }
+
+    override fun onDestroy() { if (wearing) strap.stop(); voice?.shutdown(); if (!gone) web.destroy(); super.onDestroy() }
+
+    private fun withCamera(then: (Boolean) -> Unit) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return then(true)
+        camera = then; askCamera.launch(Manifest.permission.CAMERA)
+    }
+    private fun open(i: Intent) = runCatching { pick.launch(i) }.onFailure { chosen?.onReceiveValue(null); chosen = null; photo = null }
+    private fun takePhoto() {
+        val dir = File(cacheDir, "photos").apply { deleteRecursively(); mkdirs() }
+        photo = FileProvider.getUriForFile(this, "$packageName.files", File(dir, "photo.jpg"))
+        open(Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, photo).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+    private fun reply(id: String, ok: Boolean, data: String) = runOnUiThread { js("ledgerReply(${JSONObject.quote(id)},$ok,${JSONObject.quote(data)})") }
+    /** Runs something slow away from the screen, and always answers. */
+    private fun answer(id: String, oops: String, work: suspend () -> String) = lifecycleScope.launch {
+        try { reply(id, true, withContext(Dispatchers.IO) { work() }) } catch (e: CancellationException) { throw e } catch (e: Exception) { android.util.Log.w("Ledger", oops, e); reply(id, false, oops) }
+    }
+
+    /** What the pages can call. Only Ledger's own pages are ever loaded here. */
+    private inner class Bridge {
+        @JavascriptInterface fun health(): String = health.state()
+        @JavascriptInterface fun askHealth(id: String) = askFor(id, null)
+        /** Asks to add one kind: workouts, weight, water or food. */
+        @JavascriptInterface fun askGive(id: String, kind: String) = askFor(id, kind)
+        private fun askFor(id: String, kind: String?) = runOnUiThread { asked = id; giving = kind; runCatching { askHealth.launch(if (kind == null) health.wanted() else Health.gives(kind)) }.onFailure { asked = null; giving = null; reply(id, false, "Health Connect could not be opened.") } }
+        @JavascriptInterface fun give(id: String, what: String) { answer(id, "Health Connect did not take it. Ledger will try again next time it opens.") { health.give(JSONObject(what)).toString() } }
+        @JavascriptInterface fun takeBack(id: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.takeBack(); "true" } }
+        @JavascriptInterface fun pulse(id: String, spans: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.pulse(JSONArray(spans)).toString() } }
+        @JavascriptInterface fun checkHealth(id: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.check().toString() } }
+        /** Opens Health Connect, or one of the apps Ledger knows. False if it is not on this phone. */
+        @JavascriptInterface fun open(what: String): Boolean = runCatching { startActivity(if (what == "hc") HealthConnectClient.getHealthConnectManageDataIntent(this@MainActivity) else packageManager.getLaunchIntentForPackage(Health.APPS.getValue(what))!!) }.isSuccess
+        @JavascriptInterface fun readHealth(id: String, from: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.read(from.toLong()).toString() } }
+        @JavascriptInterface fun awake(on: Boolean) = runOnUiThread { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        @JavascriptInterface fun say(text: String) = runOnUiThread {
+            if (voice == null) voice = TextToSpeech(this@MainActivity) { if (it == TextToSpeech.SUCCESS) { voice?.language = Locale.UK; if (text.isNotEmpty()) voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "l") } }
+            else if (text.isEmpty()) voice?.stop() else voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "l")
+        }
+        @JavascriptInterface fun saveFile(id: String, name: String, type: String, b64: String) = runOnUiThread {
+            saving = id to Base64.decode(b64, Base64.DEFAULT)
+            runCatching { save.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type.substringBefore(';')).putExtra(Intent.EXTRA_TITLE, name)) }.onFailure { saving = null; reply(id, false, "This phone has nowhere to save files.") }
+        }
+        @JavascriptInterface fun shareFile(name: String, type: String, b64: String) = runOnUiThread {
+            runCatching {
+                val f = File(File(cacheDir, "shared").apply { deleteRecursively(); mkdirs() }, name.replace(Regex("[^\\w .-]"), "").ifEmpty { "shared.json" }).apply { writeBytes(Base64.decode(b64, Base64.DEFAULT)) }
+                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(name, uri) }, null))
+            }
+        }
+        @JavascriptInterface fun opened(): String = arrived.also { arrived = "" }
+        /** A file that is not one of Ledger's own, as {name, b64}. */
+        @JavascriptInterface fun openedFile(): String = file.also { file = "" }
+        /** Where a workout between these times went. With `ask`, Android may put its own question to the person first. */
+        @JavascriptInterface fun route(id: String, s: Double, e: Double, ask: Boolean) { lifecycleScope.launch {
+            try { val r = health.route(s.toLong(), e.toLong()); if (ask && r.has("ask")) { askedRoute = id; askRoute.launch(r.getString("id")) } else reply(id, true, r.toString()) } catch (x: Exception) { reply(id, false, "Health Connect did not answer. Try again.") }
+        } }
+        /** Starts or stops listening for a heart rate strap. What happens comes back through ledgerBeat. */
+        @JavascriptInterface fun strap(on: Boolean) = runOnUiThread {
+            if (gone) return@runOnUiThread
+            wearing = on
+            val need = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (!on) strap.stop() else if (need.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) strap.start() else askRadio.launch(need)
+        }
+        @JavascriptInterface fun askCal(id: String) = runOnUiThread {
+            val need = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+            if (need.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) reply(id, true, "true") else { askedCal = id; askDiary.launch(need) }
+        }
+        /** The sessions to show in the phone's calendar, or nothing to take the Ledger calendar away. */
+        @JavascriptInterface fun calendar(id: String, list: String) { answer(id, "The calendar did not take it. Ledger will try again.") { synchronized(diary) { if (list.isEmpty()) diary.remove() else diary.put(JSONArray(list)) }; "true" } }
+        @JavascriptInterface fun askNotify(id: String) = runOnUiThread {
+            val on = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+            if (on || Build.VERSION.SDK_INT < 33) reply(id, true, on.toString()) else { askedNotify = id; askNote.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+        @JavascriptInterface fun remind(list: String) = Alerts.remind(applicationContext, list)
+        @JavascriptInterface fun glance(days: String) = Alerts.glance(applicationContext, days)
+        @JavascriptInterface fun rest(end: String) { restEnd = end.toLongOrNull() ?: 0 }
+        @JavascriptInterface fun readText(id: String, b64: String) {
+            val f = File(cacheDir, "read.img")
+            runCatching { f.writeBytes(Base64.decode(b64, Base64.DEFAULT)); InputImage.fromFilePath(this@MainActivity, Uri.fromFile(f)) }.onFailure { f.delete(); reply(id, false, "That picture could not be opened.") }.onSuccess { image ->
+                val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                reader.process(image).addOnSuccessListener { reply(id, true, rows(it)) }.addOnFailureListener { reply(id, false, "The words in that picture could not be read.") }.addOnCompleteListener { reader.close(); f.delete() }
+            }
+        }
+    }
+}

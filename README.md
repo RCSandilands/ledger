@@ -1,0 +1,38 @@
+# Ledger
+
+Training, food and wellbeing in one app that installs to a phone's home screen and keeps everything on that phone. No accounts, no server, no build step.
+
+- `npm start` serves it at http://localhost:8080
+- `npm test` runs the tests. Set `FITNOTES=/path/to/export.csv` to also check a real export.
+- `node tools/stamp.mjs` must be run after changing any app file. It rebuilds `sw.js`, which is how installed phones get the new version.
+
+**Never commit a FitNotes export or a Ledger backup.** They hold personal health and training history, and the published site is public.
+
+| Where | What |
+|---|---|
+| `js/lib` | Data and calculations: import, records, muscle volume, storage (IndexedDB) |
+| `js/ui` | Shared parts: sheets, charts, body map, 3D athlete |
+| `js/screens` | One file per screen |
+| `data` | Athlete model, exercise pictures, UK foods and recipes. Fetched after first load, then kept offline |
+| `tools` | Rebuild the service worker and the data files |
+
+Estimated one-rep max is weight × (1 + reps ÷ 30), for sets of 12 reps or fewer. Muscle sets count 1 for a main muscle and ½ for a helper.
+
+Outside requests happen only when someone asks for them: a barcode lookup at Open Food Facts, the streets under a route from OpenFreeMap (can be switched off), and, in the copy hosted on claude.ai, sending a photo of a recipe to Claude to be read.
+
+Progress photos live in their own store on the phone (`js/lib/photos.js`). They are never sent anywhere and are not in the backup file; the photos page saves them to a zip and reads it back.
+
+Programmes, classes and recipes can be handed to another phone as a small `.ledger.json` file (`js/lib/pass.js`). Everything that arrives is checked field by field, and shown before it is added. The week planner and the reminders share one schedule (`js/lib/week.js`). The period log is off by default.
+
+## Android app
+
+`android/` wraps these same pages and adds Health Connect and reading photos on the phone. `Health.kt` reads what Samsung Health, Garmin Connect, Google Health and Oura leave there, and `js/screens/sync.js` decides what Ledger adds for each kind that is switched on. Apple Health has no way in from a web page or Android, so `js/lib/apple.js` reads its export file; `js/lib/oura.js` reads Oura's. It also gives reminders, a rest countdown outside the app and a home-screen widget (`Alerts.kt`), and opens files shared from another phone. `Strap.kt` listens to a Bluetooth heart rate strap (`js/lib/beat.js` keeps its trace), and `Diary.kt` keeps a local calendar called Ledger. Files from Strava, GPX, TCX and FIT are read by `js/lib/tracks.js`; Strong, Hevy, Fitbod and plain spreadsheets by `js/lib/moving.js`. Build with `gradle -p android assembleRelease`. Signing needs `android/key.properties` (file, password, alias), which is never committed. Keep the key: without it, an update cannot be installed over the old app.
+
+## Credits and licences
+
+- Food tables: Contains public sector information licensed under the Open Government Licence v3.0: McCance and Widdowson's Composition of Foods Integrated Dataset (CoFID) 2021.
+- Shop products (`data/food/uk.bin`): from [Open Food Facts](https://world.openfoodfacts.org), under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/). This extract is shared under the same licence.
+- Athlete: based on [MakeHuman](http://www.makehumancommunity.org) assets (CC0).
+- Code: [Preact and htm](https://github.com/developit/htm) (MIT, Apache-2.0), [three.js](https://threejs.org) (MIT), [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (BSD-3-Clause, `js/vendor/LICENSE-maplibre.txt`).
+- Maps: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+- Body map from [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter) (MIT). Typeface: [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL).
