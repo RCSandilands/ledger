@@ -1,9 +1,11 @@
+import { demo } from './demo.js';
 // The Android app wraps these same pages and adds what a browser may not do: Health Connect, reading text in photos, saving files.
 const N = globalThis.LedgerNative, wait = new Map(); let n = 0;
 if (N) globalThis.ledgerReply = (id, ok, data) => { const w = wait.get(id); wait.delete(id); if (w) ok ? w[0](data) : w[1](new Error(data || 'It did not work. Try again.')); };
 const call = (name, ...a) => new Promise((ok, no) => { const id = `c${++n}`; wait.set(id, [ok, no]); try { N[name](id, ...a); } catch (e) { wait.delete(id); no(e); } });
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1] || ''); r.onerror = () => no(new Error('That picture could not be opened.')); r.readAsDataURL(blob); });
-export const native = N ? {
+// On the tour the phone's side is left alone, so no reminder, copy or health record can come from made-up data.
+export const native = N && !demo ? {
   /** ready, ask, update or none */
   health: () => N.health(),
   ask: () => call('askHealth').then(v => v === 'true'),

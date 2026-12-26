@@ -43,7 +43,7 @@ export function Life({ kind }) {
   if (!any.length) return html`<main><${Head} back="train" title="When life gets in the way" /><${Empty} title="You are not following a plan" body="This reworks the plan you are on. Without one there is nothing to fall behind on. For a short session, use What should I train today." action="What should I train today?" run=${() => go('quick')} /></main>`;
   if (F && (p || kind === 'away' || kind === 'ill')) return html`<main><${Head} back="life" title=${K[1]} /><${F} now=${now} p=${p} /></main>`;
   return html`<main><${Head} back="train" title="When life gets in the way" sub="Your plan bends, then goes back to normal" />${any.map(q => html`<${LifeNotes} p=${q} key=${q.id} />`).slice(0, 1)}
-    <div class="menu pad-x">${KINDS.filter(k => p || ['away', 'ill'].includes(k[0])).map(([k, t, s]) => html`<button onClick=${() => go('life/' + k)}><${Icon} n=${{ short: 'timer', away: 'cal', sore: 'user', ill: 'heart' }[k]} /><span>${t}<small>${s}</small></span></button>`)}</div></main>`;
+    <div class="menu pad-x">${KINDS.filter(k => p || ['away', 'ill'].includes(k[0])).map(([k, t, s]) => html`<button onClick=${() => go('life/' + k)}><${Icon} n=${{ short: 'timer', away: 'cal', sore: 'user', ill: 'heart' }[k]} /><span>${t}<small>${s}</small></span></button>`)}<button onClick=${() => go('recover')}><${Icon} n="heart" /><span>I am injured, or have had a baby<small>A plan to come back in stages</small></span></button></div></main>`;
 }
 const fin = t => { toast(t); go('train'); };
 function Short({ now, p }) {

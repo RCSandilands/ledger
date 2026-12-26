@@ -1,0 +1,59 @@
+// The guided tour: a card that walks through the real screens, running on a made-up log.
+import { html, useState, useEffect, Icon, Sec, closeAll, openSheet, closeSheet, toast, route } from '../ui/kit.js';
+import { S, startWorkout, discardActive, settled, uid } from '../lib/store.js';
+import { demo, stepWas, keepStep, startTour, endTour } from '../lib/demo.js';
+import { midway } from '../lib/sample.js';
+const hyrox = 'pair/tour-plan', lastRun = () => S.workouts.find(w => w.track)?.id;
+/** [chapter, page, what to point at, title, words]. A pointer in quotes is a heading; anything else is a selector. */
+export const STOPS = [
+  ['Today', 'today', null, 'Have a look round', 'This is the real app with a made-up log. Tap, scroll and try whatever you like. None of it is saved, and nothing of yours is touched.'],
+  ['Today', 'today', '.hero', 'What you have trained', 'Brighter muscles have had more sets this week. Tap one to see its history, or press Rested to see what is ready to go again.'],
+  ['Today', 'today', '"Food', 'The day at a glance', 'Food, water, sleep and steps each have a place on Today. You choose which parts show, and in what order.'],
+  ['Today', 'today', '.gobar', 'Find anything, or log it', 'Type “bench”, “500 ml water” or “dark mode”. It finds the page, or logs it there and then.'],
+  ['Train', 'train', '.evnext, .card', 'Your next session', 'Whatever plan you follow, the next session waits here with the weights worked out. This one is for a Hyrox race.'],
+  ['Train', 'workout', '.ent', 'Logging a workout', 'Tap the tick as you finish each set. Your rest counts down by itself, and Ledger suggests the next weight from what you managed.', 'lift'],
+  ['Train', 'exercise/barbell%20squat', '.demo', 'See how each move is done', 'More than 300 exercises move like this, with pointers on form. Drag the figure to turn it.'],
+  ['Train', 'quick', null, 'No plan today?', 'Say how long you have and what kit is around. Ledger builds a session from whatever is rested.'],
+  ['Train', 'programmes', null, 'Programmes and events', 'Strength, muscle, running, kettlebells and more, plus countdown plans for races and big days out.'],
+  ['Train', 'classes', null, 'Classes to follow', 'Short sessions at home, with each move shown and timed for you.'],
+  ['Train', () => 'workout/' + lastRun(), '.route, .rmap, .track', 'Runs, rides and walks', 'Record with your phone, or bring them in from a watch. You get the map, your splits and the hills.'],
+  ['Train', 'week', null, 'Your week, laid out', 'Training, meals and notes day by day. On a lifting plan, a coach also looks back each week and suggests small changes for you to accept or not.'],
+  ['Recover', 'recover', null, 'Coming back from injury or birth', 'Step-by-step plans for common injuries and for after a baby. You move on when your body is ready, not by the calendar.'],
+  ['Together', 'together', null, 'Train with someone', 'Take turns on one phone, or put the same plan on two.'],
+  ['Together', hyrox, '.ptop', 'Watch it add up', 'Here are both halves of a shared plan: sessions each, how many you did side by side, and the kilometres between you.'],
+  ['Together', 'split/tour-plan', '.pst', 'Share out the work', 'For Hyrox doubles, slide each station towards whoever is stronger at it. Your sessions and race timer follow what you agree.'],
+  ['Food', 'food', '.bal, .balb', 'Your food diary', 'Meals, energy and nutrients for the day. If numbers do not suit you, calories can be switched off.'],
+  ['Food', () => 'add/' + new Date().toLocaleDateString('sv') + '/d', null, 'Adding food', 'Search UK supermarket foods, scan a barcode, or photograph a label or recipe.'],
+  ['Food', 'recipes', null, 'Recipes and meal plans', 'Cook from the recipe book, plan a week of meals and get the shopping list in supermarket order.'],
+  ['Wellbeing', 'wellbeing', null, 'Beyond the gym', 'Water, sleep, steps and mood take a few taps. There are breathing exercises and a period log too, if you want them.'],
+  ['Wellbeing', 'sleep', null, 'Sleep and heart', 'Your nights, resting heart rate and how they move over the weeks.'],
+  ['Wellbeing', 'ready', null, 'How ready are you?', 'Sleep, heart and recent training in one score, with the reasons behind it.'],
+  ['Wellbeing', 'connections', null, 'Connect your watch and apps', 'Samsung, Google, Garmin, Apple and Oura data can come in, some of it by itself and some from a file.'],
+  ['Progress', 'progress', null, 'See it paying off', 'Charts for strength, muscles, body and habits. Most of them answer when you touch them.'],
+  ['Progress', 'progress/strength', null, 'Your strength over time', 'Follow each lift, your best sets and where you are heading.'],
+  ['Make it yours', 'settings/look', null, 'Light, dark or black', 'Pick how Ledger looks, the size of the text and your plate colour. Try one now.'],
+  ['Make it yours', 'settings/data', null, 'Keep your log safe', 'Everything lives on your phone, with no account. Save a backup now and then so a lost phone is not a lost log.'],
+  ['Make it yours', 'today', null, 'That is the tour', 'Go to your own log to begin. You can take the tour again from Settings, under About Ledger.'],
+];
+const pageOf = s => typeof s[1] === 'function' ? s[1]() : s[1], same = (a, b) => decodeURIComponent(a) === decodeURIComponent(b);
+const spot = find => { const m = document.querySelector('main'); if (!m) return null; if (!find) return null; if (find[0] === '"') { const h = [...m.querySelectorAll('h1, h2, h3')].find(e => e.textContent.trim().startsWith(find.slice(1))); return h?.closest('.sec, .card') || h; } return m.querySelector(find); };
+const clearSpot = () => document.querySelectorAll('[data-tour]').forEach(e => e.removeAttribute('data-tour'));
+/** Offered from Welcome, Settings and search. */
+export const beginTour = async () => { await settled(); if (!startTour()) toast('This browser will not keep the tour open. Try it in a normal window, not a private one.', { ms: 7000 }); };
+export const openTour = () => openSheet(() => html`<div class="pad"><h2>Take the tour</h2><p class="mut">${STOPS.length} short stops through the real screens, running on a made-up log. Skip about, or leave whenever you like. Your own log is untouched.</p><div class="stack mt"><button class="btn primary xl" onClick=${() => closeSheet(beginTour)}>Start the tour</button><button class="btn ghost" onClick=${() => closeSheet()}>Not now</button></div></div>`, { label: 'Take the tour' });
+let at = Math.min(stepWas, STOPS.length - 1);
+export function TourCard({ r }) {
+  const [n, set] = useState(at), [small, setSmall] = useState(false), s = STOPS[n], here = same(r, pageOf(s)), last = n === STOPS.length - 1;
+  const show = k => { at = k; set(k); keepStep(k); setSmall(false); };
+  // A session half done is laid out for the one stop that needs it.
+  useEffect(() => { if (s[5] === 'lift') { if (!S.active) startWorkout(midway(uid), 'Squat and press'); } else if (S.active) discardActive(); closeAll(() => { if (!same(route(), pageOf(STOPS[n]))) location.hash = '#/' + pageOf(STOPS[n]); }); }, [n]);
+  useEffect(() => { clearSpot(); if (!here) return; let t, tries = 0; const look = () => { const e = spot(s[2]); if (e) { e.setAttribute('data-tour', e.offsetWidth > innerWidth - 12 ? 'wide' : ''); const y = e.getBoundingClientRect().top + scrollY; window.scrollTo({ top: Math.max(0, y - 76), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } else if (s[2] && ++tries < 12) t = setTimeout(look, 250); }; t = setTimeout(look, 420); return () => { clearTimeout(t); clearSpot(); }; }, [n, here]);
+  useEffect(() => { document.documentElement.classList.add('touring'); return () => document.documentElement.classList.remove('touring'); }, []);
+  const list = () => openSheet(() => html`<div class="pad"><h2>Stops on the tour</h2><div class="tstops">${STOPS.map((x, i) => html`${(!i || STOPS[i - 1][0] !== x[0]) && html`<h3>${x[0]}</h3>`}<button aria-current=${i === n ? 'step' : undefined} onClick=${() => closeSheet(() => show(i))}><span>${x[3]}</span>${i === n && html`<small>You are here</small>`}</button>`)}</div><button class="btn mt" onClick=${endTour}>Leave the tour</button></div>`, { label: 'Stops on the tour' });
+  if (small) return html`<div class="tour mini"><button class="grow" onClick=${() => setSmall(false)}><${Icon} n="up" s="20" /><span><b>Tour, stop ${n + 1} of ${STOPS.length}</b><small>Made-up log. Nothing is saved</small></span></button><button class="link" onClick=${endTour}>Leave</button></div>`;
+  return html`<section class="tour" aria-label="Guided tour"><i class="tbar" aria-hidden="true"><u style=${`width:${(n + 1) / STOPS.length * 100}%`}></u></i><div class="t-top"><button class="t-ch" onClick=${list}><${Icon} n="list" s="18" />${s[0]}, ${n + 1} of ${STOPS.length}</button><button class="iconbtn" aria-label="Tuck the tour away and explore" onClick=${() => setSmall(true)}><${Icon} n="down" s="20" /></button><button class="iconbtn" aria-label="Leave the tour" onClick=${endTour}><${Icon} n="x" s="20" /></button></div>
+    <div aria-live="polite"><h2>${s[3]}</h2><p>${s[4]}</p></div>
+    <div class="t-go">${n > 0 && html`<button class="btn" onClick=${() => show(n - 1)}>Back</button>`}${here ? html`<button class="btn primary" onClick=${() => last ? endTour() : show(n + 1)}>${last ? 'Go to my log' : n ? 'Next' : 'Start'}</button>` : html`<button class="btn" onClick=${() => closeAll(() => { location.hash = '#/' + pageOf(s); })}>Back to this stop</button><button class="btn primary" onClick=${() => last ? endTour() : show(n + 1)}>${last ? 'Go to my log' : 'Next'}</button>`}</div></section>`;
+}
+/** A line in About. */
+export const TourLine = () => html`<${Sec} title="Guided tour"><div class="pad-x"><p class="note flush">Every part of Ledger in ${STOPS.length} short stops, on a made-up log.</p><button class="btn" onClick=${demo ? endTour : beginTour}><${Icon} n=${demo ? 'x' : 'play'} s="20" />${demo ? 'Leave the tour' : 'Take the tour'}</button></div></${Sec}>`;

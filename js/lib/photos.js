@@ -1,6 +1,7 @@
 // Progress photos. Kept in their own store on this phone, never sent anywhere. The backup file leaves them out, so they have a zip of their own.
+import { demo } from './demo.js';
 let db; const open = () => db ||= new Promise((ok, no) => { const r = indexedDB.open('ledger-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; no(r.error); }; });
-const run = async (mode, f) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction('photos', mode), r = f(t.objectStore('photos')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
+const run = async (mode, f) => { if (demo) return mode === 'readonly' ? [] : undefined; const d = await open(); return new Promise((ok, no) => { const t = d.transaction('photos', mode), r = f(t.objectStore('photos')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
 export const VIEWS = [['front', 'Front'], ['side', 'Side'], ['back', 'Back']];
 export const allPhotos = async () => (await run('readonly', s => s.getAll())).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.at - b.at);
 export const keepPhoto = p => run('readwrite', s => s.put(p)), dropPhoto = id => run('readwrite', s => s.delete(id)), dropAll = () => run('readwrite', s => s.clear());

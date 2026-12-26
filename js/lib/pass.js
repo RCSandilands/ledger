@@ -2,6 +2,8 @@
 // Whatever arrives came from outside, so it is rebuilt field by field. Nothing in it is trusted or run.
 import { makeExercise, exerciseId, CATEGORIES } from './muscles.js';
 import { DO, CLASSES } from './classes.js';
+import { EVENTS, DIVISIONS, STATIONS, weeksTo } from './events.js';
+import { invite, unpack, pack, doneOf, rates } from './pair.js';
 const str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, n) : '', num = (v, lo, hi, d) => { const n = typeof v === 'number' ? v : NaN; return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; }, int = (...a) => Math.round(num(...a)), list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [], pick = (v, ok, d) => ok.includes(v) ? v : d;
 const wrap = (kind, name, data) => JSON.stringify({ app: 'ledger', kind, version: 1, name, ...data });
 /** Lift goals, runs and events are worked out from one person’s own numbers, so they are not for passing on. */
@@ -14,10 +16,14 @@ export const passRecipe = f => wrap('recipe', f.name, { recipe: { per: f.per, v5
 export const passClass = c => wrap('class', c.name, { class: { kind: c.kind, level: c.level, sub: c.sub, about: c.about, blocks: c.blocks } });
 /** Someone else's half of a workout done on this phone, and this person's latest weights for training on another. */
 const named = (l, exMap) => l.map(e => ({ name: exMap.get(e.ex)?.name || e.ex, category: exMap.get(e.ex)?.category || 'Other', ...(e.date && { date: e.date }), sets: e.sets.map(({ w, r, d, t, warm, left }) => ({ w, r, d, t, warm, left })) }));
-export const passWorkout = (t, exMap) => wrap('workout', t.name || 'Workout', { workout: { id: t.id, date: t.date, start: t.start, end: t.end, entries: named(t.entries, exMap) } });
+export const passWorkout = (t, exMap) => wrap('workout', t.name || 'Workout', { workout: { id: t.id, ...(t.from && { from: t.from }), ...(t.plan && { plan: t.plan }), date: t.date, start: t.start, end: t.end, entries: named(t.entries, exMap) } });
 /** Portions of a batch someone else cooked, for the days they will be eaten. */
 export const passMeals = p => wrap('meals', p.name, { food: { rid: p.f.rid, per: p.f.per, v5: p.f.v5 }, pot: p.id, meals: p.meals.map(m => ({ date: m.date, meal: m.meal, g: p.g })) });
 export const passNumbers = (n, exMap) => wrap('numbers', n.name, { list: named(n.list, exMap) });
+/** An invitation to train on the same plan, and news of how it is going. */
+export const passJoint = (p, me, exMap) => p.kind === 'event' ? wrap('joint', p.name, invite(p, me)) : wrap('joint', p.name, { id: p.pair.id, from: me, seat: p.pair.seat === 'a' ? 'b' : 'a', on7: p.on7, of: JSON.parse(passPlan(p, exMap)) });
+export const passProgress = (p, me, workouts, now, at) => wrap('progress', p.name, { id: p.pair.id, from: me, seat: p.pair.seat, at, done: pack(doneOf(p, workouts)), rates: rates(workouts, now), split: p.pair.split, splitAt: p.pair.splitAt });
+const parted = (v, lo, hi) => Object.fromEntries(STATIONS.filter(s => typeof v?.[s.k] === 'number').map(s => [s.k, int(v[s.k], lo, hi, lo)])), ident = v => str(v, 40).replace(/[^\w-]/g, '');
 const day = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null;
 const someSets = l => list(l, 30).filter(s => s && typeof s === 'object').map(s => ({ w: num(s.w, 0, 1000, 0), r: int(s.r, 0, 1000, 0), ...(s.d > 0 && { d: num(s.d, 0, 1000, 0) }), ...(s.t > 0 && { t: int(s.t, 0, 86400, 0) }), ...(s.warm === true && { warm: true }), ...(typeof s.left === 'number' && { left: int(s.left, 0, 4, 0) }) }));
 const dose = i => { const o = { sets: int(i.sets, 1, 20, 3), lo: int(i.lo, 1, 100, 8), hi: int(i.hi, 1, 100, 12), rest: int(i.rest, 0, 600, 90) }; if (o.hi < o.lo) o.hi = o.lo; if (i.mins != null) o.mins = int(i.mins, 1, 180, 10); if (i.pair) o.pair = true; return o; };
@@ -57,7 +63,14 @@ export function readPass(text, exercises) {
     if (!entries.length) throw new Error('There are no sets in that, so nothing was added.');
     if (b.kind === 'numbers') return { kind: 'numbers', name, added, value: Object.fromEntries(entries.map(e => [e.ex, { date: e.date || '2000-01-01', sets: e.sets }])) };
     const date = day(b.workout.date); if (!date) throw new Error('That workout has no date, so it was not added.'); const start = num(b.workout.start, 0, 4e12, 0), end = num(b.workout.end, 0, 4e12, 0);
-    return { kind: 'workout', name, added, value: { id: str(b.workout.id, 40).replace(/[^\w-]/g, ''), date, ...(start && end > start && end - start < 432e5 && { start, end }), name: name === 'Workout' ? '' : name, note: '', src: 'ledger', entries: entries.map(({ ex, sets }) => ({ ex, sets, note: '' })) } };
+    return { kind: 'workout', name, added, value: { id: str(b.workout.id, 40).replace(/[^\w-]/g, ''), date, ...(start && end > start && end - start < 432e5 && { start, end }), name: name === 'Workout' ? '' : name, note: '', src: 'ledger', ...(str(b.workout.from, 30) && { with: str(b.workout.from, 30) }), ...(ident(b.workout.plan?.pair) && { shared: { id: ident(b.workout.plan.pair), w: int(b.workout.plan.w, 0, 60, 0), d: int(b.workout.plan.d, 0, 13, 0) } }), entries: entries.map(({ ex, sets }) => ({ ex, sets, note: '' })) } };
+  }
+  if (b.kind === 'progress') { const id = ident(b.id), at = num(b.at, 1.6e12, 4e12, 0); if (!id || !at) throw new Error(NOPE); return { ...none, kind: 'progress', name, value: { id, seat: pick(b.seat, ['a', 'b'], ''), from: str(b.from, 30) || 'Your partner', at, done: pack(unpack(b.done)), rates: parted(b.rates, 30, 2000), split: parted(b.split, 0, 100), splitAt: num(b.splitAt, 0, 4e12, 0) } }; }
+  if (b.kind === 'joint') {
+    const id = ident(b.id), from = str(b.from, 30) || 'Your partner', base = { id, from, seat: pick(b.seat, ['a', 'b'], 'b'), split: parted(b.split, 0, 100), splitAt: num(b.splitAt, 0, 4e12, 0) }; if (!id) throw new Error(NOPE);
+    if (b.of) { if (b.of.kind !== 'plan') throw new Error(NOPE); const q = readPass(JSON.stringify(b.of), exercises); return { kind: 'joint', name: q.name, added: q.added, value: { ...base, plan: q.value } }; }
+    const e = EVENTS.find(x => x.id === b.event?.prog), date = day(b.event?.date), start = day(b.event?.start), on7 = [...new Set(list(b.event?.on7, 7).map(n => int(n, 0, 6, 0)))].sort(), wk = date && start ? weeksTo(start, date) : 0; if (!e || wk < 2 || wk > 40 || on7.length < 3) throw new Error('That plan is incomplete, so it was not added. Ask for it again.');
+    return { ...none, kind: 'joint', name, value: { ...base, event: { prog: e.id, name, date, start, on7, ...(typeof b.event.goal === 'number' && { goal: int(b.event.goal, 1200, 36000, 5700) }), ...(typeof b.event.run === 'number' && { run: int(b.event.run, 150, 900, 330) }), ...(DIVISIONS.some(d => d[0] === b.event.div) && { div: b.event.div }) } } };
   }
   if (b.kind === 'routine') return { ...none, kind: 'routine', name, value: null };
   throw new Error(NOPE);

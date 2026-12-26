@@ -3,6 +3,7 @@ import { S, subscribe } from './store.js';
 import { makeBackup } from './model.js';
 import { native } from './native.js';
 import { today, daysBetween } from './dates.js';
+import { demo } from './demo.js';
 
 /* Which copies are worth keeping */
 /** The newest from each of the last three days with one, the newest from each of four weeks, and the last two made just before something was replaced. */
@@ -25,7 +26,7 @@ export function markOf(t) { let h = 2166136261; for (let i = 0; i < t.length; i+
 
 /* Kept in a store of their own, so that replacing the log never touches them */
 let db; const open = () => db ||= new Promise((ok, no) => { const r = indexedDB.open('ledger-copies', 1); r.onupgradeneeded = () => r.result.createObjectStore('copies', { keyPath: 'at' }); r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; no(r.error); }; });
-const run = async (mode, f) => { const d = await open(); return new Promise((ok, no) => { const t = d.transaction('copies', mode), r = f(t.objectStore('copies')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
+const run = async (mode, f) => { if (demo) return mode === 'readonly' ? [] : undefined; const d = await open(); return new Promise((ok, no) => { const t = d.transaction('copies', mode), r = f(t.objectStore('copies')); t.oncomplete = () => ok(r?.result); t.onerror = t.onabort = () => no(t.error); }); };
 const squeeze = async (b, S) => new Response(new Blob([b]).stream().pipeThrough(S)).arrayBuffer();
 const pack = async t => globalThis.CompressionStream ? { gz: true, data: await squeeze(t, new CompressionStream('gzip')) } : { gz: false, data: t };
 export const textOf = async c => c.gz ? new TextDecoder().decode(await squeeze(c.data, new DecompressionStream('gzip'))) : c.data;
@@ -39,6 +40,7 @@ let last = null, busy = null;
 /** Makes a copy now, unless nothing changed since the last one. `why` marks one made just before something is replaced. */
 export function copyNow({ why = '', force = false } = {}) { return busy = (busy || Promise.resolve()).catch(() => {}).then(() => make(why, force)); }
 async function make(why, force) {
+  if (demo) return false;
   if (!S.ready || !S.profile || !(S.workouts.length || Object.keys(S.diary).length || Object.keys(S.days).length || S.plans.length)) return false;
   const text = makeBackup(S), mark = markOf(text.replace(/"saved":"[^"]*"/, '')), day = today();
   if (!last) { const l = await copies().catch(() => []); last = l[0] ? { mark: l[0].mark, day: l[0].day, at: l[0].at } : { mark: '', day: '', at: 0 }; }

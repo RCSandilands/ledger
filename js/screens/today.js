@@ -22,6 +22,7 @@ import { Habits } from './habits.js';
 import { backupNow } from './settings.js';
 import { stale } from '../lib/safe.js';
 import { CoachCard } from './weekly.js';
+import { RecoverCard } from './recover.js';
 import { useAuto } from './copies.js';
 import { homeOf } from '../lib/find.js';
 export function levelsFor(days) { const now = today(), m = muscleSets(S.workouts, exMap(), addDays(now, 1 - days), now), max = Math.max(1, ...Object.values(m)); return { sets: m, levels: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v / max])) }; }
@@ -32,7 +33,7 @@ export function Today() {
   const nag = html`${old && html`<div class="banner"><span>${auto?.lost ? 'Your backup folder is gone.' : p.lastBackup ? (p.sinceBackup ? `${many(p.sinceBackup, 'workout')} since your last backup.` : 'It is a while since your last backup.') : 'Your log is only on this phone.'} Save a copy somewhere safe.</span><button onClick=${backupNow}>Back up</button></div>`}`;
   const PARTS = {
     body: () => html`<section class="hero"><${BodyPair} levels=${levels} onPick=${m => go('progress/muscles/' + m)} /><div class="hero-f"><${Seg} label="Period" value=${days} onChange=${setPick} options=${[[7, '7 days'], [28, '4 weeks'], [0, 'Rested']]} /><${Scale} lo=${days ? 'Fewer sets' : 'Tired'} hi=${days ? 'Most' : 'Rested'} /></div></section>`,
-    train: () => html`<${CoachCard} />${S.active ? '' : done ? html`<button class="card linkcard" onClick=${() => go('workout/' + done.id)}><span class="tickd"><${Icon} n="check" /></span><span class="grow"><h2>Trained today</h2><span class="mut">See how it went</span></span><${Icon} n="next" /></button>` : plan ? html`<${NextUp} p=${plan} />` : ev ? '' : html`<div class="pad stack"><button class="btn primary xl" onClick=${() => begin([], '')}>Start workout</button><button class="btn" onClick=${() => go('quick')}><${Icon} n="star" s="20" />What should I train today?</button></div>`}${ev && !S.active && html`<${NextEvent} p=${ev} />`}`,
+    train: () => html`<${CoachCard} /><${RecoverCard} />${S.active ? '' : done ? html`<button class="card linkcard" onClick=${() => go('workout/' + done.id)}><span class="tickd"><${Icon} n="check" /></span><span class="grow"><h2>Trained today</h2><span class="mut">See how it went</span></span><${Icon} n="next" /></button>` : plan ? html`<${NextUp} p=${plan} />` : ev || S.profile.recov ? '' : html`<div class="pad stack"><button class="btn primary xl" onClick=${() => begin([], '')}>Start workout</button><button class="btn" onClick=${() => go('quick')}><${Icon} n="star" s="20" />What should I train today?</button></div>`}${ev && !S.active && html`<${NextEvent} p=${ev} />`}`,
     ready: () => html`<${ReadyCard} />`,
     rings: () => html`<${DayRings} now=${now} />`,
     challenge: () => html`<${ChallengeCard} />`,

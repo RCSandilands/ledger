@@ -1,6 +1,7 @@
 // Heart rate from a strap while training. Kept in five-second steps, so a workout can be given its trace when it is saved.
+import { demo } from './demo.js';
 const STEP = 5000, KEY = 'ledger-beat'; let l = new Map(), dirty = 0, from = 'Your heart rate strap';
-const store = () => { try { return globalThis.localStorage; } catch { return null; } };
+const store = () => { try { return demo ? null : globalThis.localStorage; } catch { return null; } };
 try { const o = JSON.parse(store()?.getItem(KEY) || 'null'); if (o) { l = new Map(o.l); from = o.from || from; } } catch { /* A trace that cannot be read is simply not there. */ }
 /** One reading. Older ones are dropped after six hours. */
 export function add(bpm, t = Date.now(), name) {

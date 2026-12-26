@@ -30,7 +30,11 @@ Programmes, classes and recipes can be handed to another phone as a small `.ledg
 
 `js/lib/safe.js` keeps automatic copies of the log; in the Android app, `Keep.kt` can also put them in the phone's own backup or a chosen folder. `js/lib/weekly.js` is the coach that looks at a week and suggests changes to a plan, and `js/lib/life.js` bends sessions around holidays, illness and sore joints. `js/lib/plans.js` holds the newer programmes, the squat, bench and deadlift plan, stuck lifts, rides and swims.
 
-Two people can train on one phone (`js/lib/duo.js`). The guest's sets never enter the owner's log: they wait in the profile until they are sent as a `.ledger.json` file. Cooking ahead (`js/lib/batch.js`) hands over portions the same way.
+Two people can train on one phone (`js/lib/duo.js`). The guest's sets never enter the owner's log: they wait in the profile until they are sent as a `.ledger.json` file. Two people can also follow one plan on two phones: `js/lib/pair.js` holds the rules, a plan's `pair` field holds the other person's side, and `js/lib/qr.js` draws the codes that carry invitations and updates across. Cooking ahead (`js/lib/batch.js`) hands over portions the same way.
+
+`js/lib/recover.js` holds the plans for injuries and for after a birth: stages, what each asks for before moving on, and when to stop and get help. It is general guidance, written from public NHS leaflets, and no clinician has checked it.
+
+The guided tour (`js/screens/tour.js`) runs the real screens on a made-up log from `js/lib/sample.js`. `js/lib/demo.js` marks the tab, and while that mark is set `store.js` writes nothing and the Android side is switched off. Anything new that saves outside `store.js` must check `demo` too.
 
 Recipes are written in `tools/recipes.mjs`. The last field says what a recipe suits: `a` air fryer, `p` packed lunch, `z` freezes.
 

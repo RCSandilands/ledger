@@ -5,6 +5,7 @@ import { buildIndex, working } from './stats.js';
 import { today } from './dates.js';
 import { native } from './native.js';
 import { dropAll } from './photos.js';
+import { demo } from './demo.js';
 
 const listeners = new Set();
 export const S = { ready: false, profile: null, workouts: [], exercises: [], routines: [], bodyweight: [], active: null, draft: null, rest: null, foods: [], meals: [], plans: [], diary: {}, days: {}, measures: [], eat: null, run: null, race: null, cls: null, v: 0, hv: 0, saveError: false };
@@ -23,10 +24,14 @@ const open = () => new Promise((ok, no) => {
   r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); location.reload(); }; ok(r.result); }; r.onerror = () => no(r.error);
 });
 const all = s => new Promise((ok, no) => { const r = db.transaction(s).objectStore(s).getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const kv = k => new Promise((ok, no) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const kv = k => demo && S.ready ? Promise.resolve(null) : new Promise((ok, no) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 /** Everything passed here is written in one transaction: all of it is saved, or none of it. */
+let latest = Promise.resolve();
+/** Resolves once the last change is on the phone. */
+export const settled = () => latest.catch(() => {});
 function write(fn) {
-  return new Promise((ok, no) => {
+  if (demo) return latest;
+  return latest = new Promise((ok, no) => {
     const t = db.transaction(STORES, 'readwrite');
     t.oncomplete = () => { if (S.saveError) { S.saveError = false; emit(); } ok(); };
     t.onabort = t.onerror = () => { if (!S.saveError) { S.saveError = true; emit(); } no(t.error); };
@@ -38,6 +43,8 @@ const setKv = (k, v) => bg(write(s => s('kv').put(clone(v), k)));
 
 export async function init() {
   db = await open();
+  // The tour looks at the profile to match its colours, and at nothing else.
+  if (demo) { const real = await kv('profile'), s = (await import('./sample.js')).sample(real); Object.assign(S, s, { profile: { ...DEFAULTS, ...s.profile }, ready: true }); return emit(true); }
   let [workouts, exercises, routines, foods, meals, plans, diary, days, profile, bodyweight, active, rest, measures, eat, lib, run, race, cls, gps] = await Promise.all([...LISTS.map(all), ...DATED.map(all), ...['profile', 'bodyweight', 'active', 'rest', 'measures', 'eat', 'lib', 'run', 'race', 'cls', 'gps'].map(kv)]);
   if ((lib || 0) < LIB_VERSION) { const more = missing(exercises); exercises.push(...more); await write(s => { more.forEach(e => s('exercises').put(e)); s('kv').put(LIB_VERSION, 'lib'); }); }
   Object.assign(S, { workouts, exercises, routines, foods, meals, plans, diary: byDate(diary), days: byDate(days), profile: profile ? { ...DEFAULTS, ...profile } : null, bodyweight: bodyweight || [], active: active || null, rest: rest || null, measures: measures || [], eat: eat || null, run: run || null, race: race || null, cls: cls || null, gps: gps || null, ready: true });
@@ -58,7 +65,7 @@ export function saveProfile(p) { S.profile = { ...DEFAULTS, ...S.profile, ...p }
 
 export function saveWorkout(w) {
   // Worn while training: the strap's trace goes with the workout the first time it is saved.
-  if (!w.pulse && !w.watch && w.src !== 'moved') { const p = trace(w.start, w.end); if (p) w.pulse = p; }
+  if (!demo && !w.pulse && !w.watch && w.src !== 'moved') { const p = trace(w.start, w.end); if (p) w.pulse = p; }
   const i = S.workouts.findIndex(x => x.id === w.id); if (i < 0) S.workouts.push(w); else S.workouts[i] = w;
   sortW(); emit(true); return bg(write(s => s('workouts').put(w)));
 }
@@ -83,6 +90,7 @@ export async function applyImport(res) {
   sortW(); emit(true);
 }
 export async function restoreBackup(b) {
+  if (demo) throw new Error('This is the tour, so nothing can be restored here. Leave the tour first.');
   const more = missing(b.exercises); b = { ...b, exercises: [...b.exercises, ...more] };
   await write(s => {
     for (const n of [...LISTS, ...DATED]) { s(n).clear(); b[n].forEach(x => s(n).put(x)); }
@@ -93,6 +101,7 @@ export async function restoreBackup(b) {
   sortW(); emit(true);
 }
 export async function eraseAll() {
+  if (demo) return;
   await write(s => STORES.forEach(n => s(n).clear())); await dropAll().catch(() => {}); clearBeat();
   location.hash = ''; location.reload();
 }
@@ -132,7 +141,7 @@ export function finishWorkout() {
 export function discardActive() { S.active = null; S.rest = null; native?.rest?.(0); setKv('active', null); setKv('rest', null); emit(); }
 /** Drops sets that were never ticked, and exercises left with none. */
 export function clean(w) {
-  const c = clone(w); delete c.duo;
+  const c = clone(w); if (c.duo?.name && c.entries.some(e => e.mate?.sets?.some(s => s.done))) c.with = c.duo.name; delete c.duo;
   c.entries = c.entries.map(({ goal, why, mate, ...e }) => ({ ...e, sets: e.sets.filter(s => s.done).map(({ done, ...s }) => s) })).filter(e => e.sets.length);
   return c;
 }
