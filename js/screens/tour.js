@@ -11,7 +11,7 @@ export const STOPS = [
   ['Today', 'today', '"Food', 'The day at a glance', 'Food, water, sleep and steps each have a place on Today. You choose which parts show, and in what order.'],
   ['Today', 'today', '.gobar', 'Find anything, or log it', 'Type “bench”, “500 ml water” or “dark mode”. It finds the page, or logs it there and then.'],
   ['Train', 'train', '.evnext, .card', 'Your next session', 'Whatever plan you follow, the next session waits here with the weights worked out. This one is for a Hyrox race.'],
-  ['Train', 'workout', '.ent', 'Logging a workout', 'Tap the tick as you finish each set. Your rest counts down by itself, and Ledger suggests the next weight from what you managed.', 'lift'],
+  ['Train', 'workout', '.ent', 'Logging a workout', 'Tap a set when you finish it. Your rest counts down by itself, and the arrows swap an exercise if the kit is taken.', 'lift'],
   ['Train', 'exercise/barbell%20squat', '.demo', 'See how each move is done', 'More than 300 exercises move like this, with pointers on form. Drag the figure to turn it.'],
   ['Train', 'quick', null, 'No plan today?', 'Say how long you have and what kit is around. Ledger builds a session from whatever is rested.'],
   ['Train', 'programmes', null, 'Programmes and events', 'Strength, muscle, running, kettlebells and more, plus countdown plans for races and big days out.'],

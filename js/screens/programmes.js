@@ -7,7 +7,8 @@ import { PHASED, makePhased, weeksTo, kitText } from '../lib/phased.js';
 import { CLASSPLANS, makeClassPlan, classById, classOn, minutesOf, movesOf } from '../lib/classes.js';
 import { facesOf } from './finder.js';
 import { ill } from '../lib/life.js';
-import { upNext } from '../lib/week.js';
+import { upNext, planWeek } from '../lib/week.js';
+import { SessCard, PlanCover, WeekStep, tint as hue } from '../ui/cover.js';
 import { openShared } from './pass.js';
 import { ClassCard } from './classes.js';
 import { KIT, WEEKDAYS, estimate, progress, dueDate, targetText, itemAt, inWeek } from '../lib/plan.js';
@@ -18,7 +19,7 @@ import { EVENTS, paceName } from '../lib/events.js';
 import { COL } from '../ui/viz.js';
 import { Thumb } from '../ui/demo.js';
 import { pickExercise } from './picker.js';
-import { Step, Pick, plural, Days, DAY, startPlan } from './plan.js';
+import { DayList, dayName, Step, Pick, plural, Days, DAY, startPlan } from './plan.js';
 import { G, canRecord, begin, pause as gpsPause, resume as gpsResume, quitGps } from '../lib/recorder.js';
 import { speedNow, tripTrack } from '../lib/trip.js';
 import { useGps, REFUSED } from './record.js';
@@ -149,11 +150,13 @@ export function NextRun({ p }) {
 }
 export function RunPlan({ p, w: w0, d }) {
   useStore(); const g = progress(p, S.workouts), [w, setW] = useState(g.next?.w ?? 0), r = runOf(p); if (!r) return html`<main><${Head} back="train" title="Plan not found" /></main>`; if (d !== undefined) return html`<${RunDay} p=${p} w=${w0} d=${d} />`;
+  const pic = ex({ ride: 'cycling (outdoor)', swim: 'swimming' }[nounOf(p)] || 'running (outdoor)'), u = p.on && g.next ? upNext(p, S.workouts, today()) || { ...g.next, date: today() } : null;
   const change = o => savePlan({ ...clone(p), ...o }), more = () => openSheet(() => html`<div class="pad"><h2>${p.name}</h2><div class="menu"><button onClick=${() => closeSheet(() => openSheet(() => html`<${RunWhen} p=${p} />`, { label: 'Training days' }))}><${Icon} n="cal" />Change your days</button>${p.on && html`<button onClick=${() => closeSheet(() => { change({ on: false }); toast('Plan paused'); })}><${Icon} n="pause" />Pause plan</button>`}<button class="dang" onClick=${() => closeSheet(() => confirmSheet({ title: 'Delete this plan?', body: `${Cap(nounOf(p))}s you logged with it stay in your history.`, yes: 'Delete plan', run: () => { deletePlan(p.id); go('train'); toast('Plan deleted', { action: 'Undo', run: () => savePlan(p) }); } }))}><${Icon} n="trash" />Delete plan</button></div></div>`, { label: 'Plan options' });
   const again = () => { const q = repeatWeek(p, g.next); savePlan(q); setW(q === p ? w : g.next.d === 0 && g.next.w > 0 ? g.next.w : g.next.w); toast('That week is in again. Take your time.', { action: 'Undo', run: () => savePlan(p) }); };
   return html`<main><${Head} back="train" title=${p.name} sub=${p.on7.map(i => DAY[i]).join(', ')} right=${html`<button class="iconbtn" aria-label="Plan options" onClick=${more}><${Icon} n="more" /></button>`} />
-    <div class="pad-x"><${WeekBars} p=${p} g=${g} w=${w} onPick=${setW} /></div>${!p.on && html`<div class="pad"><button class="btn primary xl" onClick=${() => startPlan(p)}>${p.start ? 'Pick this plan back up' : 'Start this plan'}</button></div>`}
-    <h2 class="month">Week ${w + 1}</h2>${[0, 1, 2].map(i => { const k = `${w}-${i}`, done = g.done.get(k), l = runParts(p, w, i), cur = g.next?.w === w && g.next?.d === i; return html`<button class=${'sess' + (cur && p.on ? ' cur' : '')} onClick=${() => go(done ? 'workout/' + done.id : `plan/${p.id}/${w}/${i}`)}><span class="sess-h"><span class="grow"><b>${isLast(p, w, i) ? r.at : `${Cap(nounOf(p))} ${i + 1}`}</b><small>${done ? `Done on ${fDayMonth(done.date)}` : g.skip.has(k) ? 'Skipped' : brief(p, w, i)}</small></span>${done ? html`<${Icon} n="check" />` : html`<${Icon} n="next" s="18" />`}</span><${Intervals} l=${l} h=${40} /></button>`; })}
+    <${PlanCover} x=${pic} c=${hue(0)} v=${g.total ? g.passed / g.total : 0} state=${p.on ? g.next ? 'Current plan' : 'Finished' : p.start ? 'Paused' : 'Not started'} big=${g.next ? `Week ${g.next.w + 1} of ${p.weeks}` : plural(p.weeks, 'week')} sub=${`${g.count} of ${g.total} ${nounOf(p)}s done`} onSwap=${p.on && (() => go('programmes/' + nounOf(p)))} next=${u && { x: pic, when: `Next, ${dayName(u.date)[0].toLowerCase() === 't' && u.date <= addDays(today(), 1) ? dayName(u.date).toLowerCase() : dayName(u.date)}`, name: isLast(p, u.w, u.d) ? r.at : `${Cap(nounOf(p))} ${u.d + 1}`, sub: brief(p, u.w, u.d), go: () => go(`plan/${p.id}/${u.w}/${u.d}`), play: () => startRun(p, u.w, u.d) }} />
+    <div class="pad-x mt"><${WeekBars} p=${p} g=${g} w=${w} onPick=${setW} /></div>${!p.on && html`<div class="pad"><button class="btn primary xl" onClick=${() => startPlan(p)}>${p.start ? 'Pick this plan back up' : 'Start this plan'}</button></div>`}
+    <${WeekStep} w=${w} weeks=${p.weeks} on=${setW} sub=${w === g.next?.w && p.on ? 'This week' : ''} /><${DayList} W=${planWeek(p, S.workouts, today(), w)} pid=${p.id} nameOf=${i => `${Cap(nounOf(p))} ${i + 1}`} label=${q => !p.on && !q.skip && p.on7.length >= 3 ? DAY[p.on7[q.d]] : null} card=${(q, when) => { const cur = g.next?.w === w && g.next?.d === q.d && p.on; return html`<${SessCard} key=${q.k} x=${pic} c=${hue(q.d)} small=${when} done=${!!q.done} off=${q.skip} cur=${cur} title=${isLast(p, w, q.d) ? r.at : `${Cap(nounOf(p))} ${q.d + 1}`} sub=${q.done ? `Done on ${fDayMonth(q.done.date)}` : q.skip ? 'Skipped' : brief(p, w, q.d)} onClick=${() => go(q.done ? 'workout/' + q.done.id : `plan/${p.id}/${w}/${q.d}`)} onPlay=${cur && (() => startRun(p, w, q.d))}><${Intervals} l=${runParts(p, w, q.d)} h=${34} /></${SessCard}>`; }} />
     ${p.on && g.next && html`<div class="pad"><button class="btn" onClick=${again}><${Icon} n="repeat" />${g.next.d === 0 && g.next.w > 0 ? 'Do last week again' : 'Do this week twice'}</button><p class="note">There is no rush. Repeating a week is a normal part of getting fitter.</p></div>`}</main>`;
 }
 const WeekBars = ({ p, g, w, onPick }) => { const v = Array.from({ length: p.weeks }, (_, i) => [0, 1, 2].reduce((a, d) => a + moving(runParts(p, i, d)) / 60, 0)), m = Math.max(...v); return html`<div class="wbars"><p class="note flush"><b>${Math.round(v[w])} minutes</b> of ${verb(p)} in week ${w + 1}</p><div role="group" aria-label="Weeks">${v.map((x, i) => { const n = [0, 1, 2].filter(d => g.done.has(`${i}-${d}`)).length; return html`<button aria-pressed=${i === w} aria-label=${`Week ${i + 1}, ${Math.round(x)} minutes, ${n} of 3 done`} onClick=${() => onPick(i)}><span style=${`height:${Math.max(8, x / m * 100)}%`}><i style=${`height:${n / 3 * 100}%`}></i></span><small>${i + 1}</small></button>`; })}</div></div>`; };

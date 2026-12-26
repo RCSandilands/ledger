@@ -54,13 +54,13 @@ export function review(p, ctx, now) {
   if (next && !p.goal && !p.goals && !p.phases && !p.classes && begun >= 7 && !worn.length && !ideas.some(i => i.kind === 'pace')) {
     const plan = planSets(p, exMap, next.w), did = muscleSets(S.workouts, exMap, addDays(now, -27), now), M = ['chest', 'upperback', 'shoulders', 'quads', 'hamstrings', 'glutes', 'biceps', 'triceps', 'calves', 'abs'], sore = p.easyOn || [], need = { new: 5, some: 6, lots: 8 }[p.level] || 6, thin = M.filter(m => (plan[m] || 0) < need && (did[m] || 0) / 4 < need).sort((a, b) => (plan[a] || 0) - (plan[b] || 0))[0];
     if (thin && !(sore.length && ['quads', 'shoulders'].includes(thin))) {
-      const has = p.days.flatMap((d, i) => d.items.map((it, n) => ({ it, i, n }))).filter(o => !o.it.wk && !o.it.mins && o.it.sets < 5 && exMap.get(o.it.ex)?.muscles.p.includes(thin)).sort((a, b) => estimate(p.days[a.i]) - estimate(p.days[b.i]))[0], n = Math.round((plan[thin] || 0) * 2) / 2, why = `${MUSCLES[thin]} ${/s$/.test(MUSCLES[thin]) ? 'get' : 'gets'} about ${n} ${n === 1 ? 'set' : 'sets'} a week. Around ${need} to 12 is a better range for most people.`;
+      const has = p.days.flatMap((d, i) => d.items.map((it, n) => ({ it, i, n }))).filter(o => !o.it.wk && !o.it.mins && !o.it.reps && !o.it.fin && o.it.sets < 5 && exMap.get(o.it.ex)?.muscles.p.includes(thin)).sort((a, b) => estimate(p.days[a.i]) - estimate(p.days[b.i]))[0], n = Math.round((plan[thin] || 0) * 2) / 2, why = `${MUSCLES[thin]} ${/s$/.test(MUSCLES[thin]) ? 'get' : 'gets'} about ${n} ${n === 1 ? 'set' : 'sets'} a week. Around ${need} to 12 is a better range for most people.`;
       if (has) add({ id: 'more:' + thin, kind: 'sets', d: has.i, ex: has.it.ex, title: `Add a set of ${name(exMap.get(has.it.ex))}`, why });
       else { const slot = { chest: 'press2', upperback: 'row2', shoulders: 'side', quads: 'quads', hamstrings: 'hams', glutes: 'thrust', biceps: 'bi', triceps: 'tri', calves: 'calves', abs: 'core' }[thin], y = options(slot, { exercises: S.exercises, index, kit: p.kit || [], level: p.level, now, easyOn: sore })[0], d = p.days.map((x, i) => [estimate(x), i]).filter(([, i]) => p.days[i].items.length).sort((a, b) => a[0] - b[0])[0]?.[1]; if (y && d !== undefined) add({ id: 'more:' + thin, kind: 'add', d, ex: y.id, slot, title: `Add ${name(y)} to ${low(p.days[d].name)}`, why }); }
     }
   }
   // 5. Everything felt light.
-  if (next && easyish >= .7 && !worn.length && !stuck.length && !p.goal && !p.phases) { const it = p.days.map((d, i) => ({ d, i, it: d.items.find(x => !x.mins && !x.wk && x.sets < 6) })).filter(o => o.it); if (it.length) add({ id: 'harder', kind: 'harder', title: 'Add a set to the first lift of each session', why: `You had 4 or more reps left on ${Math.round(easyish * 100)}% of your sets, so there is room to do more. Weights go up by themselves as well.` }); }
+  if (next && easyish >= .7 && !worn.length && !stuck.length && !p.goal && !p.phases) { const it = p.days.map((d, i) => ({ d, i, it: d.items.find(x => !x.mins && !x.wk && !x.reps && !x.fin && x.sets < 6) })).filter(o => o.it); if (it.length) add({ id: 'harder', kind: 'harder', title: 'Add a set to the first lift of each session', why: `You had 4 or more reps left on ${Math.round(easyish * 100)}% of your sets, so there is room to do more. Weights go up by themselves as well.` }); }
 
   const planned = Math.min(want, Math.max(0, begun ?? 0) + 1), n = new Set(mineW.filter(w => w.date >= from).map(w => w.date)).size;
   return { ok: mineW.length >= 2, wins: wins.slice(0, 3), ideas: ideas.slice(0, 4), facts: { n, want: Math.min(want, planned), all: week.length, sleep: nights.length ? mean(nights) : null, usual: usual.length >= 7 ? mean(usual) : null, off }, over: !next };
@@ -79,7 +79,7 @@ export function accept(p, s, exMap, now) {
   if (s.kind === 'swap') q.days.forEach(d => d.items.forEach(i => { if (i.ex === s.ex) i.ex = s.to; }));
   if (s.kind === 'sets') q.days[s.d].items.find(i => i.ex === s.ex).sets++;
   if (s.kind === 'add') q.days[s.d].items.push({ ...itemFor(exMap.get(s.ex), s.slot, p.aim, p.level) });
-  if (s.kind === 'harder') q.days.forEach(d => { const i = d.items.find(x => !x.mins && !x.wk && x.sets < 6); if (i) i.sets++; });
+  if (s.kind === 'harder') q.days.forEach(d => { const i = d.items.find(x => !x.mins && !x.wk && !x.reps && !x.fin && x.sets < 6); if (i) i.sets++; });
   q.changes = [...(p.changes || []).map(({ was, ...c }) => c), { date: now, title: s.title, was }].slice(-20); q.coach = { ...p.coach, no: { ...p.coach?.no, [s.id]: addDays(now, 28) } }; return q;
 }
 export function takeBack(p) { const c = p.changes?.at(-1); if (!c?.was) return p; const q = { ...p, changes: p.changes.slice(0, -1) }; for (const [k, v] of Object.entries(c.was)) if (v === null) delete q[k]; else q[k] = v; return q; }

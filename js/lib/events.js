@@ -1,5 +1,6 @@
 // Plans that count back from a date in the diary. Every session has its own day, so a missed one is simply let go.
-import { build } from './plan.js';
+import { build, options, spares, nameAt, estimate, inWeek, itemAt } from './plan.js';
+import { arrange, layer, canLadder } from './blocks.js';
 import { parts, total, PACES } from './programmes.js';
 import { addDays, daysBetween, weekStart } from './dates.js';
 
@@ -110,13 +111,26 @@ export function place(keys, on7) {
   let best = keys, bs = -1e9; const go = (left, at) => { if (!left.length) { let s = 0; at.forEach((k, i) => { const j = (i + 1) % at.length, n = at[j], next = (on7[j] - on7[i] + 7) % 7 === 1; if (next && at.length > 1) { if (HARD[k] === 2 && HARD[n] === 2) s -= 4; if (/lift/.test(k) && n === 'long') s -= 2; if (/lift/.test(k) && /lift/.test(n)) s -= 4; if (k.replace('2', '') === n.replace('2', '')) s -= 2; } if (k === 'long') s += on7[i] === 6 ? 5 : on7[i] === 5 ? 4.6 : 0; }); if (s > bs) { bs = s; best = at; } return; } left.forEach((k, i) => go([...left.slice(0, i), ...left.slice(i + 1)], [...at, k])); };
   go(keys, []); return best;
 }
-const LIFTS = { hyrox: [['Strength for sleds', 'squat row hinge2 lunge core'], ['Upper body and legs', 'hinge ohp pull lunge core2']], ocr: [['Pull and grip', 'pull hinge row2 bi core'], ['Legs and push', 'squat press lunge calves core2']], tri: [['Strength', 'squat pull hinge2 press core'], []], hike: [['Legs for hills', 'lunge squat hinge2 calves row'], ['Whole body', 'hinge press lunge pull2 core2']], sportive: [['Strength for cycling', 'squat hinge2 lunge row core'], ['Whole body', 'hinge press thrust pull2 core2']] };
+const LIFTS = { ocr: [['Pull and grip', 'pull hinge row2 bi core'], ['Legs and push', 'squat press lunge calves core2']], tri: [['Strength', 'squat pull hinge2 press core'], []], hike: [['Legs for hills', 'lunge squat hinge2 calves row'], ['Whole body', 'hinge press lunge pull2 core2']], sportive: [['Strength for cycling', 'squat hinge2 lunge row core'], ['Whole body', 'hinge press thrust pull2 core2']] };
 const RUNLIFT = [['Strength for runners', 'squat hinge2 lunge calves core'], ['Whole body', 'hinge press thrust row core2']];
+/* Hyrox strength days: a main lift, a superset or two, then stations done as a circuit. What changes from phase to phase is the weight, the reps and the rounds. */
+const HX = { base: { main: { reps: [10, 8, 8, 6] }, rest: 120, a: [3, 10], rounds: 3, share: .75 }, build: { main: { sets: 5, lo: 5, hi: 5 }, rest: 150, a: [3, 8], rounds: 4, share: 1 }, peak: { main: { reps: [6, 5, 4, 4] }, rest: 150, a: [3, 8], rounds: 4, share: 1 }, taper: { main: { sets: 3, lo: 5, hi: 5 }, rest: 120, a: [2, 8], rounds: 2, share: .75 } };
+function hyroxLift(upper, o, spans, weeks, ctx) {
+  const kit = [...new Set([...o.kit, 'cardio'])], used = new Set(), by = new Map(ctx.exercises.map(x => [x.id, x])), fresh = o.level === 'new', best = slot => { const x = options(slot, { ...ctx, kit, level: o.level, easyOn: o.easyOn, never: o.never }).find(x => !used.has(x.id)); if (x) used.add(x.id); return x; };
+  const S = Object.fromEntries((upper ? 'press ohp row2 core' : 'squat lunge hinge2 thrust').split(' ').map(k => [k, best(k)])), st = (i, share) => { const s = station(i, o, share, fresh ? .7 : 1), x = by.get(s.ex); return x && spares(x, o.easyOn || []) && !used.has(x.id) ? { ex: x.id, slot: 'fin', ...(s.d ? { lo: 1, hi: 1, d: s.d >= .1 ? Math.round(s.d * 20) / 20 : Math.round(s.d * 200) / 200 } : { lo: s.r, hi: s.r }), ...(s.w && { w: s.w }) } : null; }, move = (id, q) => by.has(id) && spares(by.get(id), o.easyOn || []) && !used.has(id) ? { ex: id, slot: 'fin', lo: 1, hi: 1, ...q } : null;
+  return layer(Object.keys(spans).map(ph => {
+    const H = HX[ph], lift = (slot, n, r) => S[slot] && { ex: S[slot].id, slot, sets: n, lo: r, hi: r + 2, rest: 75 }, m = S[upper ? 'press' : 'squat'], easyMain = fresh || !canLadder(m) ? { sets: 3, lo: 8, hi: canLadder(m) ? 10 : 15 } : H.main.reps ? { sets: H.main.reps.length, reps: H.main.reps, lo: Math.min(...H.main.reps), hi: Math.max(...H.main.reps) } : H.main, run = p => ({ ex: o.in ? 'running (treadmill)' : 'running (outdoor)', slot: 'fin', lo: 1, hi: 1, d: p });
+    const join = l => { l = l.filter(Boolean); return l.map((x, i) => i < l.length - 1 ? { ...x, pair: true } : x); }, [n, r] = H.a, k = H.share;
+    const loop = (upper ? [st(0, .3 * k), move('plank', { secs: 40 }), st(4, .3 * k), st(5, .2 * k)].map((x, i, l) => x && i && l[0]?.ex === x.ex ? move('stationary bike', { d: .5 }) : x) : [run(k > .9 ? .4 : .25), st(7, .16 * k), move('burpee', { lo: 8, hi: 8 }), st(6, .3 * k)]).filter(Boolean);
+    return [m && { ex: m.id, slot: upper ? 'press' : 'squat', rest: H.rest, ...easyMain }, ...(upper ? join([lift('ohp', n, r), lift('row2', n, r)]) : [lift('lunge', n, r)]), ...(upper ? join([move('push ups', { sets: n, lo: 10, hi: 10, rest: 75 }), st(1, .3) && { ...st(1, .3), sets: n, rest: 75 }]) : join([lift('hinge2', n, r), lift('thrust', n, r)])), ...join(loop.map(x => ({ ...x, sets: Math.max(2, H.rounds - (fresh ? 1 : 0)), rest: 90, fin: true })))].filter(Boolean);
+  }), Object.values(spans), weeks - 1);
+}
 export function makeEvent(o, ctx) {
   const e = EVENTS.find(x => x.id === o.id), weeks = weeksTo(o.start, o.date), on7 = [...o.on7].sort((a, b) => a - b), keys = place(e.keys.split(' ').slice(0, on7.length), on7), L = LIFTS[e.id] || RUNLIFT, kit = o.kit, easy = easyOf(e, weeks);
-  const lift = k => build({ aim: e.id === 'hyrox' && o.level !== 'new' ? 'strength' : 'fit', days: 1, level: o.level, mins: 45, weeks, kit: kit.filter(x => x !== 'cardio'), split: [L[k]], easyOn: o.easyOn, never: o.never }, ctx).days[0];
-  const days = keys.map(k => k === 'liftA' ? lift(0) : k === 'liftB' ? lift(1) : { name: k, items: [] });
-  return { kind: 'event', prog: e.id, name: o.name || e.name, date: o.date, start: o.start, weeks, on7, keys, days, skip: [], level: o.level, kit, mins: 45, aim: 'fit', focus: [], easy, opts: { last: o.last, goal: o.goal, run: o.run, div: o.div, gear: o.gear, t5: o.t5 } };
+  const lift = k => build({ aim: 'fit', days: 1, level: o.level, mins: 45, weeks, kit: kit.filter(x => x !== 'cardio'), split: [L[k]], easyOn: o.easyOn, never: o.never, lay: (l, q, c) => arrange(l, { ...q, finish: false }, c) }, ctx).days[0];
+  const spans = {}; for (let w = 0; w < weeks; w++) { const ph = phaseOf({ prog: e.id, weeks }, w); (spans[ph] ||= { from: w, to: w }).to = w; } const hx = u => ({ name: u ? 'Upper body' : 'Lower body', items: hyroxLift(u, o, spans, weeks, ctx) });
+  const days = keys.map(k => k === 'liftA' ? e.id === 'hyrox' ? hx(false) : lift(0) : k === 'liftB' ? e.id === 'hyrox' ? hx(true) : lift(1) : { name: k, items: [] });
+  return { kind: 'event', prog: e.id, name: o.name || e.name, date: o.date, start: o.start, weeks, on7, keys, days, ...(e.id === 'hyrox' && { num: true }), skip: [], level: o.level, kit, mins: 45, aim: 'fit', focus: [], easy, opts: { last: o.last, goal: o.goal, run: o.run, div: o.div, gear: o.gear, t5: o.t5 } };
 }
 export const dateOf = (p, w, d) => d >= p.keys.length ? p.date : addDays(weekStart(p.start), w * 7 + p.on7[d]);
 /** Everything about one session. */
@@ -125,7 +139,7 @@ export function sess(p, w, d) {
   const ph = phaseOf(p, w), final = w === p.weeks - 1, ez = p.easy.includes(w); let i = 0; for (let k = 0; k < w; k++) if (phaseOf(p, k) === ph && !p.easy.includes(k)) i++; let key = p.keys[d]; const away = daysBetween(dateOf(p, w, d), p.date);
   if (final && (key === 'long' || key === 'mix' && e.id !== 'hyrox')) key = 'easy'; if (final && key === 'quality' && away < 3) key = 'easy';
   const nm = NAME[e.sport], run = (name, s, note, sport = e.sport) => ({ key, name, kind: sport, run: s, note, mins: Math.round(total(parts(s)) / 60) });
-  if (/lift/.test(key)) return { key, name: p.days[d].name, kind: 'lift', mins: 45, note: '' };
+  if (/lift/.test(key)) return { key, name: nameAt(p, w, d), kind: 'lift', mins: estimate({ items: p.days[d].items.filter(i => inWeek(i, w)).map(i => itemAt(i, w)) }), note: '' };
   if (key === 'long') { const m = longs(e, p.weeks, p.level, p.opts.last)[w], pick = p.prog === 'marathon' && ph === 'peak' && i % 2 && m > 100; return run(nm[0], pick ? `E${m - 50} S40 E10` : `E${m}`, e.id === 'hike' ? 'Wear the boots and carry the pack you will use on the day. Find hills if you can.' : e.id === 'sportive' || e.id === 'tri' ? 'Easy enough to talk. Practise eating and drinking as you go.' : pick ? 'The steady part is the pace you hope to hold on the day.' : m > 75 ? 'Slow enough to talk. Practise with the food and drink you will use on the day.' : 'Slow enough to talk in sentences.'); }
   if (key === 'quality') { const s = ez ? e.id === 'hike' ? 'W5 (S5 W2)x2 W5' : e.id === 'sportive' ? 'E45' : 'E25' : QUAL[e.id][ph][(w === p.weeks - 1 ? QUAL[e.id][ph].length - 1 : i) % QUAL[e.id][ph].length], sp = e.id === 'tri' ? 'run' : e.sport, hill = e.id === 'ocr' && /W/.test(s); return run(ez && e.id !== 'hike' ? NAME[sp][1] : hill ? 'Hill repeats' : NAME[sp][2], s, hill ? 'Find a hill that takes about as long as the fast part. Run up, walk down.' : e.id === 'hike' ? 'Stairs, a step machine, a steep treadmill or a real hill. Coming down slowly counts too.' : '', sp); }
   if (key === 'swim' || key === 'swim2') return { key, ...swim(p, ph, i, key === 'swim2', ez) };

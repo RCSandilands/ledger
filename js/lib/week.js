@@ -1,6 +1,6 @@
 // One week, with everything that is planned or done on each day. Pure, so it can be tested.
 import { addDays, daysBetween, weekStart } from './dates.js';
-import { progress, dueDate, estimate, inWeek, itemAt } from './plan.js';
+import { progress, dueDate, estimate, inWeek, itemAt, nameAt } from './plan.js';
 import { resting } from './life.js';
 import { classOn, classById, minutesOf } from './classes.js';
 import { runParts, total, runOf, nounOf } from './programmes.js';
@@ -18,11 +18,19 @@ export function schedule(p, workouts, now, until) {
   }
   return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 }
+/** One week of a plan, day by day, with its rest days. Each day: { date, l: [{ d, k, done, skip, moved }] }. Sessions with no day of their own, such as skipped ones, come back in `loose`. */
+export function planWeek(p, workouts, now, w) {
+  const g = progress(p, workouts), all = schedule(p, workouts, now, addDays(now, 7 * (p.weeks + 8))), due = new Map(all.map(s => [s.k, s])), rows = p.days.map((_, d) => { const k = `${w}-${d}`, done = g.done.get(k), s = due.get(k); return { d, k, done, skip: g.skip.has(k), moved: s?.moved, date: done?.date || (p.on ? s?.date : null) || null }; });
+  const dated = rows.filter(r => r.date).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.d - b.d), loose = rows.filter(r => !r.date); if (!dated.length) return { days: [], loose };
+  const last = dated.at(-1).date, first = g.next?.w === w && p.on && now < dated[0].date ? now : dated[0].date, after = all.find(s => s.w > w)?.date, full = addDays(first, 6), stop = !p.on ? last : after && after <= full ? addDays(after, -1) : full, to = stop > last ? stop : last, days = [];
+  for (let d = first; d <= to; d = addDays(d, 1)) { const l = dated.filter(r => r.date === d); if (l.length || p.on && daysBetween(first, to) < 11 || d === now) days.push({ date: d, l }); }
+  return { days, loose };
+}
 /** What to do next, and when. */
 export const upNext = (p, workouts, now) => schedule(p, workouts, now, addDays(now, 120))[0] || null;
 const describe = (p, w, d) => {
   const day = p.days[d]; if (p.kind === 'run') { const l = runParts(p, w, d); return { icon: 'shoe', name: w === p.weeks - 1 && d === 2 ? runOf(p)?.at || 'Last run' : `${p.name}, ${nounOf(p)} ${d + 1}`, mins: Math.round(total(l) / 60) }; }
-  const c = classOn(day, w); if (c) return { icon: 'play', name: c.name, mins: minutesOf(c) }; return { icon: 'dumbbell', name: day.name, mins: estimate({ items: day.items.filter(i => inWeek(i, w)).map(i => itemAt(i, w)) }) };
+  const c = classOn(day, w); if (c) return { icon: 'play', name: c.name, mins: minutesOf(c) }; return { icon: 'dumbbell', name: nameAt(p, w, d), mins: estimate({ items: day.items.filter(i => inWeek(i, w)).map(i => itemAt(i, w)) }) };
 };
 const took = w => { const m = w.end && w.start ? Math.round((w.end - w.start) / 6e4) : 0; return m > 0 && m < 360 ? m : 0; };
 /** Seven days from `from`. Each has done, due, meals and notes. */

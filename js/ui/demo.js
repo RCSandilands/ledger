@@ -5,6 +5,8 @@ import { S } from '../lib/store.js';
 import { BodyPair, exerciseLevels } from './bodymap.js';
 const KEYS = Object.keys(MOVES), COLS = 13, ROWS = Math.ceil(KEYS.length / COLS), sheet = f => `data/moves-${f === 'female' ? 'female' : 'male'}.webp`;
 export const Thumb = ({ x, s = 56, cls = '' }) => { const i = KEYS.indexOf(moveFor(x)); return html`<span class=${'thumb ' + cls} aria-hidden="true" style=${`width:${s}px;height:${s}px;background-image:url(${sheet(S.profile?.figure)});background-size:${COLS * s}px ${ROWS * s}px;background-position:${-(i % COLS) * s}px ${-Math.floor(i / COLS) * s}px`}></span>`; };
+/** The same picture as a background that fills whatever box it is given. */
+export const small = x => { const i = KEYS.indexOf(moveFor(x)); return `background-image:url(${sheet(S.profile?.figure)});background-size:${COLS * 100}% ${ROWS * 100}%;background-position:${i % COLS / (COLS - 1) * 100}% ${Math.floor(i / COLS) / (ROWS - 1) * 100}%`; };
 const VIEWS = [['Front', 0], ['Side', Math.PI / 2], ['Back', Math.PI]];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function Demo({ x, compact }) {

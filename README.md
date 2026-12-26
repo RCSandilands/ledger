@@ -32,6 +32,8 @@ Programmes, classes and recipes can be handed to another phone as a small `.ledg
 
 Two people can train on one phone (`js/lib/duo.js`). The guest's sets never enter the owner's log: they wait in the profile until they are sent as a `.ledger.json` file. Two people can also follow one plan on two phones: `js/lib/pair.js` holds the rules, a plan's `pair` field holds the other person's side, and `js/lib/qr.js` draws the codes that carry invitations and updates across. Cooking ahead (`js/lib/batch.js`) hands over portions the same way.
 
+`js/lib/blocks.js` lays a session out as a warm-up, a main lift, supersets and a circuit. An item's `pair` ties it to the one after; `fin` marks the finishing circuit; `reps` as a list means sets that get heavier. The big pictures on plan pages come from `data/cover-*.webp`, drawn by `tools/covers.cjs` in the order listed in `js/lib/covers.js`.
+
 `js/lib/recover.js` holds the plans for injuries and for after a birth: stages, what each asks for before moving on, and when to stop and get help. It is general guidance, written from public NHS leaflets, and no clinician has checked it.
 
 The guided tour (`js/screens/tour.js`) runs the real screens on a made-up log from `js/lib/sample.js`. `js/lib/demo.js` marks the tab, and while that mark is set `store.js` writes nothing and the Android side is switched off. Anything new that saves outside `store.js` must check `demo` too.

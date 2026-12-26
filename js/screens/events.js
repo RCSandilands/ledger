@@ -2,13 +2,15 @@
 import { html, useState, useEffect, useRef, useStore, Icon, Head, Sec, Seg, Chips, Toggle, go, goBack, toast, openSheet, closeSheet, confirmSheet } from '../ui/kit.js';
 import { S, ex, index, savePlan, deletePlan, setRace, saveWorkout, saveProfile, uid, clone } from '../lib/store.js';
 import { today, fWeekday, fLong, fDayMonth, fFull, daysBetween, addDays, weekStart, clock } from '../lib/dates.js';
-import { KIT, EASY, estimate, inWeek } from '../lib/plan.js';
+import { KIT, EASY, inWeek } from '../lib/plan.js';
 import { parts, total, phrase } from '../lib/programmes.js';
 import * as E from '../lib/events.js';
 import { levelOf } from '../lib/coach.js';
 import { Thumb } from '../ui/demo.js';
 import { COL, PHASE, Columns, Strip, Slide, Key } from '../ui/viz.js';
-import { Days, DAY, Multi, Pick, Step, plural, startPlan, startPlanDay, Session, nameSheetFor } from './plan.js';
+import { leadOf } from '../lib/covers.js';
+import { Cover, SessCard, PlanCover, WeekStep } from '../ui/cover.js';
+import { DayList, dayName, Days, DAY, Multi, Pick, Step, plural, startPlan, startPlanDay, Session, nameSheetFor } from './plan.js';
 import { PairCard, Both, stepsFor, askPair, sendInvite } from './pair.js';
 import { joint, myPart, shareText, doubles, newPair } from '../lib/pair.js';
 import { Intervals, beginRun, SPOT, GpsToggle } from './programmes.js';
@@ -44,13 +46,21 @@ export function EventSetup({ id }) {
     ${p && html`<${Sec} title="Your plan"><div class="pad-x"><${Load} p=${p} at=${w} onPick=${setAt} /></div><${Agenda} p=${p} w=${w} peek /></${Sec}>
       <div class="pad"><button class="btn primary xl" onClick=${start}>Start training</button></div>`}<p class="note pad-x">General guidance for healthy adults. Check with your GP first if you have a heart condition, chest pain, dizziness or a joint problem, or if you are pregnant.</p></main>`;
 }
+const HUE = { lift: COL.gold, run: COL.blue, ride: COL.orange, hike: COL.green, swim: COL.violet, mix: COL.pink, erg: COL.green, race: COL.gold };
+/** The exercise whose picture stands for a session. */
+const picOf = (p, w, d, s) => s.kind === 'lift' ? leadOf(p.days[d].items.filter(i => inWeek(i, w)).map(i => ex(i.ex))) : s.kind === 'mix' ? ex((s.steps.find(q => q.ex && !q.run) || s.steps.find(q => q.ex)).ex) : s.kind === 'race' ? ex(E.eventOf(p).x) : ex({ run: 'running (outdoor)', ride: 'cycling (outdoor)', hike: 'hiking', swim: 'swimming', erg: 'rowing machine' }[s.kind]);
+/** One week of the plan with a picture for each session, and its rest days. */
+function EventDays({ p, w, g }) {
+  const l = E.agenda(p).filter(a => a.w === w), now = today(), from = weekStart(l[0].date), days = Array.from({ length: 7 }, (_, i) => addDays(from, i)).filter(d => d >= p.start && d <= p.date).map(date => ({ date, l: l.filter(a => a.date === date).map(a => ({ ...a, k: `${a.w}-${a.d}`, done: g.done.get(`${a.w}-${a.d}`), skip: g.skip.has(`${a.w}-${a.d}`) })) }));
+  return html`<${DayList} fixed W=${{ days, loose: [] }} pid=${p.id} card=${a => { const s = E.sess(p, a.w, a.d), cur = p.on && g.next && g.next.w === a.w && g.next.d === a.d, gone = !a.done && !a.skip && a.date < now; return html`<${SessCard} key=${a.k} x=${picOf(p, a.w, a.d, s)} c=${HUE[s.kind]} done=${!!a.done} off=${a.skip || gone} cur=${cur} title=${s.name} sub=${a.done ? 'Done' : gone ? 'Missed. Leave it and carry on' : a.skip ? 'Skipped' : s.kind === 'race' ? fDayMonth(a.date) : brief(p, a.w, a.d, s)} onClick=${() => go(a.done ? 'workout/' + a.done.id : `plan/${p.id}/${a.w}/${a.d}`)} onPlay=${cur && a.date <= now && (() => launch(p, a.w, a.d, s))}>${s.run && !a.done && html`<${Intervals} l=${parts(s.run)} h=${34} />`}</${SessCard}>`; }} />`;
+}
 /** One week, day by day. */
 function Agenda({ p, w, g, peek }) {
   const l = E.agenda(p).filter(a => a.w === w), now = today();
   return html`<div class="agenda">${l.map(a => { const s = E.sess(p, a.w, a.d), k = `${a.w}-${a.d}`, done = g?.done.get(k), cur = g?.next && g.next.w === a.w && g.next.d === a.d, gone = g && !done && a.date < now, body = html`<span class=${'ag-d' + (a.date === now ? ' now' : '')}><small>${DAY[(new Date(a.date + 'T12:00Z').getUTCDay() + 6) % 7]}</small><b>${+a.date.slice(8)}</b></span><span class="grow"><b>${s.name}</b><small>${done ? 'Done' : gone ? 'Missed. Leave it and carry on' : s.kind === 'race' ? fDayMonth(a.date) : g?.skip.has(k) ? 'Skipped' : brief(p, a.w, a.d, s)}</small></span>${done ? html`<span class="tickd"><${Icon} n="check" /></span>` : html`<${Icon} n=${TICK[s.kind]} s="20" />`}`;
     return peek ? html`<div class="ag" key=${k}>${body}</div>` : html`<button class=${`ag${cur ? ' cur' : ''}${gone ? ' gone' : ''}`} key=${k} onClick=${() => go(done ? 'workout/' + done.id : `plan/${p.id}/${a.w}/${a.d}`)}>${body}</button>`; })}</div>`;
 }
-const brief = (p, w, d, s) => s.kind === 'lift' ? `${plural(p.days[d].items.filter(i => inWeek(i, w)).length, 'exercise')}, about ${estimate({ items: p.days[d].items })} min` : s.kind === 'mix' ? `${plural(s.steps.filter(x => !x.gap).length, 'part')}, about ${s.mins} min` : s.kind === 'swim' ? `${s.m.toLocaleString('en-GB')} m, about ${s.mins} min` : hm(s.mins);
+const brief = (p, w, d, s) => s.kind === 'lift' ? `${plural(p.days[d].items.filter(i => inWeek(i, w)).length, 'exercise')}, about ${s.mins} min` : s.kind === 'mix' ? `${plural(s.steps.filter(x => !x.gap).length, 'part')}, about ${s.mins} min` : s.kind === 'swim' ? `${s.m.toLocaleString('en-GB')} m, about ${s.mins} min` : hm(s.mins);
 
 /* ---------- cards for Today and Train ---------- */
 export function NextEvent({ p }) {
@@ -58,7 +68,7 @@ export function NextEvent({ p }) {
   if (g.past) { const did = g.done.get(`${p.weeks - 1}-${p.keys.length}`); return html`<div class="card evnext" style=${`--c:${C}`}><h2>${did ? `${p.name} done` : `How did ${p.name} go?`}</h2><p class="mut">${did ? 'Take a week or two of easy movement, whatever you fancy, before you build again.' : 'Log it while you remember, then take it easy for a week or two.'}</p><div class="two-a">${!did && html`<button class="btn primary" onClick=${() => go(`plan/${p.id}/${p.weeks - 1}/${p.keys.length}`)}>Log my result</button>`}<button class="btn" onClick=${() => { savePlan({ ...clone(p), on: false }); go('programmes'); }}>What is next?</button></div></div>`; }
   const n = g.next, s = n && E.sess(p, n.w, n.d), d = n && daysBetween(now, n.date), done = g.all.length > 1 ? g.all.filter(a => a.date < p.date).length : 1, ph = E.phaseOf(p, g.w);
   return html`<div class="card evnext" style=${`--c:${C}`}><button class="evcount" onClick=${() => go('plan/' + p.id)}><span class="grow"><small>${p.name}, ${E.PHASES[ph][0].toLowerCase()} phase</small><b>${g.days === 0 ? 'Race day' : left(g.days)}</b></span><${Icon} n="next" /></button><${Timeline} p=${p} g=${g} />
-    ${n && html`<button class="card-t" onClick=${() => go(`plan/${p.id}/${n.w}/${n.d}`)}><span class="grow"><small>${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : fWeekday(n.date)}</small><h2>${s.name}</h2><span class="mut">${s.kind === 'race' ? 'You are ready. Trust the work.' : `${p.pair && joint(p, n.w, n.d) ? `With ${p.pair.name}. ` : ''}${brief(p, n.w, n.d, s)}`}</span></span><span class="evicon"><${Icon} n=${TICK[s.kind]} s="26" /></span></button>${s.run && html`<div class="mt"><${Intervals} l=${parts(s.run)} h=${40} /></div>`}
+    ${n && html`<button class="card-t" onClick=${() => go(`plan/${p.id}/${n.w}/${n.d}`)}><span class="grow"><small>${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : fWeekday(n.date)}</small><h2>${s.name}</h2><span class="mut">${s.kind === 'race' ? 'You are ready. Trust the work.' : `${p.pair && joint(p, n.w, n.d) ? `With ${p.pair.name}. ` : ''}${brief(p, n.w, n.d, s)}`}</span></span><${Cover} x=${picOf(p, n.w, n.d, s)} /></button>${s.run && html`<div class="mt"><${Intervals} l=${parts(s.run)} h=${40} /></div>`}
     <button class=${'btn xl' + (d === 0 ? ' primary' : '')} onClick=${() => d === 0 ? launch(p, n.w, n.d, s) : go(`plan/${p.id}/${n.w}/${n.d}`)}>${d === 0 ? s.kind === 'swim' ? 'See the swim' : s.kind === 'race' ? 'Open race day' : 'Start' : 'See the session'}</button>`}</div>`;
 }
 /** Phases to scale, with a marker for now. */
@@ -73,11 +83,11 @@ function launch(p, w, d, s, both = p.pair && joint(p, w, d)) {
 export function EventPlan({ p, w: w0, d }) {
   useStore(); const now = today(), g = E.standingOf(p, S.workouts, now), [w, setW] = useState(g.next?.w ?? g.w), e = E.eventOf(p), C = COL[e.col]; if (d !== undefined && w0 !== undefined) { const s = E.sess(p, w0, d); return s.kind === 'race' ? html`<${RaceDay} p=${p} w=${w0} d=${d} />` : s.kind === 'lift' ? html`<${Session} p=${p} w=${w0} d=${d} />` : html`<${EventSession} p=${p} w=${w0} d=${d} s=${s} />`; }
   const ph = E.phaseOf(p, w), more = () => openSheet(() => html`<div class="pad"><h2>${p.name}</h2><div class="menu"><button onClick=${() => closeSheet(() => nameSheetFor('Name this event', p.name, name => savePlan({ ...clone(p), name })))}><${Icon} n="edit" />Rename</button><button onClick=${() => closeSheet(() => openSheet(() => html`<${When} p=${p} />`, { label: 'Date and days' }))}><${Icon} n="cal" />Change the date or days</button>${p.on && html`<button onClick=${() => closeSheet(() => { savePlan({ ...clone(p), on: false }); toast('Plan paused'); })}><${Icon} n="pause" />Pause plan</button>`}<button class="dang" onClick=${() => closeSheet(() => confirmSheet({ title: 'Delete this plan?', body: 'Sessions you logged with it stay in your history.', yes: 'Delete plan', run: () => { deletePlan(p.id); go('train'); toast('Plan deleted', { action: 'Undo', run: () => savePlan(p) }); } }))}><${Icon} n="trash" />Delete plan</button></div></div>`, { label: 'Plan options' });
-  const kept = g.all.filter(a => a.date < now && a.d < p.keys.length), did = kept.filter(a => g.done.has(`${a.w}-${a.d}`)).length;
+  const kept = g.all.filter(a => a.date < now && a.d < p.keys.length), did = kept.filter(a => g.done.has(`${a.w}-${a.d}`)).length, n = p.on && g.next, ns = n && E.sess(p, n.w, n.d), nx = n && !g.past && { x: picOf(p, n.w, n.d, ns), when: `Next, ${daysBetween(now, n.date) < 2 ? dayName(n.date).toLowerCase() : fWeekday(n.date)}`, name: ns.name, sub: ns.kind === 'race' ? 'You are ready. Trust the work.' : brief(p, n.w, n.d, ns), go: () => go(`plan/${p.id}/${n.w}/${n.d}`), play: () => launch(p, n.w, n.d, ns) };
   return html`<main class="ev" style=${`--c:${C}`}><${Head} back="train" title=${p.name} sub=${fFull(p.date)} right=${html`<button class="iconbtn" aria-label="Plan options" onClick=${more}><${Icon} n="more" /></button>`} />
-    <div class="evhero big"><${Thumb} x=${ex(e.x)} s=${132} /><div><b>${g.past ? 'Done' : g.days === 0 ? 'Today' : left(g.days)}</b><span>${g.past ? 'Time to recover' : g.days === 0 ? 'Go and enjoy it' : `to go. Week ${g.w + 1} of ${p.weeks}`}</span>${kept.length > 0 && html`<span>${did} of ${kept.length} sessions so far</span>`}</div></div>
+    <${PlanCover} x=${ex(e.x)} c=${C} v=${g.all.length ? Math.min(1, g.done.size / g.all.length) : 0} state=${g.past ? 'Finished' : !p.on ? g.done.size ? 'Paused' : 'Not started' : `Week ${g.w + 1} of ${p.weeks}, ${E.PHASES[E.phaseOf(p, g.w)][0].toLowerCase()}`} big=${g.past ? 'Done' : g.days === 0 ? 'Today' : left(g.days)} sub=${g.past ? 'Time to recover' : kept.length > 0 ? `to go. ${did} of ${kept.length} sessions so far` : g.days === 0 ? 'Go and enjoy it' : 'to go'} onSwap=${p.on && !g.past && (() => go('programmes'))} next=${nx} />
     ${!p.on && !g.past && html`<div class="pad"><button class="btn primary xl" onClick=${() => startPlan(p, () => {})}>${g.done.size ? 'Pick this plan back up' : 'Start this plan'}</button></div>`}
-    ${!g.past && html`<${PairCard} p=${p} />`}<div class="pad-x"><${Load} p=${p} at=${w} onPick=${setW} g=${g} height=${132} /></div><p class="note pad-x">${E.PHASES[ph][1]}.</p><${Agenda} p=${p} w=${w} g=${g} />
+    ${!g.past && html`<${PairCard} p=${p} />`}<div class="pad-x"><${Load} p=${p} at=${w} onPick=${setW} g=${g} height=${132} /></div><${WeekStep} w=${w} weeks=${p.weeks} on=${setW} sub=${E.PHASES[ph][0]} of=${i => E.PHASES[E.phaseOf(p, i)][0]} /><p class="note pad-x wnotes">${E.PHASES[ph][1]}.</p><${EventDays} p=${p} w=${w} g=${g} />
     <${Sec} title="For the day"><div class="tiles">${(p.prog === 'hyrox' || e.km) && html`<button onClick=${() => go('race/' + p.id)}><${Icon} n="chart" /><b>${p.prog === 'hyrox' ? 'Race calculator' : 'Pace calculator'}</b><small>${p.prog === 'hyrox' ? 'Move the times about and see your finish' : 'Your finish and training paces'}</small></button>`}<button onClick=${() => go(`plan/${p.id}/${p.weeks - 1}/${p.keys.length}`)}><${Icon} n="flag" /><b>Race day guide</b><small>Food, kit and how to pace it</small></button></div></${Sec}></main>`;
 }
 function When({ p }) {

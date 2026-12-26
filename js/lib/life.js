@@ -29,8 +29,8 @@ export function itemsOn(p, w, d, now, ctx) {
     const it = itemAt(raw, w), x = map.get(it.ex); if (!x) { out.push(it); continue; }
     if (spares(x, sore) && (!away || canDo(x, kit))) { out.push(it); continue; }
     const y = it.slot && options(it.slot, { ...ctx, kit, level: p.level, now, easyOn: sore }).find(y => !used.has(y.id) && !out.some(o => moveFor(map.get(o.ex)) === moveFor(y)));
-    if (!y) { notes.push({ out: x.id }); continue; } used.add(y.id);
-    const n = itemFor(y, it.slot, p.aim, p.level), { role, wk, ph, end, pair, ...keep } = it; out.push(n.mins || it.mins || noLoad(y) ? { ...n, ...(it.sets && !n.mins && { sets: Math.min(it.sets, 4) }), stands: x.id } : { ...keep, ex: y.id, lo: it.lo ?? n.lo, hi: it.hi ?? n.hi, stands: x.id }); notes.push({ out: x.id, in: y.id });
+    if (!y) { notes.push({ out: x.id }); if (!it.pair && out.at(-1)?.pair) { const { pair, ...q } = out.at(-1); out[out.length - 1] = q; } continue; } used.add(y.id);
+    const n = itemFor(y, it.slot, p.aim, p.level), { role, wk, ph, end, reps, ...keep } = it; out.push(n.mins || it.mins || noLoad(y) ? { ...n, ...(it.pair && { pair: true }), ...(it.sets && !n.mins && { sets: Math.min(it.sets, 4) }), stands: x.id } : { ...keep, ex: y.id, lo: it.lo ?? n.lo, hi: it.hi ?? n.hi, stands: x.id }); notes.push({ out: x.id, in: y.id });
   }
   // Little left that can be done here: make it up with whatever can, legs and trunk included.
   const want = Math.min(4, l.length); for (const slot of ['press', 'row', 'squat', 'core', 'thrust', 'lunge', 'core2', 'hinge2']) if (out.length < want) { const y = options(slot, { ...ctx, kit, level: p.level, now, easyOn: sore }).find(y => !used.has(y.id) && !out.some(o => moveFor(map.get(o.ex)) === moveFor(y))); if (y) { used.add(y.id); out.push({ ...itemFor(y, slot, p.aim, p.level), extra: true }); } }
@@ -41,11 +41,11 @@ export function itemsOn(p, w, d, now, ctx) {
 /** Fits a session into fewer minutes: the main lifts stay, small ones are paired up, then sets go, then the last exercises. */
 export function shorten(items, mins) {
   let l = items.map(({ ph, end, ...i }) => i.mins ? { ...i, mins: Math.min(i.mins, 8) } : i); const time = () => l.reduce((a, i) => a + (i.mins || i.sets * (40 + (i.pair ? 15 : i.rest || 90)) / 60) + 1, 3);
-  if (time() > mins) l = l.filter(i => !i.mins || l.length < 3);
+  if (time() > mins) l = l.filter(i => !i.fin); if (time() > mins) l = l.filter(i => !i.mins || l.length < 3); if (l.at(-1)?.pair) { const { pair, ...q } = l.at(-1); l[l.length - 1] = q; }
   if (time() > mins) for (let i = 1; i < l.length - 1; i += 2) if (!l[i].pair && !l[i].mins && !l[i + 1].mins && !l[i].role) { l[i].pair = true; const n = Math.max(l[i].sets, l[i + 1].sets); l[i].sets = l[i + 1].sets = n; l[i + 1].rest = Math.min(l[i + 1].rest || 90, 75); }
   while (time() > mins) {
     const big = l.map((i, n) => [i, n]).filter(([i]) => i.sets > 2 && !i.role).sort((a, b) => b[0].sets - a[0].sets || b[1] - a[1])[0];
-    if (big) { big[0].sets--; const n = big[1], mate = l[n].pair ? l[n + 1] : l[n - 1]?.pair ? l[n - 1] : null; if (mate && mate.sets > 2) mate.sets = big[0].sets; }
+    if (big) { big[0].sets--; if (big[0].reps) big[0].reps = big[0].reps.slice(0, -1); const n = big[1], mate = l[n].pair ? l[n + 1] : l[n - 1]?.pair ? l[n - 1] : null; if (mate && mate.sets > 2) mate.sets = big[0].sets; }
     else if (l.length > 2) { l.pop(); if (l.at(-1).pair) delete l.at(-1).pair; } else { const s = l.find(i => i.rest > 90); if (s) s.rest = 90; break; }
   }
   return l;

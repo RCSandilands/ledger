@@ -25,6 +25,7 @@ const DAYS = {
   push: ['Push', 'press ohp press2 side tri fly tri2'], pull: ['Pull', 'pull row rear row2 bi bi2 pull2'], legs: ['Legs', 'squat hinge2 squat2 hams calves core quads'],
   push2: ['Push B', 'ohp press2 press side fly tri2 tri'], pull2: ['Pull B', 'row pull2 rear hinge2 bi2 bi row2'], legs2: ['Legs B', 'hinge lunge thrust quads hams calves core2'],
 };
+export const typeOf = slot => SLOT[slot]?.[0] || 0;
 export const splitFor = (days, level) => ({ 1: ['a'], 2: ['a', 'b'], 3: level === 'lots' ? ['push', 'pull', 'legs'] : ['a', 'b', 'c'], 4: ['ua', 'la', 'ub', 'lb'], 5: ['ua', 'la', 'push', 'pull', 'legs2'], 6: ['push', 'pull', 'legs', 'push2', 'pull2', 'legs2'] })[days];
 export const WEEKDAYS = { 1: [2], 2: [1, 4], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
 // sets, low reps, high reps, rest in seconds
@@ -36,7 +37,7 @@ const BENCHY = new Set('bench closebench incline decline dbbench dbincline dbdec
 const NEEDS_BAR = new Set('pullup chinup hangknee hangleg invertedrow'.split(' ')), NEEDS_GYM = new Set('dip assistpullup backext wheel pallof nordic'.split(' '));
 export function canDo(x, kit) {
   const m = moveFor(x), K = k => kit.includes(k);
-  if (x.category === 'Cardio') return ['run', 'walk', 'skip', 'jack'].includes(m) && !/treadmill|incline/i.test(x.name) ? true : K('cardio');
+  if (x.category === 'Cardio') return ['run', 'walk', 'skip', 'jack', 'burpee'].includes(m) && !/treadmill|incline/i.test(x.name) ? true : K('cardio');
   if (BENCHY.has(m) && !K('bench') && x.equip !== 'machine') return false;
   if (NEEDS_BAR.has(m)) return K('bar') || K('machines'); if (NEEDS_GYM.has(m)) return K('machines');
   return x.equip === 'bodyweight' || K({ barbell: 'barbell', ez: 'barbell', dumbbell: 'dumbbell', kettlebell: 'kettlebell', band: 'bands', machine: 'machines', cable: 'machines' }[x.equip]);
@@ -54,7 +55,7 @@ export function styleSplit(style, days) {
 const ODD = /one.?arm|single.?(arm|leg)|deficit|paused|21s|box squat|squeeze|assisted|zercher|cross body|weighted/i;
 /** Exercises for a slot, best first: movements people do most, then ones this person already trains. */
 export function options(slot, { exercises, index, kit, level = 'some', now, used = new Map(), easyOn = [], must = [], never = [] }) {
-  const order = SLOT[slot][1].split(' ');
+  const order = SLOT[slot]?.[1].split(' '); if (!order) return [];
   return exercises.map(x => {
     const at = order.indexOf(moveFor(x)); if (at < 0 || never.includes(x.id) || !canDo(x, kit) || !spares(x, easyOn) || (level === 'new' && /nordic|pullup|chinup|skull/.test(order[at]) && order.length > at + 1)) return null;
     const n = (index.get(x.id) || []).filter(s => daysBetween(s.date, now) <= 540).length;
@@ -85,11 +86,14 @@ export function build(o, ctx) {
     while (estimate({ items }) > mins + 5) { const big = items.filter(i => i.sets > 2).sort((a, b) => b.sets - a.sets)[0]; if (!big) break; big.sets--; }
     return { name, items };
   });
+  if (o.lay) out.forEach((d, n) => { d.items = o.lay(d.items, { aim, level, kit, easyOn, never, n }, ctx); });
   return { days: out, weeks, aim, level, kit, mins, focus, ...(easyOn.length && { easyOn }), ...(never.length && { never }) };
 }
 /** Sets a week for each muscle, the way the rest of the app counts them. */
 export function planSets(p, exMap, w = 0) { const m = {}; for (const d of p.days) for (const it of d.items) { const x = exMap.get(it.ex); if (!x || it.mins || x.category === 'Cardio' || !inWeek(it, w)) continue; for (const k of x.muscles.p) m[k] = (m[k] || 0) + itemAt(it, w).sets; for (const k of x.muscles.s) m[k] = (m[k] || 0) + itemAt(it, w).sets / 2; } return m; }
-export const estimate = d => Math.round(d.items.reduce((a, i) => a + (i.mins || i.sets * (40 + (i.pair ? 15 : i.rest || 90)) / 60) + 1, 3) / 5) * 5;
+/** Seconds one set takes. */
+export const setSecs = i => i.d ? i.d * 300 : i.secs || 40;
+export const estimate = d => Math.round(d.items.reduce((a, i) => a + (i.mins || i.sets * (setSecs(i) + (i.pair ? 15 : i.rest || 90)) / 60) + (i.fin ? .3 : 1), 3) / 5) * 5;
 
 /** Easier weeks come every fourth week, or at the end of a shorter plan. */
 export const easyWeek = (p, w) => p.calm?.includes(w) ? true : p.easy ? p.easy.includes(w) || w >= p.weeks - 1 : p.weeks >= 4 && ((w + 1) % 4 === 0 || w + 1 === p.weeks && p.weeks % 4 > 1);
@@ -101,11 +105,15 @@ const roundTo = (v, s) => Math.round(v / s) * s, down = (v, s) => Math.floor(v /
  *  mine: this plan's finished workouts, as a Map from workout to week. */
 export function prescribe(x, it, p, w, sessions = [], mine = new Map(), now) {
   const part = i => it.ph ? it.ph.indexOf(phaseAt(it, i)) : 0, here = part(w); if (it.ph) { mine = new Map([...mine].filter(([, i]) => part(i) === here)); it = itemAt(it, w); }
-  sessions = sessions.filter(s => s.sets.length && (it.mins || s.sets.some(q => q.r > 0)));
+  const raw = sessions; sessions = sessions.filter(s => s.sets.length && (it.mins || s.sets.some(q => q.r > 0)));
   if (it.wk) { const v = weekly(it, w); return { sets: v ? Array.from({ length: v[0] }, () => ({ w: 0, r: v[1] })) : [], why: v?.[2] || '' }; }
   if (it.mins) return { sets: [{ w: 0, r: 0, t: it.mins * 60, d: 0 }], why: '' };
-  const easy = easyWeek(p, w), n = easy ? Math.max(2, Math.ceil(it.sets * .6)) : it.sets, step = STEP[x.equip] || 2.5, big = /barbell|machine/.test(x.equip) && /squat|hinge|thrust/.test(it.slot || '') ? step * 2 : step, all = (wt, r) => Array.from({ length: n }, () => ({ w: wt, r }));
+  const easy = easyWeek(p, w), n = easy ? Math.max(Math.min(2, it.sets), Math.ceil(it.sets * .6)) : it.sets;
+  // Circuits go by distance, time or a set number of reps. The weight is whatever was used last.
+  if (it.fin || it.d || it.secs) { const top = it.w ?? (raw.filter(s => s.sets.length && s.top > 0).at(-1)?.top || 0); return { sets: Array.from({ length: n }, () => ({ w: noLoad(x) ? 0 : top, r: it.d || it.secs ? 0 : it.lo, ...(it.d && { d: it.d }), ...(it.secs && { t: it.secs }) })), why: '' }; }
+  const step = STEP[x.equip] || 2.5, big = /barbell|machine/.test(x.equip) && /squat|hinge|thrust/.test(it.slot || '') ? step * 2 : step, all = (wt, r) => Array.from({ length: n }, () => ({ w: wt, r }));
   const bw = noLoad(x) && !sessions.some(s => s.top > 0), last = sessions.at(-1), ours = sessions.filter(s => mine.has(s.wid) && !easyWeek(p, mine.get(s.wid))).at(-1), gap = last ? daysBetween(last.date, now) : 0;
+  if (it.reps && !bw && x.equip !== 'band') return climb(it, { p, w, easy, n, step, big, ours: gap <= 28 ? ours : null, last, gap, sessions, now, mine, x });
   const lift = (v, note) => ({ sets: all(Math.max(0, easy ? roundTo(v * .9, step) : v), it.lo), why: easy ? 'About 10% lighter than usual.' : note });
   // A fresh start someone agreed to holds until the lift has been done once since. Sets from before it no longer set the weight.
   const rs = p.reset?.[x.id]; if (rs && !bw && !(ours && ours.date >= rs.at)) return lift(Math.max(BAR[x.equip] || 0, roundTo(rs.w, step)), rs.why);
@@ -121,8 +129,25 @@ export function prescribe(x, it, p, w, sessions = [], mine = new Map(), now) {
   }
   const recent = sessions.filter(s => daysBetween(s.date, now) <= 75), pool = recent.length ? recent : sessions.filter(s => daysBetween(s.date, now) <= 400), best = Math.max(0, ...(pool.length ? pool : [last]).map(s => s.e1rm));
   if (!best) { const top = last.top; return lift(gap > 60 ? roundTo(top * .85, step) : top, gap > 60 ? 'Lighter than before, as it has been a while.' : 'The weight you used last time.'); }
-  const mid = Math.round((it.lo + it.hi) / 2), v = best * (recent.length ? 1 : .85) / (1 + (mid + inReserve(p, w)) / 30), wt = Math.max(BAR[x.equip] || 0, down(v, step));
+  const mid = Math.round((it.lo + it.hi) / 2), v = best * (recent.length ? 1 : .85) / (1 + (mid + inReserve(p, w)) / 30), wt = Math.max(BAR[x.equip] || 0, down(recent.length || !last.top ? v : Math.min(v, last.top), step)); // after a long break, never more than last time
   return { sets: all(easy ? roundTo(wt * .9, step) : wt, mid), why: easy ? 'About 10% lighter than usual.' : recent.length ? `Worked out from your best recent set.` : `Set lighter, as you last did this ${Math.round(gap / 30)} months ago.` };
+}
+/** Reps that come down set by set while the weight goes up. The last set is the one that has to grow; the rest are worked out from it. */
+function climb(it, { p, w, easy, n, step, big, ours, last, gap, sessions, now, mine, x }) {
+  const reps = easy ? it.reps.slice(0, n) : it.reps, low = Math.min(...it.reps), res = inReserve(p, w), part = r => 1 / (1 + (r + (easy ? 2 : res)) / 30), least = BAR[x.equip] || 0;
+  const from = (top, why) => { const T = easy ? top * .9 : top; let hold = 0; return { sets: reps.map(r => { const v = Math.max(least, Math.min(top, roundTo(T * part(r) / part(low), step))); hold = Math.max(hold, v); return { w: hold, r }; }), why: easy ? 'An easier week, so the heaviest set is left out.' : why }; };
+  const rs = p.reset?.[x.id]; if (rs && !(ours && ours.date >= rs.at)) return from(roundTo(rs.w, step), rs.why);
+  if (!last) return { sets: reps.map(r => ({ w: 0, r })), why: 'First time. Start light, and add a little each set as the reps come down.' };
+  if (ours) {
+    const top = ours.top, S = ours.sets, met = S.length >= it.reps.length && it.reps.every((r, i) => S[i].r >= r), short = it.reps.reduce((a, r, i) => a + Math.max(0, r - (S[i]?.r ?? r)), 0);
+    if (met && S.at(-1).left !== 0) return from(top + (S.at(-1).left >= 4 ? big * 2 : big), `Up from ${top} kg on your last set. You got every rep last time.`);
+    if (met) return from(top, 'Same weights as last time, as your last set took everything.');
+    if (short > it.reps.length) return from(roundTo(Math.max(step, top * .95), step), `A little lighter than ${top} kg, so you can get every rep.`);
+    return from(top, 'Same weights as last time. Get every rep and they go up.');
+  }
+  const recent = sessions.filter(s => daysBetween(s.date, now) <= 75), pool = recent.length ? recent : sessions.filter(s => daysBetween(s.date, now) <= 400), best = Math.max(0, ...(pool.length ? pool : [last]).map(s => s.e1rm));
+  if (!best) return from(roundTo(last.top * (gap > 60 ? .85 : 1), step), gap > 60 ? 'Lighter than before, as it has been a while.' : 'Built up to the weight you used last time.');
+  return from(Math.max(least, down(recent.length || !last.top ? best * part(low) : Math.min(best * .85 * part(low), last.top), step)), recent.length ? 'Worked out from your best recent set.' : `Set lighter, as you last did this ${Math.round(gap / 30)} months ago.`);
 }
 /** Some exercises follow a set course, week by week, and sit out the weeks they are not needed. */
 export const weekly = (it, w) => it.wk[Math.min(w, it.wk.length - 1)];
@@ -138,9 +163,11 @@ export function progress(p, workouts) {
   for (let w = 0; w < p.weeks; w++) for (let d = 0; d < p.days.length; d++) { const k = key(w, d); if (done.has(k) || skip.has(k)) passed++; else next ||= { w, d }; }
   return { done, skip, next, total: p.weeks * p.days.length, passed, count: done.size };
 }
+/** A session's name. In a numbered plan it counts up: Lower body 1, Lower body 2. */
+export const nameAt = (p, w, d) => { const x = p.days[d]; return !x ? '' : p.num && x.items.length ? `${x.name} ${w + 1}` : x.name; };
 /** The date the next session falls on, from the weekdays chosen (0 is Monday). */
 export function dueDate(p, workouts, now) {
   const trained = workouts.some(w => w.date === now && w.plan?.id === p.id), wd = d => (Math.floor(new Date(d + 'T00:00:00Z') / 864e5) + 3) % 7;
   for (let i = trained ? 1 : 0; i < 120; i++) { const d = addDays(now, i); if ((p.on7?.length ? p.on7 : [0, 2, 4]).includes(wd(d)) && !(p.life || []).some(l => l.rest && d >= l.from && d <= l.to)) return d; } return now;
 }
-export const targetText = it => it.mins ? `${it.mins} minutes` : `${it.sets} × ${it.lo === it.hi ? it.lo : `${it.lo} to ${it.hi}`}`;
+export const targetText = it => it.mins ? `${it.mins} minutes` : it.d ? `${it.sets} × ${it.d < 1 ? `${Math.round(it.d * 1000)} m` : `${it.d} km`}` : it.secs ? `${it.sets} × ${it.secs} seconds` : it.reps ? it.reps.join(', ') : `${it.sets} × ${it.lo === it.hi ? it.lo : `${it.lo} to ${it.hi}`}`;
