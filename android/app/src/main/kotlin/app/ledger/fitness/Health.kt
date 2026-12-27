@@ -31,6 +31,7 @@ import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -39,6 +40,7 @@ import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Volume
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Period
@@ -165,6 +167,19 @@ class Health(private val context: Context) {
             out.put(JSONObject().put("id", o.getString("id")).put("src", app(from)).put("top", top).put("step", step / 1000.0).put("c", JSONArray().apply { for (k in 0 until n) put(if (c[k] == 0) 0 else Math.round(sum[k].toDouble() / c[k])) }).apply { kcal?.let { put("kcal", Math.round(it)) } })
         }
         return out
+    }
+    /** Steps and average heart rate for each half hour of a day. Nulls where nothing was recorded. */
+    suspend fun hours(date: String): JSONObject {
+        val may = client.permissionController.getGrantedPermissions(); val out = JSONObject(); val zone = ZoneId.systemDefault(); val day = LocalDate.parse(date)
+        val steps = StepsRecord::class ok may; val beats = HeartRateRecord::class ok may; if (!steps && !beats) return out
+        val st = arrayOfNulls<Long>(48); val hr = arrayOfNulls<Long>(48)
+        val sums = setOfNotNull(StepsRecord.COUNT_TOTAL.takeIf { steps }, HeartRateRecord.BPM_AVG.takeIf { beats })
+        for (g in client.aggregateGroupByDuration(AggregateGroupByDurationRequest(sums, TimeRangeFilter.between(day.atStartOfDay(zone).toInstant(), day.plusDays(1).atStartOfDay(zone).toInstant()), Duration.ofMinutes(30)))) {
+            val t = g.startTime.atZone(zone); val i = t.hour * 2 + t.minute / 30
+            if (steps) g.result[StepsRecord.COUNT_TOTAL]?.let { st[i] = (st[i] ?: 0) + it }; if (beats) g.result[HeartRateRecord.BPM_AVG]?.let { hr[i] = it }
+        }
+        fun row(l: Array<Long?>) = JSONArray().apply { l.forEach { put(it ?: JSONObject.NULL) } }
+        if (steps) out.put("st", row(st)); if (beats) out.put("hr", row(hr)); return out
     }
     /** Which apps have put what in Health Connect over the last two weeks, what Ledger may do, and which of the apps are here. */
     suspend fun check(): JSONObject {

@@ -17,8 +17,8 @@ export const EVERY = [[7, 'Every week'], [14, 'Every 2 weeks'], [30, 'Every mont
 export const covered = (a, now = Date.now()) => !!a && ((!!a.folder && !a.lost && now - a.put < 4 * 864e5) || (a.phone && now - a.taken < 14 * 864e5));
 /** Time to ask for a backup: nothing was ever saved, or it is a while and something is new since. */
 export function stale(s, now, auto) {
-  const p = s.profile, had = s.workouts.length > 0 || Object.keys(s.diary).length > 7; if (!had || covered(auto)) return false;
-  return !p.lastBackup || (daysBetween(p.lastBackup, now) >= (p.backEvery || 14) && (p.sinceBackup > 0 || Object.keys(s.diary).some(d => d > p.lastBackup)));
+  const p = s.profile, days = Object.keys(s.days || {}), had = s.workouts.length > 0 || Object.keys(s.diary).length > 7 || days.length > 7; if (!had || covered(auto) || p.backLater > now) return false;
+  return !p.lastBackup || (daysBetween(p.lastBackup, now) >= (p.backEvery || 14) && (p.sinceBackup > 0 || [...Object.keys(s.diary), ...days, ...(s.bodyweight || []).map(b => b.date)].some(d => d > p.lastBackup)));
 }
 export const baseOf = p => `ledger-auto-${(p?.name || 'me').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'me'}`;
 /** A short mark for a text, to tell whether anything changed. */

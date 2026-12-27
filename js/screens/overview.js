@@ -8,6 +8,7 @@ import { BodyPair } from '../ui/bodymap.js';
 import { Race, Scrub, Spark, Bars, Meter } from '../ui/charts.js';
 import { plural } from './plan.js';
 import { MonthCard } from './year.js';
+import { Lifted } from './lifted.js';
 export const nameOf = m => fMonth(m + '-01');
 const memo = f => { let k = -1, d, v; return now => { if (k !== S.hv || d !== now) { v = f(now); k = S.hv; d = now; } return v; }; };
 export const allMonths = memo(now => months(S.workouts, exMap(), now)), allStones = memo(() => milestones(S.workouts, exMap(), index())), allStories = memo(now => stories(S, exMap(), index(), now));
@@ -21,7 +22,7 @@ export function Overview() {
   const now = today(), st = allStories(now), stones = allStones(now);
   return html`<div class="gap"></div><${MonthCard} /><${YearCard} /><button class="card linkcard" onClick=${() => go('photos')}><${Icon} n="camera" /><span class="grow"><h2>Progress photos</h2><span class="mut">Slide between then and now</span></span><${Icon} n="next" /></button>
     ${st.length > 0 && html`<${Sec} title="What stands out"><div class="cards" tabindex="0" role="group" aria-label="Findings, scroll sideways">${st.map(s => html`<button class="story" onClick=${() => go(s.go)}><span class="story-n"><b>${s.big}</b> ${s.unit}</span><${Spark} v=${s.spark} bars=${s.bars} on=${s.on} w=${200} h=${46} /><strong>${s.title}</strong><small>${s.sub}</small></button>`)}</div></${Sec}>`}
-    <${MonthRace} now=${now} /><${Lapse} now=${now} /><${Weekdays} now=${now} />
+    <${MonthRace} now=${now} /><${Lapse} now=${now} /><${Lifted} /><${Weekdays} now=${now} />
     ${stones.next.length > 0 && html`<${Sec} title="Next milestones" right=${stones.got.length > 0 && html`<button class="link" onClick=${() => openSheet(() => html`<${Stones} />`, { label: 'Milestones reached' })}>${stones.got.length} reached</button>`}>${stones.next.slice(0, 4).map(n => html`<div class="lift"><span class="lift-t"><span>${n.title}</span><span class="num">${n.left}</span></span><${Meter} v=${n.v / n.of} label=${`${Math.round(n.v / n.of * 100)}% there`} /></div>`)}</${Sec}>`}`;
 }
 const Stones = () => html`<div class="flushsheet"><div class="pad"><h2>Milestones reached</h2></div>${allStones(today()).got.map(g => html`<${Line} m=${g.date.slice(0, 4)} m2=${fDayMonth(g.date)} title=${g.title} sub=${g.sub} />`)}</div>`;

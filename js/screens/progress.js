@@ -7,6 +7,7 @@ import { BodyPair, Scale } from '../ui/bodymap.js';
 import { LineChart, Bars, YearGrid, Meter, Spark } from '../ui/charts.js';
 import { Radar, Key, COL } from '../ui/viz.js';
 import { Overview } from './overview.js';
+import { Against } from './lifted.js';
 import { levelsFor } from './today.js';
 const TABS = [['overview', 'Overview'], ['strength', 'Strength'], ['muscles', 'Muscles'], ['calendar', 'Calendar'], ['records', 'Records']];
 export function Progress({ tab = 'overview', arg }) {
@@ -22,6 +23,7 @@ function Strength() {
   const pts = ss.filter(s => s.date >= from && s.e1rm > 0).map(s => ({ date: s.date, v: s.e1rm, tip: `from ${setText(s.sets.reduce((a, b) => (b.w * (1 + b.r / 30) * (b.r <= 12)) > (a.w * (1 + a.r / 30) * (a.r <= 12)) ? b : a))}` }));
   return html`<${Sec} title=${c.ex.name} right=${html`<button class="link" onClick=${() => go('exercise/' + encodeURIComponent(c.ex.id))}>Full history</button>`}>
     <${Chips} label="Period" value=${range} onChange=${setRange} options=${RANGES} /><div class="pad-x"><${LineChart} points=${pts} unit=" kg" label="Estimated one-rep max" /></div></${Sec}>
+    <${Against} key=${c.ex.id} ss=${ss} name=${c.ex.name} />
     <${Sec} title="Your main lifts" note="Best of the last 90 days against your best ever. Tap one to chart it.">${list.map(x => html`<button class=${'lift' + (x === c ? ' on' : '')} aria-pressed=${x === c} onClick=${() => { setId(x.ex.id); scrollTo({ top: 0, behavior: 'smooth' }); }}><span class="lift-t"><span>${x.ex.name}</span><span class="num">${x.cur ? html`<b>${kg1(x.cur)}</b> of ${kg1(x.best.v)} kg` : `Last trained ${ago(x.last)}`}</span></span><span class="lift-r"><${Meter} v=${x.pct} label=${`${Math.round(x.pct * 100)}% of best`} /><${Spark} v=${index().get(x.ex.id).filter(s => s.e1rm).slice(-20).map(s => s.e1rm)} w=${72} h=${28} /></span></button>`)}
     <p class="note pad-x">Estimated max uses sets of 12 reps or fewer: weight × (1 + reps ÷ 30).</p></${Sec}>`;
 }

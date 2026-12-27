@@ -1,4 +1,5 @@
 import { html, useState, useRef, useLayoutEffect } from './kit.js';
+import { useGlide, useMorph } from './motion.js';
 import { thin } from '../lib/stats.js';
 import { toDay, fromDay, fFull, fMonthShort, addDays, weekStart, fDayMonth } from '../lib/dates.js';
 export function useWidth() { const r = useRef(), [w, set] = useState(340); useLayoutEffect(() => { const o = new ResizeObserver(e => set(Math.max(200, Math.floor(e[0].contentRect.width)))); o.observe(r.current); return () => o.disconnect(); }, []); return [r, w]; }
@@ -11,10 +12,12 @@ const compact = v => v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? v.toL
 const flatTicks = (lo, hi) => { const s = lo >= 20 ? 1 : .1, m = Math.round(lo / s) * s; return [m - s, m, m + s].map(v => Math.round(v * 10) / 10); };
 export function LineChart({ points: raw, unit = '', height = 210, best, goal, label, mean, onPick }) {
   const [ref, W] = useWidth(), [at, setAt_] = useState(null), points = onPick ? raw : thin(raw, mean ? 120 : 80, mean), setAt = v => { const n = typeof v === 'function' ? v(at) : v; if (onPick) { if (n == null) return; onPick(n); } setAt_(n); }, monthly = points !== raw;
-  const R = 14, T = 18, B = 24, H = height;
-  if (points.length < 2) return html`<div ref=${ref} class="chart-empty">${points.length ? 'One session in this period. The line starts with the second.' : 'No sessions in this period. Try a longer one.'}</div>`;
-  const x0 = toDay(points[0].date), x1 = Math.max(toDay(points.at(-1).date), x0 + 1), vs = points.map(p => p.v);
-  const flat = !goal && Math.max(...vs) === Math.min(...vs), ticks = flat ? flatTicks(vs[0]) : niceTicks(Math.min(...vs), Math.max(...vs, goal || 0)), lo = ticks[0], hi = ticks.at(-1), L = Math.max(38, 12 + 7 * Math.max(...ticks.map(t => compact(t).length)));
+  const R = 14, T = 18, B = 24, H = height, few = points.length < 2, [clip] = useState(() => 'p' + Math.random().toString(36).slice(2, 8)), was = useRef(unit), draw = useRef(0); if (was.current !== unit) { was.current = unit; draw.current++; }
+  const vs = few ? [0, 1] : points.map(p => p.v), flat = !goal && Math.max(...vs) === Math.min(...vs), ticks = flat ? flatTicks(vs[0]) : niceTicks(Math.min(...vs), Math.max(...vs, goal || 0)), d0 = few ? 0 : toDay(points[0].date), d1 = few ? 1 : Math.max(toDay(points.at(-1).date), d0 + 1);
+  // The edges glide when the period changes, so the line stretches or gathers in place of jumping.
+  const [x0, x1, lo, hi] = useGlide([d0, d1, ticks[0], ticks.at(-1)], few ? '' : unit || '-');
+  if (few) return html`<div ref=${ref} class="chart-empty">${points.length ? 'One session in this period. The line starts with the second.' : 'No sessions in this period. Try a longer one.'}</div>`;
+  const L = Math.max(38, 12 + 7 * Math.max(...ticks.map(t => compact(t).length)));
   const X = d => L + (toDay(d) - x0) / (x1 - x0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   let path = ''; points.forEach((p, i) => { const gap = i && toDay(p.date) - toDay(points[i - 1].date) > 90; path += `${!i || gap ? 'M' : 'L'}${X(p.date).toFixed(1)} ${Y(p.v).toFixed(1)}`; });
   const peak = points.reduce((a, p) => p.v > a.v ? p : a), sel = at === null ? null : points[Math.min(at, points.length - 1)];
@@ -26,13 +29,13 @@ export function LineChart({ points: raw, unit = '', height = 210, best, goal, la
     <svg width=${W} height=${H} tabindex="0" role="img" aria-label=${`${label}. ${raw.length} sessions from ${fFull(points[0].date)} to ${fFull(last.date)}. Highest ${Math.round(peak.v * 10) / 10}${unit}, latest ${Math.round(last.v * 10) / 10}${unit}.`}
       onPointerDown=${near} onPointerMove=${e => (e.pointerType === 'mouse' || e.buttons) && near(e)} onPointerLeave=${() => setAt(null)} onBlur=${() => setAt(null)}
       onKeyDown=${e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); setAt(a => Math.max(0, Math.min(points.length - 1, (a ?? points.length) + d))); } }}>
-      ${ticks.map(t => html`<g><line class="grid" x1=${L} x2=${W - R} y1=${Y(t)} y2=${Y(t)} /><text class="tick" x=${L - 7} y=${Y(t) + 4} text-anchor="end">${compact(t)}</text></g>`)}
+      <clipPath id=${clip}><rect x=${L - 8} y="0" width=${W - L - R + 16} height=${H - B + 4} /></clipPath>${ticks.filter(t => Y(t) > T - 9 && Y(t) < H - B + 9).map(t => html`<g><line class="grid" x1=${L} x2=${W - R} y1=${Y(t)} y2=${Y(t)} /><text class="tick" x=${L - 7} y=${Y(t) + 4} text-anchor="end">${compact(t)}</text></g>`)}
       <text class="tick" x=${L} y=${H - 5}>${fMonthShort(points[0].date)}</text><text class="tick" x=${W - R} y=${H - 5} text-anchor="end">${fMonthShort(last.date)}</text>
       ${best && best <= hi && best >= lo && best > peak.v ? html`<g><line class="ref" x1=${L} x2=${W - R} y1=${Y(best)} y2=${Y(best)} /></g>` : ''}
       ${goal > 0 && html`<g><line class="refgoal" x1=${L} x2=${W - R} y1=${Y(goal)} y2=${Y(goal)} /><text class="lab halo" x=${L + 4} y=${Y(goal) - 6}>${`Goal ${Math.round(goal * 10) / 10}${unit}`}</text></g>`}
-      <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hot)" stop-opacity=".34" /><stop offset="1" stop-color="var(--hot)" stop-opacity="0" /></linearGradient></defs>${path.split('M').filter(Boolean).filter(s => s.includes('L')).map(s => html`<path fill="url(#fade)" d=${`M${s}L${s.split('L').at(-1).split(' ')[0]} ${H - B}L${s.split(' ')[0]} ${H - B}Z`} />`)}
-      <path class="ln" d=${path} style=${points.length > 120 ? 'stroke-width:1.5' : ''} />
-      ${points.length <= 40 && points.map(p => html`<circle class="pt" cx=${X(p.date)} cy=${Y(p.v)} r="3" />`)}
+      <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hot)" stop-opacity=".34" /><stop offset="1" stop-color="var(--hot)" stop-opacity="0" /></linearGradient></defs><g clip-path=${`url(#${clip})`}><g key=${'a' + draw.current} class="fadein">${path.split('M').filter(Boolean).filter(s => s.includes('L')).map(s => html`<path fill="url(#fade)" d=${`M${s}L${s.split('L').at(-1).split(' ')[0]} ${H - B}L${s.split(' ')[0]} ${H - B}Z`} />`)}</g>
+      <path key=${'l' + draw.current} class="ln drawn" pathLength="1" d=${path} style=${points.length > 120 ? 'stroke-width:1.5' : ''} />
+      ${points.length <= 40 && points.map(p => html`<circle class="pt" cx=${X(p.date)} cy=${Y(p.v)} r="3" />`)}</g>
       <circle class="dot" cx=${px} cy=${Y(peak.v)} r="5" /><text class="lab" x=${px} y=${Y(peak.v) - 9} text-anchor=${anchor}>${Math.round(peak.v * 10) / 10}${unit}</text>
       ${sel && html`<g><line class="cross" x1=${X(sel.date)} x2=${X(sel.date)} y1=${T} y2=${H - B} /><circle class="dot" cx=${X(sel.date)} cy=${Y(sel.v)} r="5" /></g>`}
     </svg></div>`;
@@ -40,26 +43,27 @@ export function LineChart({ points: raw, unit = '', height = 210, best, goal, la
 /** rows: [{key, label, v, tip}] */
 export function Bars({ rows, height = 150, avg, avgLabel, label, unit = '' }) {
   const [ref, W] = useWidth(), [at, setAt] = useState(null), L = Math.max(avg || 0, ...rows.map(r => r.v)) >= 1000 ? 44 : 30, T = 14, B = 22, H = height, slot = (W - L - 4) / rows.length, bw = Math.max(2, Math.min(24, slot - 2));
-  const ticks = niceTicks(0, Math.max(avg || 0, ...rows.map(r => r.v), 1), 3), hi = ticks.at(-1), Y = v => T + (hi - v) / hi * (H - T - B), sel = rows[at];
+  const ticks = niceTicks(0, Math.max(avg || 0, ...rows.map(r => r.v), 1), 3), hi = ticks.at(-1), Y = v => T + (hi - v) / hi * (H - T - B), sel = rows[at], grow = useMorph(rows.map(r => Math.round(r.v / hi * 1e4) / 1e4));
   const pick = e => { const r = ref.current.getBoundingClientRect(), i = Math.floor((e.clientX - r.left - L) / slot); setAt(i >= 0 && i < rows.length ? i : null); };
   return html`<div class="chart" ref=${ref}><div class="readout">${sel ? html`<b>${Math.round(sel.v * 10) / 10}${unit}</b> ${sel.label}${sel.tip ? html`<span> ${sel.tip}</span>` : ''}` : html`<span>${label}</span>`}</div>
     <svg width=${W} height=${H} tabindex="0" role="img" aria-label=${`${label}. ${rows.length} bars, latest ${Math.round(rows.at(-1).v * 10) / 10}${unit}${avg ? `, average ${Math.round(avg * 10) / 10}` : ''}.`} onPointerDown=${pick} onPointerMove=${e => (e.pointerType === 'mouse' || e.buttons) && pick(e)} onPointerLeave=${() => setAt(null)} onBlur=${() => setAt(null)}
       onKeyDown=${e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); setAt(a => Math.max(0, Math.min(rows.length - 1, (a ?? rows.length) + d))); } }}>
       ${ticks.map(t => html`<g><line class="grid" x1=${L} x2=${W} y1=${Y(t)} y2=${Y(t)} /><text class="tick" x=${L - 6} y=${Y(t) + 4} text-anchor="end">${compact(t)}</text></g>`)}
-      ${rows.map((r, i) => { const x = L + i * slot + (slot - bw) / 2, y = Y(r.v), h = H - B - y, k = Math.min(4, bw / 2, h); return r.v > 0 && html`<path class=${'bar' + (at === i ? ' on' : '')} d=${`M${x} ${H - B}v${-(h - k)}q0 ${-k} ${k} ${-k}h${bw - 2 * k}q${k} 0 ${k} ${k}v${h - k}z`} />`; })}
+      ${rows.map((r, i) => { const x = L + i * slot + (slot - bw) / 2, y = Y(grow[i] * hi), h = H - B - y, k = Math.min(4, bw / 2, h); return r.v > 0 && html`<path class=${'bar' + (at === i ? ' on' : '')} d=${`M${x} ${H - B}v${-(h - k)}q0 ${-k} ${k} ${-k}h${bw - 2 * k}q${k} 0 ${k} ${k}v${h - k}z`} />`; })}
       ${avg > 0 && html`<g><line class="ref" x1=${L} x2=${W} y1=${Y(avg)} y2=${Y(avg)} /><text class="lab halo" x=${W} y=${Y(avg) - 5} text-anchor="end">${avgLabel}</text></g>`}
       <text class="tick" x=${L} y=${H - 5}>${rows[0].x}</text><text class="tick" x=${W} y=${H - 5} text-anchor="end">${rows.at(-1).x}</text></svg></div>`;
 }
 /** One year of days, week per column. counts: Map(date -> sets) */
-export function YearGrid({ year, counts, onPick }) {
+/** `read` lets the same picture show anything else: {tone(v) 0 to 1, say(v), none, hint, label, col}. */
+export function YearGrid({ year, counts, onPick, read }) {
   const [ref, W] = useWidth(), [at, setAt] = useState(null), start = weekStart(`${year}-01-01`), last = `${year}-12-31`, n = Math.floor((toDay(last) - toDay(start)) / 7) + 1, c = (W - 2) / n, g = c > 9 ? 2 : 1, cells = [];
   const max = 30;
   for (let i = 0; i < n * 7; i++) { const d = addDays(start, i); if (d < `${year}-01-01` || d > last) continue; const v = counts.get(d) || 0, col = Math.floor(i / 7), row = i % 7;
-    cells.push(html`<rect key=${d} x=${col * c} y=${14 + row * c} width=${c - g} height=${c - g} rx=${Math.min(2, c / 4)} class="cell" style=${v ? `fill:color-mix(in oklab, var(--hot) ${Math.round(35 + 65 * Math.min(1, v / max))}%, var(--s2))` : ''} />`); }
+    cells.push(html`<rect key=${d} x=${col * c} y=${14 + row * c} width=${c - g} height=${c - g} rx=${Math.min(2, c / 4)} class="cell" style=${v ? `fill:color-mix(in oklab, ${read?.col || 'var(--hot)'} ${Math.round(read ? 22 + 78 * read.tone(v) : 35 + 65 * Math.min(1, v / max))}%, var(--s2))` : ''} />`); }
   const pick = e => { const r = ref.current.querySelector('svg').getBoundingClientRect(), d = addDays(start, Math.floor((e.clientX - r.left) / c) * 7 + Math.floor((e.clientY - r.top - 14) / c)); setAt(d.startsWith(String(year)) ? d : null); };
   const v = at ? counts.get(at) || 0 : 0;
-  return html`<div class="chart" ref=${ref}><div class="readout">${at ? html`<b>${v ? `${v} ${v === 1 ? 'set' : 'sets'}` : 'Rest'}</b> ${fFull(at)}${v ? html` <button class="link" onClick=${() => onPick(at)}>Open</button>` : ''}` : html`<span>Each square is a day; brighter means more sets.</span>`}</div>
-    <svg width=${W} height=${16 + 7 * c} role="img" aria-label=${`Training days in ${year}: ${[...counts.keys()].filter(d => d.startsWith(String(year))).length}`} onClick=${pick}>
+  return html`<div class="chart" ref=${ref}><div class="readout">${at ? html`<b>${read ? v ? read.say(v) : read.none : v ? `${v} ${v === 1 ? 'set' : 'sets'}` : 'Rest'}</b> ${fFull(at)}${v ? html` <button class="link" onClick=${() => onPick(at)}>Open</button>` : ''}` : html`<span>${read ? read.hint : 'Each square is a day; brighter means more sets.'}</span>`}</div>
+    <svg width=${W} height=${16 + 7 * c} role="img" aria-label=${`${read ? read.label : 'Training days'} in ${year}: ${[...counts.keys()].filter(d => d.startsWith(String(year))).length}${read ? ' days recorded' : ''}`} onClick=${pick}>
     ${[...'JFMAMJJASOND'].map((m, i) => html`<text class="tick sm" x=${Math.floor((toDay(`${year}-${String(i + 1).padStart(2, '0')}-01`) - toDay(start)) / 7) * c} y="9">${m}</text>`)}${cells}
     ${at && html`<rect class="cellsel" x=${Math.floor((toDay(at) - toDay(start)) / 7) * c - 1} y=${13 + ((toDay(at) - toDay(start)) % 7) * c} width=${c - g + 2} height=${c - g + 2} rx="2" />`}</svg></div>`;
 }

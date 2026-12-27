@@ -45,7 +45,8 @@ export function weekOf(S, from, now, title = w => w.name || 'Workout') {
   return days.map(d => ({ ...d, didMins: d.done.reduce((a, x) => a + x.mins, 0), dueMins: d.due.reduce((a, x) => a + x.mins, 0) }));
 }
 /** Reminders for the next fortnight, worked out ahead so the phone can show them without Ledger being open. After two weeks away they stop by themselves. */
-export function reminders(S, now, clock, title) {
+/** `safe` is true while the phone is already saving copies by itself. */
+export function reminders(S, now, clock, title, safe) {
   const r = S.profile?.remind || {}, out = [], add = (date, time, title, body, to, id) => { const [h, m] = time.split(':').map(Number), at = new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8), h, m).getTime(); if (at > clock) out.push({ at, title, body, to, id }); };
   const days = [...weekOf(S, now, now, title), ...weekOf(S, addDays(now, 7), now, title)];
   for (const d of days) {
@@ -56,6 +57,7 @@ export function reminders(S, now, clock, title) {
     if (r.bed) add(d.date, r.bed, 'Start winding down', `Your goal is ${S.profile.sleep} hours.`, 'calm', 'bed');
     if (r.weigh && wd(d.date) === (r.weighDay ?? 0) && !S.bodyweight.some(b => b.date === d.date)) add(d.date, r.weigh, 'Weigh in', 'Same time, same scales. The trend matters more than today.', 'wellbeing', 'weigh');
   }
+  if (r.backup && !safe) { const p = S.profile, due = p.lastBackup ? addDays(p.lastBackup, p.backEvery || 14) : now, from = due > now ? due : now; for (const d of days) if (d.date >= from && daysBetween(from, d.date) % 4 === 0) add(d.date, r.backup, 'Save a copy of your log', p.lastBackup ? 'It only lives on this phone. A backup takes a few seconds.' : 'Nothing is saved anywhere else yet. A backup takes a few seconds.', 'settings/data', 'backup'); }
   if (r.check) for (const d of days) if (wd(d.date) === 6) add(d.date, r.check, 'Weekly check-in', 'How the week went, and one thing to try next.', 'checkin', 'check');
   return out.sort((a, b) => a.at - b.at).slice(0, 80);
 }
