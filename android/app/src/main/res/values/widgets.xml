@@ -1,9 +1,9 @@
 <resources>
     <dimen name="w_round">24dp</dimen>
-    <string name="w_today">Ledger today</string><string name="w_today_what">Today’s session, with food, water and steps when it is made bigger</string>
+    <string name="w_today">Ledger today</string><string name="w_today_what">Today’s session and rings, with more as it is made bigger</string>
     <string name="w_rings">Rings</string><string name="w_rings_what">Training, water, steps, protein and sleep, each against its goal</string>
     <string name="w_next">Next workout</string><string name="w_next_what">The next session in your plan, with a button to start it</string>
-    <string name="w_water">Water</string><string name="w_water_what">What you have drunk today, and a button that adds a glass</string>
+    <string name="w_water">Water</string><string name="w_water_what">What you have drunk today, with buttons to add a glass or take one off</string>
     <string name="w_food">Food left</string><string name="w_food_what">Calories and protein left for today</string>
     <string name="w_sleep">Sleep</string><string name="w_sleep_what">Last night’s hours and how much was deep, REM and light</string>
     <string name="w_body">Body</string><string name="w_body_what">Weight, body fat and muscle, with a trend line</string>
@@ -12,4 +12,12 @@
     <string name="w_muscles">Muscle map</string><string name="w_muscles_what">Which muscles you have worked, front and back</string>
     <string name="w_quick">Quick start</string><string name="w_quick_what">Start a workout, scan or add food, or record a run</string>
     <string name="w_habits">Habits</string><string name="w_habits_what">Tick off today’s habits without opening Ledger</string>
+    <string name="w_dash">Dashboard</string><string name="w_dash_what">Your whole day in one place: session, rings, meals, shopping and week</string>
+    <string name="w_shop">Shopping list</string><string name="w_shop_what">What is still to get. Tick things off as you go round</string>
+    <string name="w_meals">Meals today</string><string name="w_meals_what">What is planned to eat today, with calories and time to cook</string>
+    <string name="w_budget">Food budget</string><string name="w_budget_what">What is left of this week’s food money</string>
+    <string name="w_month">Month</string><string name="w_month_what">A calendar of the days you trained</string>
+    <string name="w_plan">Plan progress</string><string name="w_plan_what">Which week of your plan you are in and how much is done</string>
+    <string name="w_ready">Recovery</string><string name="w_ready_what">How ready you are today, in words, with last night’s sleep</string>
+    <string name="look_name">Widget style</string>
 </resources>

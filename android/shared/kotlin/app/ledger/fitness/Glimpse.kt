@@ -21,12 +21,32 @@ class Week(val done: Int, val goal: Int, val days: List<Boolean>, val today: Int
 class Weigh(val kg: Double, val d: Double?, val pts: List<Double>)
 class Scan(val date: LocalDate?, val kg: Double?, val fat: Double?, val muscle: Double?, val water: Double?, val bmr: Double?, val fats: List<Double>, val muscles: List<Double>)
 class Habit(val id: String, val name: String, val done: Boolean)
+/** How recovered they are, in words. */
+class Ready(val word: String, val line: String)
+class Meal(val slot: String, val name: String, val kcal: Int?, val mins: Int?, val to: String, val done: Boolean) { val about get() = listOfNotNull(kcal?.let { "${it.toDouble().whole()} kcal" }, mins?.let { mins(it) }).joinToString(", ") }
+class Buy(val k: String, val name: String, val amount: String, val got: Boolean)
+class Shop(val n: Int, val got: Int, val items: List<Buy>) { val left get() = (n - got).coerceAtLeast(0) }
+/** `word` says it all; `big` is the sum at the front of it and `rest` what follows. */
+class Budget(val spent: Double, val goal: Double, val word: String, val days: Int?) {
+    val part get() = Goal(spent, goal).part
+    private val sum = Regex("£[\\d,]+(\\.\\d+)?").matchAt(word, 0)?.value
+    val big get() = sum ?: money(spent); val rest get() = if (sum != null) word.removePrefix(sum).trim().let { if (it == "left" || it == "over") "$it this week" else it } else if (word.isNotEmpty()) word else if (goal > 0) "spent of ${money(goal)}" else "spent this week"
+}
+class Plan(val name: String, val week: Int, val weeks: Int, val done: Int, val total: Int) { val part get() = Goal(done.toDouble(), total.toDouble()).part; val at get() = if (weeks > 0) "Week $week of $weeks" else "Week $week"; val count get() = if (total > 0) "$done of $total sessions done" else if (done == 1) "1 session done" else "$done sessions done" }
+/** A month of days. `first` is the weekday of the 1st, from Monday, and each day is 0, 1 for trained or 2 for trained hard. */
+class Month(val title: String, val first: Int, val days: List<Int>, val today: Int) { val on get() = days.count { it > 0 }; val said get() = if (on == 1) "1 day trained" else "$on days trained" }
+/** A workout that is going on. `sent` is how many sets were marked on the watch that the phone has not answered yet. */
+class Live(val title: String, val ex: String, val set: Int, val of: Int, val what: String, val next: String, val rest: Long, val done: Boolean, val sent: Int) {
+    /** Every set of this exercise has been marked, so the phone has to say what follows. */
+    val over get() = done || of > 0 && set > of
+    val place get() = if (of > 0) "Set ${set.coerceAtMost(of)} of $of" else "Set $set"
+}
 
 /**
  * What the pages last said about the day, as it stands now: yesterday's totals are put back to nought, and anything
  * tapped on a widget or the watch since then is added on. Any part may be missing. No Android in here, so it can be tested.
  */
-class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: LocalDate = LocalDate.now()) {
+class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: LocalDate = LocalDate.now(), private val clock: Long = System.currentTimeMillis()) {
     private val j = read(raw)
     private val now = j.optJSONObject("now")
     private val then = now?.day("date")
@@ -42,7 +62,7 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
     val next = days.firstOrNull { it.date >= today && (it.session || it.kind.isEmpty() && it.date == today) }
 
     val kcal = goal("kcal"); val prot = goal("prot"); val carb = goal("carb"); val fat = goal("fat"); val steps = goal("steps"); val train = goal("train")
-    val water: Goal? = goal("water").let { g -> val more = mine.filter { it.optString("k") == "water" }.sumOf { it.optInt("ml").coerceIn(0, 5000) }; if (g == null && more == 0) null else Goal((g?.v ?: 0.0) + more, g?.goal ?: 0.0) }
+    val water: Goal? = goal("water").let { g -> val more = mine.filter { it.optString("k") == "water" }.sumOf { it.optInt("ml").coerceIn(-5000, 5000) }; if (g == null && more == 0) null else Goal(((g?.v ?: 0.0) + more).coerceAtLeast(0.0), g?.goal ?: 0.0) }
     /** The size of their own glass, which is what one press of the button adds. */
     val glass = now?.num("glass")?.roundToInt()?.takeIf { it in 50..2000 } ?: 250
     val sleep = now?.takeIf { fresh }?.optJSONObject("sleep")?.let { s -> s.num("h")?.takeIf { it > 0 }?.let { Night(it, s.num("goal") ?: 0.0, s.int("deep"), s.int("rem"), s.int("light"), s.int("awake"), s.num("score")?.roundToInt(), s.word("from"), s.word("to")) } }
@@ -57,7 +77,31 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
     val body = now?.optJSONObject("body")?.let { b -> val p = b.optJSONObject("pts"); Scan(b.day("date"), b.num("kg"), b.num("fat"), b.num("muscle"), b.num("water"), b.num("bmr"), p?.optJSONArray("fat").nums(), p?.optJSONArray("muscle").nums()).takeIf { it.kg != null || it.fat != null || it.muscle != null } }
     val kg = weight?.kg ?: body?.kg
     val habits = now?.optJSONArray("habits").objects().mapNotNull { h -> val id = h.word("id"); if (id.isEmpty() || h.word("name").isEmpty()) null else Habit(id, h.word("name"), mine.lastOrNull { it.optString("k") == "habit" && it.optString("id") == id }?.optBoolean("on") ?: (fresh && h.optBoolean("done"))) }
-    val ready = now?.takeIf { fresh }?.optJSONObject("ready")?.let { r -> r.num("v")?.let { it.roundToInt() to r.word("word") } }
+    /** The newer parts are looked for beside `now` as well as in it. */
+    private fun part(k: String): JSONObject? = now?.optJSONObject(k) ?: j.optJSONObject(k)
+    val ready = part("ready")?.takeIf { fresh && it.word("word").isNotEmpty() }?.let { Ready(it.word("word"), it.word("line")) }
+    val meals: List<Meal> = if (!fresh) emptyList() else (now?.optJSONArray("meals") ?: j.optJSONArray("meals")).objects().filter { it.word("name").isNotEmpty() }.map { m -> Meal(m.word("slotName"), m.word("name"), m.num("kcal")?.roundToInt(), m.num("mins")?.roundToInt()?.takeIf { it > 0 }, m.word("link").removePrefix("#").removePrefix("/").takeIf { ROUTE.matches(it) } ?: "food", m.optBoolean("done")) }
+    /** The next one to eat, or the last if all are done. */
+    val meal get() = meals.firstOrNull { !it.done } ?: meals.lastOrNull()
+    val shop = part("shop")?.let { s ->
+        val said = taps.filter { it.optString("k") == "shop" }.sortedBy { it.optLong("at") }; val last = said.lastOrNull()?.optString("id"); var more = 0
+        val l = s.optJSONArray("items").objects().filter { it.word("k").isNotEmpty() && it.word("name").isNotEmpty() }.map { x -> val was = x.optBoolean("got"); val on = said.lastOrNull { it.optString("id") == x.word("k") }?.optBoolean("on") ?: was; if (on != was) more += if (on) 1 else -1; Buy(x.word("k"), x.word("name"), x.word("amount"), on) }
+        val n = maxOf(s.int("n"), l.size)
+        // What is still to get comes first. The one just ticked stays where it was, so the list does not jump under a finger.
+        Shop(n, (s.int("got") + more).coerceIn(0, n), l.filter { !it.got || it.k == last } + l.filter { it.got && it.k != last }).takeIf { n > 0 }
+    }
+    val budget = part("budget")?.takeIf { b -> val left = b.num("days")?.toLong() ?: 6; then != null && today.toEpochDay() - then.toEpochDay() <= left }?.let { b -> val on = today.toEpochDay() - then!!.toEpochDay(); val s = b.num("spent"); val left = b.num("left"); if (s == null && left == null && b.word("word").isEmpty()) null else Budget(s ?: 0.0, b.num("goal") ?: 0.0, b.word("word"), b.num("days")?.roundToInt()?.let { (it - on).toInt().coerceAtLeast(0) }) }
+    val plan = part("plan")?.takeIf { it.word("name").isNotEmpty() }?.let { Plan(it.word("name"), it.int("week"), it.int("weeks"), it.int("done"), it.int("total")) }
+    /** Once a new month has begun it is an empty one. */
+    val month = part("month")?.let { m ->
+        if (then == null || then.year == today.year && then.month == today.month) Month(m.word("title"), m.int("first").coerceIn(0, 6), m.optJSONArray("days").nums().map { it.roundToInt().coerceIn(0, 2) }.take(31), today.dayOfMonth).takeIf { it.days.isNotEmpty() }
+        else Month(today.month.getDisplayName(TextStyle.FULL, Locale.UK), today.withDayOfMonth(1).dayOfWeek.value - 1, List(today.lengthOfMonth()) { 0 }, today.dayOfMonth)
+    }
+    /** Forgotten after three hours without a word, as nobody is still on the same set. */
+    val live = part("live")?.takeIf { it.word("ex").isNotEmpty() || it.word("title").isNotEmpty() }?.let { l ->
+        val at = j.optLong("heard", 0); val sets = taps.count { it.optString("k") == "set" && clock - it.optLong("at") < 3 * 3_600_000L }
+        if (at > 0 && clock - at > 3 * 3_600_000L || at == 0L && !fresh) null else Live(l.word("title"), l.word("ex").ifEmpty { l.word("title") }, l.int("set").coerceAtLeast(1) + sets, l.int("of"), l.word("what"), l.word("next"), l.optLong("rest", 0), l.optBoolean("done"), sets)
+    }
     val muscles = now?.optJSONArray("muscles").words()
 
     /** The five rings, in the order they are drawn from the outside in. A ring with no goal is left empty. */
@@ -76,7 +120,9 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
         /** The app used to send only the list of days. */
         private fun read(raw: String?): JSONObject = runCatching { if (raw.isNullOrBlank()) JSONObject() else if (raw.trimStart().startsWith("[")) JSONObject().put("days", JSONArray(raw)) else JSONObject(raw) }.getOrDefault(JSONObject())
         /** The same without the pictures, which are too big to keep beside it or send to a watch. */
-        fun plain(raw: String): String = read(raw).apply { remove("pics") }.toString()
+        fun plain(raw: String, at: Long = System.currentTimeMillis()): String = read(raw).apply { remove("pics"); if (optJSONObject("live") != null || optJSONObject("now")?.optJSONObject("live") != null) put("heard", at) }.toString()
+        /** A page of Ledger's own: a name and up to two more parts. */
+        val ROUTE = Regex("[a-z]{1,20}(/[a-z0-9-]{1,40}){0,2}")
         /** Null if nothing was said about the map, empty if there is none now. */
         fun map(raw: String): String? = read(raw).run { if (!has("pics")) null else optJSONObject("pics")?.word("map") ?: "" }
         private fun colour(s: String): Int = Regex("#([0-9a-fA-F]{6})").matchEntire(s)?.let { it.groupValues[1].toLong(16).toInt() or 0xFF000000.toInt() } ?: 0xFFF4C02E.toInt()
@@ -99,7 +145,7 @@ class Taps(raw: String?) {
     fun add(t: JSONObject): Boolean {
         val k = t.optString("k"); val u = t.optString("u"); if (u.isNotEmpty() && u in seen) return false
         if (u.isNotEmpty()) { seen += u; while (seen.size > 60) seen.removeAt(0) }
-        if (!(k == "water" && t.optInt("ml") in 1..5000 || k == "habit" && t.optString("id").isNotEmpty()) || t.optString("date").isEmpty()) return false
+        if (!(k == "water" && t.optInt("ml").let { it != 0 && it in -5000..5000 } || (k == "habit" || k == "shop") && t.optString("id").isNotEmpty() || k == "set") || t.optString("date").isEmpty()) return false
         wait += t; while (wait.size > 500) wait.removeAt(0)
         return true
     }
@@ -112,6 +158,9 @@ class Taps(raw: String?) {
     companion object {
         fun water(ml: Int, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "water").put("ml", ml).put("at", at).put("date", date.toString())
         fun habit(id: String, on: Boolean, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "habit").put("id", id).put("on", on).put("at", at).put("date", date.toString())
+        fun shop(id: String, on: Boolean, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = habit(id, on, at, date).put("k", "shop")
+        /** The set that is being done now is finished. */
+        fun set(at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "set").put("at", at).put("date", date.toString())
     }
 }
 
@@ -136,6 +185,7 @@ fun JSONObject.word(k: String): String = if (isNull(k)) "" else optString(k)
 fun JSONObject.day(k: String): LocalDate? = runCatching { LocalDate.parse(word(k)) }.getOrNull()
 
 fun Double.whole(): String = String.format(Locale.UK, "%,d", Math.round(this))
+fun money(v: Double): String = if (Math.round(v * 100) % 100 == 0L) "£${v.whole()}" else String.format(Locale.UK, "£%,.2f", v)
 /** One decimal place, and none if it is nought. */
 fun Double.one(): String = String.format(Locale.UK, "%.1f", this).removeSuffix(".0")
 fun litres(ml: Double) = String.format(Locale.UK, "%.2f", ml / 1000).trimEnd('0').trimEnd('.')

@@ -13,17 +13,19 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /** The colours, in the dark or the light. */
-class Look(val light: Boolean, accent: Int) {
+class Look(val light: Boolean, colour: Int, plain: Boolean = false, bare: Boolean = false) {
     val surface = if (light) 0xFFFFFFFF.toInt() else 0xFF121A17.toInt()
     val raised = if (light) 0xFFEDF0E9.toInt() else 0xFF1F2B27.toInt()
     val ink = if (light) 0xFF14201C.toInt() else 0xFFF2F1EA.toInt()
-    val mut = if (light) 0xFF53625B.toInt() else 0xFFA3B5AD.toInt()
-    val track = if (light) 0xFFDDE3DA.toInt() else 0xFF2A3833.toInt()
+    val mut = if (light) (if (bare) 0xFF2B3A33 else 0xFF53625B).toInt() else (if (bare) 0xFFDDE5DF else 0xFFA3B5AD).toInt()
+    val track = if (bare) (if (light) 0x33000000 else 0x66000000) else if (light) 0xFFDDE3DA.toInt() else 0xFF2A3833.toInt()
+    /** Plain uses the colour of the words where the chosen colour would be. */
+    private val accentOf = if (plain) ink else colour
     /** As it was chosen, for something to press. */
-    val fill = accent
-    val onFill = if (contrast(accent, 0xFF14160F.toInt()) >= contrast(accent, Color.WHITE)) 0xFF14160F.toInt() else Color.WHITE
+    val fill = accentOf
+    val onFill = if (contrast(accentOf, 0xFF14160F.toInt()) >= contrast(accentOf, Color.WHITE)) 0xFF14160F.toInt() else Color.WHITE
     /** Darkened on white until words in it can be read. */
-    val accent = generateSequence(accent) { shade(it, if (light) 0.92f else 1.08f) }.take(24).firstOrNull { contrast(it, surface) >= 4.5 } ?: ink
+    val accent = generateSequence(accentOf) { shade(it, if (light) 0.92f else 1.08f) }.take(24).firstOrNull { contrast(it, surface) >= 4.5 } ?: ink
 
     companion object {
         private fun shade(c: Int, k: Float) = Color.rgb(min(255, (Color.red(c) * k).toInt() + if (k > 1) 4 else 0), min(255, (Color.green(c) * k).toInt() + if (k > 1) 4 else 0), min(255, (Color.blue(c) * k).toInt() + if (k > 1) 4 else 0))
@@ -77,4 +79,34 @@ class Draw(private val k: Float) {
     }
     /** An empty box or a ticked one, for something to tick. */
     fun box(size: Float, on: Boolean, c: Int, mark: Int, line: Int) = if (on) tick(size, true, c, mark, line) else make(size, size) { drawCircle(size / 2, size / 2, size * 0.42f, pen(line, size * 0.09f)) }
+    /** A soft circle for an icon to sit on. */
+    fun disc(size: Float, c: Int) = make(size, size) { drawCircle(size / 2, size / 2, size / 2, pen(Color.argb(44, Color.red(c), Color.green(c), Color.blue(c)))) }
+    /** One piece for each step of the way, with the ones that are done filled in. */
+    fun steps(w: Float, h: Float, n: Int, on: Int, c: Int, track: Int) = make(w, h) {
+        val gap = if (n > 16) 2f else 3f; val each = (w - gap * (n - 1)) / n; val round = min(h, each) / 2
+        for (i in 0 until n) drawRoundRect(i * (each + gap), 0f, i * (each + gap) + each, h, round, round, pen(if (i < on) c else track))
+    }
+    /** A month, starting on Monday. Soft for a day that was trained, full for a hard one, and a line round today. `words` is how much bigger the person has text. */
+    fun month(w: Float, h: Float, m: Month, c: Int, look: Look, words: Float, dots: Boolean = false) = make(w, h) {
+        val rows = (m.first + m.days.size + 6) / 7; val cw = w / 7; val rh = h / (rows + 0.75f); val r = min(cw, rh) * 0.46f; val size = min(13f * words, r * 1.15f); val top = rh * 0.75f
+        fun say(t: String, x: Float, y: Float, k: Int, bold: Boolean, s: Float = size) { val p = pen(k).apply { textSize = s; textAlign = Paint.Align.CENTER; typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT }; drawText(t, x, y - (p.ascent() + p.descent()) / 2, p) }
+        for (i in 0..6) say(DAYS[i], cw * (i + 0.5f), top * 0.45f, look.mut, false, min(12f * words, top * 0.8f))
+        m.days.forEachIndexed { i, v ->
+            val at = m.first + i; val x = cw * (at % 7 + 0.5f); val y = top + rh * (at / 7 + 0.5f); val now = i + 1 == m.today
+            if (v > 0) drawCircle(x, y, r * 0.92f, pen(if (v > 1) c else Color.argb(85, Color.red(c), Color.green(c), Color.blue(c)))); if (now) drawCircle(x, y, r * 0.95f, pen(look.accent, 1.8f))
+            if (r > 6.5f && !dots) say("${i + 1}", x, y, if (v > 1) (if (Look.contrast(c, 0xFF14160F.toInt()) > Look.contrast(c, Color.WHITE)) 0xFF14160F.toInt() else Color.WHITE) else if (v > 0 || now) look.ink else look.mut, v > 0 || now) else if (v == 0) drawCircle(x, y, r * 0.35f, pen(look.track))
+        }
+    }
+    /** The front and back of the body, taken out of the wide picture the pages send and put as close and as large as there is room for. */
+    fun bodies(b: Bitmap, w: Float, h: Float): Bitmap {
+        val n = b.width; val all = IntArray(n * b.height); b.getPixels(all, 0, n, 0, 0, n, b.height)
+        fun seen(x: Int, y: Int) = all[y * n + x] ushr 24 > 16
+        val cols = BooleanArray(n) { x -> (0 until b.height step 2).any { seen(x, it) } }; val rows = (0 until b.height).filter { y -> (0 until n step 2).any { seen(it, y) } }
+        val left = cols.indexOf(true); val right = cols.lastIndexOf(true); if (left < 0 || rows.isEmpty()) return b
+        // The widest empty stretch is between the two of them.
+        var from = -1; var to = -1; var at = -1; for (x in left..right) if (cols[x]) { if (at >= 0 && x - at > to - from) { from = at; to = x }; at = -1 } else if (at < 0) at = x
+        val parts = if (to - from < 6) listOf(left to right + 1) else listOf(left to from, to to right + 1); val tall = rows.last() + 1 - rows.first(); val wide = parts.sumOf { it.second - it.first }
+        val gap = if (parts.size > 1) max(8f, w * 0.05f) else 0f; val s = min(h / tall, (w - gap) / wide)
+        return make(wide * s + gap, tall * s) { var x = 0f; val p = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG); for ((a, z) in parts) { drawBitmap(b, android.graphics.Rect(a, rows.first(), z, rows.last() + 1), RectF(x, 0f, x + (z - a) * s, tall * s), p); x += (z - a) * s + gap } }
+    }
 }

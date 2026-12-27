@@ -1,3 +1,4 @@
+import { FoodTabs } from '../ui/areas.js';
 import { Burn } from './targets.js';
 import { html, useState, useStore, Head, Sec, Seg, Chips, Empty, go } from '../ui/kit.js';
 import { S, exMap } from '../lib/store.js';
@@ -15,7 +16,7 @@ export function Trends() {
   const M = [...(p.showEnergy ? [['kcal', 'Energy', ' ' + u, t && t.kcal * K, 'near']] : []), ['prot', 'Protein', ' g', t?.prot, 'min'], ['fib', 'Fibre', ' g', 30, 'min'], ['veg', '5 a day', '', 5, 'min'], ['salt', 'Salt', ' g', 6, 'max'], ['sat', 'Saturates', ' g', p.body?.sex === 'female' ? 20 : 30, 'max'], ['carb', 'Carbs', ' g', t?.carb, 'near'], ['fat', 'Fat', ' g', t?.fat, 'near']];
   const m = M.find(x => x[0] === k), i = N.indexOf(k), days = foodDays(S.diary, now, n), val = d => d.n ? k === 'veg' ? d.veg : d.n[i] * (k === 'kcal' ? K : 1) : 0, seen = days.filter(d => d.n), avg = mean(seen.map(val)), goal = m[3], hit = goal ? seen.filter(d => m[4] === 'min' ? val(d) >= goal * .95 : m[4] === 'max' ? val(d) <= goal : Math.abs(val(d) / goal - 1) <= .1).length : 0, f = v => m[0] === 'kcal' ? Math.round(v).toLocaleString('en-GB') : g1(v);
   const src = k === 'veg' ? null : sources(seen, i), sc = k === 'kcal' ? K : 1, meals = k === 'veg' ? [] : MEALS.map(([id, name]) => [name, seen.reduce((a, d) => a + d.items.filter(x => x.meal === id).reduce((b, x) => b + (x.f.per[i] || 0) * x.g / 100, 0), 0)]), en = seen.reduce((a, d) => [a[0] + d.n[6] * 4, a[1] + d.n[3] * 4, a[2] + d.n[1] * 9], [0, 0, 0]), et = en[0] + en[1] + en[2] || 1;
-  return html`<main><${Head} title="Food trends" back="food" /><div class="pad-x"><${Seg} label="Period" value=${n} onChange=${setN} options=${[[7, '7 days'], [14, '2 weeks'], [30, '30 days'], [90, '90 days']]} /></div>
+  return html`<main><${Head} title="Food trends" /><${FoodTabs} at="trends" /><div class="pad-x"><${Seg} label="Period" value=${n} onChange=${setN} options=${[[7, '7 days'], [14, '2 weeks'], [30, '30 days'], [90, '90 days']]} /></div>
     ${!seen.length ? html`<${Empty} title="Nothing logged in this period" body="Log what you eat for a few days and the patterns show up here." action="Open the food diary" run=${() => go('food')} />` : html`
     <${Chips} label="Nutrient" value=${k} onChange=${setK} options=${M.map(x => [x[0], x[1]])} />
     <div class="pad-x"><div class="big2"><div><b>${f(avg)}<small>${m[2]}</small></b><span>a day, over ${plural(seen.length, 'logged day')}</span></div>${goal > 0 && html`<div><b>${hit}<small> of ${seen.length}</small></b><span>${m[4] === 'min' ? 'days reached' : m[4] === 'max' ? 'days stayed under' : 'days came within 10% of'} ${f(goal)}${m[2]}</span></div>`}</div>

@@ -1,12 +1,16 @@
 // What the home-screen widgets and the watch show, and taking in what was tapped on them.
 import { addDays, weekStart } from './dates.js';
 import { weekOf } from './week.js';
-import { totals } from './food.js';
+import { totals, mealName } from './food.js';
 import { streakWeeks } from './stats.js';
 import { readings, moved } from './comp.js';
 import { clockOf } from './sleep.js';
 import { DAILY, byId, ticked } from './challenges.js';
 import * as R from './ready.js';
+import { progress } from './plan.js';
+import { shopping } from './eat.js';
+import { weekSpend, pounds } from './cost.js';
+import { standing } from './guide.js';
 const r1 = v => Math.round(v * 10) / 10, some = o => { const q = Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length))); return Object.keys(q).length ? q : null; };
 const last = (l, n) => l.slice(-n).map(x => r1(x.v));
 /** Everything they need, as plain figures. o: { title, target, accent, light, muscles } */
@@ -23,11 +27,26 @@ export function widgets(S, now, o) {
     ...(f.steps > 0 && { steps: [f.steps, p.steps] }), ...(f.sleep > 0 && { sleep: some({ h: f.sleep, goal: p.sleep, ...(st && { awake: st[0], rem: st[1], light: st[2], deep: st[3] }), score: f.night?.score, from: f.night && clockOf(f.night.on), to: f.night && clockOf(f.night.off) }) }),
     train: [S.workouts.some(w => w.date === now) ? 1 : 0, plan[0].due.length || plan[0].done.length ? 1 : 0], week: { done: on.reduce((a, b) => a + b, 0), goal, days: on, today: (new Date(now + 'T00:00:00Z').getUTCDay() + 6) % 7 }, streak: streakWeeks(S.workouts, now),
     ...(kg && { weight: { kg: r1(kg.v), d: d == null ? null : r1(d), pts: last(kgs, 20) } }), ...(scan && { body: some({ date: scan.date, kg: kg && r1(kg.v), fat: fat.at(-1) && r1(fat.at(-1).v), muscle: smm.at(-1) && r1(smm.at(-1).v), water: at?.bw, bmr: at?.bmr, pts: { fat: last(fat, 12), muscle: last(smm, 12) } }) }),
-    ...(run && { habits: byId(run.id).daily.map(h => ({ id: h, name: DAILY[h][0], done: ticked(S, run, now, h) })) }), ...(r.is !== 'rest' && S.days[now] && { ready: { v: 1, word: R.SAYS[r.is]?.[0] || '' } }), muscles: o.muscles || [],
+    ...(run && { habits: byId(run.id).daily.map(h => ({ id: h, name: DAILY[h][0], done: ticked(S, run, now, h) })) }), ...(r.is !== 'rest' && S.days[now] && { ready: { v: 1, word: R.SAYS[r.is]?.[0] || '', line: R.SAYS[r.is]?.[1] || '' } }), muscles: o.muscles || [],
+    ...more(S, now, o),
   } };
 }
-/** Works out what taps on widgets add up to. Anything odd is left out. Gives { water: Map(date, ml), ticks: [[date, id, on]] }. */
-export function taps(list, now) {
-  const water = new Map(), ticks = []; for (const x of Array.isArray(list) ? list : []) { const d = String(x?.date || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > now || d < addDays(now, -14)) continue; if (x.k === 'water' && x.ml > 0 && x.ml <= 2000) water.set(d, (water.get(d) || 0) + Math.round(x.ml)); else if (x.k === 'habit' && Object.hasOwn(DAILY, x.id)) ticks.push([d, x.id, !!x.on]); }
-  return { water, ticks };
+/** The parts that need recipes, a plan or a workout. Each is left out when there is nothing to say. */
+export function more(S, now, o) {
+  const e = S.eat, B = o.book, p = S.plans.find(x => x.on && !x.kind) || S.plans.find(x => x.on && x.weeks && x.days?.length), g = p && progress(p, S.workouts), b = S.profile.budget, out = {}, m0 = now.slice(0, 8) + '01', len = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7), 0)).getUTCDate(), sets = d => S.workouts.filter(w => w.date === d).reduce((a, w) => a + w.entries.reduce((n, x) => n + x.sets.length, 0), 0);
+  out.month = { title: new Date(m0 + 'T12:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }), first: (new Date(m0 + 'T12:00Z').getUTCDay() + 6) % 7, days: Array.from({ length: len }, (_, i) => { const d = addDays(m0, i); return !S.workouts.some(w => w.date === d) ? 0 : sets(d) >= 16 ? 2 : 1; }), today: +now.slice(8) };
+  if (p && g.total) out.plan = { name: p.name, week: (g.next ? g.next.w : p.weeks - 1) + 1, weeks: p.weeks, done: g.passed, total: g.total };
+  if (b?.goal > 0) { const w = weekSpend(b, now); out.budget = { spent: w.spent, goal: w.goal, left: w.left, word: w.left >= 0 ? `${pounds(w.left)} left` : `${pounds(-w.left)} over`, days: w.days }; }
+  if (B && e?.days) { const at = Math.round((Date.parse(now) - Date.parse(e.start)) / 864e5), l = (e.days[at] || []).filter(x => B.map.has(x.r)), had = S.diary[now]?.items || []; if (l.length) out.meals = l.map(x => { const r = B.map.get(x.r); return { slot: x.slot, slotName: x.slot === 's' ? 'Snack' : mealName(x.slot), name: r.name, ...(S.profile.showEnergy !== false && { kcal: Math.round(r.n[0] * x.x) }), mins: r.mins, link: `recipe/${r.id}`, done: had.some(q => q.f.rid === r.id && q.meal === x.slot) }; }); }
+  if (e && (e.extra?.length || B && (e.days || e.picks?.length))) {
+    const people = e.opts?.people || 1, picks = (e.picks || []).filter(x => B?.map.has(x.r)), l = [...(e.extra || []).map(x => ({ k: '+' + x, name: x, amount: '' })), ...(B ? shopping([...(e.days || []), picks.map(x => ({ r: x.r, x: x.x / people }))], B.recipes, B.ing, B.aisles, { people }).groups.flatMap(q => q.rows) : [])].map(x => ({ k: x.k, name: x.name, amount: x.amount, got: !!e.ticks?.[x.k] }));
+    if (l.length) out.shop = { n: l.length, got: l.filter(x => x.got).length, items: l.sort((a, z) => a.got - z.got).slice(0, 14) };
+  }
+  const w = S.active; if (w && !w.duo && o.name) { const st = standing(w), n = st.now, s = n && (n.k === 'warm' ? n.p : n.e.sets[n.i]); if (st.list.length) out.live = { title: w.title || 'Workout', ex: n ? o.name(n.k === 'warm' ? n.p.ex : n.e.ex) : 'All done', set: n?.no || 1, of: n?.of || 1, what: n ? n.k === 'warm' ? 'Warm-up' : o.say(s) : '', next: st.next ? o.name(st.next.k === 'warm' ? st.next.p.ex : st.next.e.ex) : '', rest: S.rest && !S.rest.hold && S.rest.end > Date.now() ? S.rest.end : 0, done: !n }; }
+  return out;
+}
+/** Works out what taps on widgets add up to. Anything odd is left out. Gives { water: Map(date, ml), ticks: [[date, id, on]], shop: [[key, on]], sets: how many were finished on the watch }. A set pressed before `since`, when this workout began, belongs to an older one. */
+export function taps(list, now, since = 0) {
+  const water = new Map(), ticks = [], shop = []; let sets = 0; for (const x of Array.isArray(list) ? list : []) { const d = String(x?.date || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > now || d < addDays(now, -14)) continue; if (x.k === 'water' && Number.isFinite(x.ml) && x.ml && Math.abs(x.ml) <= 2000) water.set(d, (water.get(d) || 0) + Math.round(x.ml)); else if (x.k === 'habit' && Object.hasOwn(DAILY, x.id)) ticks.push([d, x.id, !!x.on]); else if (x.k === 'shop' && typeof x.id === 'string' && x.id.length < 80) shop.push([x.id, !!x.on]); else if (x.k === 'set' && d === now && !(x.at < since)) sets++; }
+  return { water, ticks, shop, sets };
 }

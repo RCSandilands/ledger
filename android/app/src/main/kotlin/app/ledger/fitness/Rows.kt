@@ -19,3 +19,6 @@ fun rows(t: Text): String {
     }
     return lines.filter { it in alone || it in words }.joinToString("\n") { l -> (listOf(l) + beside[l].orEmpty().sortedBy { it.boundingBox!!.left }).joinToString("  ") { it.text } }
 }
+
+/** Every line that was read, with the box it is in, in the picture's own pixels. */
+fun lines(t: Text): String = org.json.JSONArray(t.textBlocks.flatMap { it.lines }.mapNotNull { l -> l.boundingBox?.let { b -> org.json.JSONObject().put("t", l.text).put("x", b.left).put("y", b.top).put("w", b.width()).put("h", b.height()) } }).toString()

@@ -1,3 +1,4 @@
+import { TrainTabs } from '../ui/areas.js';
 import { html, useState, useStore, useEffect, useRef, Icon, Head, Line, Sec, go, goBack, toast, confirmSheet, openSheet, closeSheet, Empty } from '../ui/kit.js';
 import { TheirHalf } from './duo.js';
 import { PairDone } from './pair.js';
@@ -20,7 +21,7 @@ export function History() {
   useEffect(() => { if (!end.current) return; const o = new IntersectionObserver(e => e[0].isIntersecting && setN(x => x + 40), { rootMargin: '600px' }); o.observe(end.current); return () => o.disconnect(); }, [list.length, n]);
   const add = () => openSheet(() => html`<form class="pad" onSubmit=${e => { e.preventDefault(); const date = e.target.d.value; closeSheet(() => { S.draft = { id: uid(), date, start: null, end: null, name: '', note: '', src: 'ledger', entries: [] }; go('edit'); }); }}><h2>Log a past workout</h2><label class="field"><span>Date</span><input name="d" type="date" required max=${today()} value=${today()} /></label><button class="btn primary">Choose exercises</button></form>`, { label: 'Log a past workout' });
   let month = '';
-  return html`<main><${Head} title="History" back="train" sub=${q ? `${thousands(list.length)} found` : `${many(S.workouts.length, 'workout')}`} right=${html`<button class="iconbtn" aria-label="Log a past workout" onClick=${add}><${Icon} n="plus" /></button>`} />
+  return html`<main><${Head} title="History" sub=${q ? `${thousands(list.length)} found` : `${many(S.workouts.length, 'workout')}`} right=${html`<button class="iconbtn" aria-label="Log a past workout" onClick=${add}><${Icon} n="plus" /></button>`} /><${TrainTabs} at="history" />
     <div class="pad-x"><${SearchBox} q=${q} set=${v => { setQ(v); setN(40); }} ph="Search exercise, month or note" /></div>
     ${!S.workouts.length ? html`<${Empty} title="Nothing logged yet" body="Finished workouts appear here. You can also bring your history from FitNotes, Strong, Hevy or Strava." action="Bring in my history" run=${() => go('connections')} />` : !list.length && html`<${Empty} title="No matches" body="Try part of an exercise name, or a month such as March 2024." />`}
     ${list.slice(0, n).map(w => { const m = fMonth(w.date), head = m !== month; month = m; return html`${head && html`<h2 class="month" key=${m}>${m}</h2>`}<${Line} key=${w.id} m=${+w.date.slice(8)} m2=${fWeekday(w.date)} title=${workoutTitle(w)} sub=${exNames(w)} right=${html`<span class="num mut">${setCount(w)} ${setCount(w) === 1 ? 'set' : 'sets'}</span>`} onClick=${() => go('workout/' + w.id)} />`; })}

@@ -18,7 +18,9 @@ Training, food and wellbeing in one app that installs to a phone's home screen a
 
 Estimated one-rep max is weight × (1 + reps ÷ 30), for sets of 12 reps or fewer. A set can carry `left`, how many more reps someone said they had (4 means four or more), which the next weight is worked out from. Muscle sets count 1 for a main muscle and ½ for a helper.
 
-Outside requests happen only when someone asks for them: a barcode lookup at Open Food Facts, the streets under a route from OpenFreeMap (can be switched off), and, in the copy hosted on claude.ai, sending a photo of a recipe to Claude to be read.
+The one thing fetched unasked is the monthly list of average food prices, from the Office for National Statistics on GitHub, when a page that shows costs is open.
+
+Other outside requests happen only when someone asks for them: a barcode lookup at Open Food Facts, the streets under a route from OpenFreeMap (can be switched off), a recipe page someone asks to save (Android), and, in the copy hosted on claude.ai, sending a photo of a recipe to Claude to be read.
 
 Progress photos live in their own store on the phone (`js/lib/photos.js`). They are never sent anywhere and are not in the backup file; the photos page saves them to a zip and reads it back.
 
@@ -38,7 +40,7 @@ Two people can train on one phone (`js/lib/duo.js`). The guest's sets never ente
 
 The guided tour (`js/screens/tour.js`) runs the real screens on a made-up log from `js/lib/sample.js`. `js/lib/demo.js` marks the tab, and while that mark is set `store.js` writes nothing and the Android side is switched off. Anything new that saves outside `store.js` must check `demo` too.
 
-Recipes are written in `tools/recipes.mjs`. The last field says what a recipe suits: `a` air fryer, `p` packed lunch, `z` freezes.
+Recipes are written in `tools/recipes.mjs`. The last field says what a recipe suits: `a` air fryer, `p` packed lunch, `z` freezes, `s` slow cooker, `o` one pan, `w` from the cupboard, `r` roast or weekend, `t` before or after training, `k` light with plenty of protein. Fakeaways and family favourites are lists in `js/lib/cookbook.js`.
 
 `js/lib/guide.js` puts a workout in the order it is done, one step at a time, for the guided screen (`js/screens/guide.js`). `js/lib/comp.js` holds body composition: every reading, how it is moving, and when food targets should follow it.
 
@@ -52,5 +54,7 @@ Recipes are written in `tools/recipes.mjs`. The last field says what a recipe su
 - Shop products (`data/food/uk.bin`): from [Open Food Facts](https://world.openfoodfacts.org), under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/). This extract is shared under the same licence.
 - Athlete: based on [MakeHuman](http://www.makehumancommunity.org) assets (CC0).
 - Code: [Preact and htm](https://github.com/developit/htm) (MIT, Apache-2.0), [three.js](https://threejs.org) (MIT), [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (BSD-3-Clause, `js/vendor/LICENSE-maplibre.txt`).
+- Food prices (`data/food/prices.json`, made by `tools/prices.mjs`): [ONS shopping prices comparison tool](https://github.com/ONSdigital/cpi-items-actions), [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Foods without an average use typical prices written in `js/lib/cost.js`.
+- Chefs’ shelf (`data/food/chefs.json`): names and links only. The recipes stay on each cook’s own site.
 - Maps: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://openmaptiles.org), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
 - Body map from [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter) (MIT). Typeface: [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL).

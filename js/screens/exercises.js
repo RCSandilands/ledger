@@ -1,3 +1,4 @@
+import { TrainTabs } from '../ui/areas.js';
 import { familyOf } from '../lib/programmes.js';
 import { html, useState, useStore, Head, Seg, Chips, Sec, Line, go, Icon, openSheet, closeSheet, toast, confirmSheet } from '../ui/kit.js';
 import { S, ex, exMap, index, saveExercise, saveProfile, applyMerge, newEntry, persistActive } from '../lib/store.js';
@@ -20,7 +21,7 @@ export function Exercises() {
   useStore(); const [q, setQ] = useState(keep.q), [cat, setCat] = useState(keep.cat); keep = { q, cat };
   const all = searchExercises(q, cat), done = all.filter(a => a.ss), rest = all.filter(a => !a.ss);
   const row = ({ e, ss }) => html`<button class="pick" key=${e.id} onClick=${() => go(url(e.id))}><${Thumb} x=${e} /><span class="grow"><span>${e.name}</span><small>${ss ? `${ss.length} ${ss.length === 1 ? 'session' : 'sessions'}, ${ago(ss.at(-1).date)}` : e.category}</small></span><span class="num mut">${ss ? bestText(e, ss) : ''}</span></button>`;
-  return html`<main><${Head} title="Exercises" back="train" right=${html`<button class="iconbtn" aria-label="New exercise" onClick=${() => openSheet(() => html`<${NewExercise} cat=${cat} done=${id => go(url(id))} />`, { label: 'New exercise' })}><${Icon} n="plus" /></button>`} />
+  return html`<main><${Head} title="Exercises" right=${html`<button class="iconbtn" aria-label="New exercise" onClick=${() => openSheet(() => html`<${NewExercise} cat=${cat} done=${id => go(url(id))} />`, { label: 'New exercise' })}><${Icon} n="plus" /></button>`} /><${TrainTabs} at="exercises" />
     <div class="pad-x"><${SearchBox} q=${q} set=${setQ} /></div><${Chips} label="Category" value=${cat} onChange=${setCat} options=${[[null, 'All'], ...CATEGORIES.map(c => [c, c])]} />
     ${done.map(row)}${rest.length > 0 && html`<h2 class="month">${done.length ? 'Not tried yet' : 'Exercise library'}</h2>${rest.map(row)}`}${!all.length && html`<p class="note pad">Nothing matches. Use the plus button to create it.</p>`}</main>`;
 }

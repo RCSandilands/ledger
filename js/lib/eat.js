@@ -18,17 +18,19 @@ export function sizeUp(ids, R, t) {
   return { day, cost: best };
 }
 export const pools = (recipes, o) => { const ok = recipes.filter(r => allowed(r, o)); return Object.fromEntries([...'blds'].map(s => [s, ok.filter(r => r.meals.includes(s) && (s !== 'd' || !o.quick || r.mins <= 40))])); };
-/** opts: target, diet, avoid, dislike, snacks (0 to 3), batch (cook dinner once, eat it twice), quick, seed */
+/** With a budget, looks only among the meals that cost least for the energy in them. The tighter it is, the fewer. */
+const thrifty = (P, o) => { const keep = Math.min(1, Math.max(.16, o.spend / o.target.kcal * 2000 / 12)); return Object.fromEntries(Object.entries(P).map(([s, l]) => [s, [...l].sort((a, b) => o.cost(a) / Math.max(150, a.n[0]) - o.cost(b) / Math.max(150, b.n[0])).slice(0, Math.max(12, Math.ceil(l.length * keep)))])); };
+/** opts: spend (£ a day, one person) with cost (r => £ a portion), target, diet, avoid, dislike, snacks (0 to 3), batch (cook dinner once, eat it twice), quick, seed */
 export function makeWeek(recipes, o) {
-  const R = new Map(recipes.map(r => [r.id, r])), P = pools(recipes, o), rand = rng(o.seed || 1), used = new Map(), days = []; let lastDinner = null;
+  const R = new Map(recipes.map(r => [r.id, r])), P = o.cost && o.spend ? thrifty(pools(recipes, o), o) : pools(recipes, o), rand = rng(o.seed || 1), used = new Map(), days = []; let lastDinner = null;
   if (!P.b.length || !P.l.length || !P.d.length || o.snacks && !P.s.length) return null;
   for (let d = 0; d < 7; d++) {
     let best = null; const pick = (s, no = []) => { const L = P[s].filter(r => !no.includes(r.id)), l = L.length ? L : P[s]; return l[Math.floor(rand() * l.length)].id; }, left = o.batch && d % 2 && lastDinner;
     const T = o.targets?.[d] || o.target; for (let k = 0; k < 260; k++) {
       const b = o.batch && d % 2 && days.length ? days[d - 1].find(m => m.slot === 'b').r : pick('b'), l = left || pick('l', [b]), din = pick('d', [l]), ids = [['b', b], ['l', l], ['d', din]], s = []; for (let i = 0; i < (o.snacks ?? 1); i++) s.push(pick('s', [b, ...s]));
       ids.push(...s.map(x => ['s', x])); const { day, cost } = sizeUp(ids, R, T), n = dayTotal(day, R), rep = ids.reduce((a, [slot, r]) => a + (used.get(r) || 0) * (slot === 'd' ? 1.2 : slot === 'l' && r !== left ? .7 : slot === 'l' ? 0 : .22) + (days[d - 1]?.some(m => m.r === r) && r !== left && !(o.batch && slot === 'b') ? .5 : 0), 0);
-      const c = cost + rep + lean(o.style, n, day, R, T) - Math.min(5, ids.reduce((a, [, r]) => a + R.get(r).veg, 0)) * .04; if (!best || c < best.c) best = { c, day };
-      if (k > 60 && !o.style && best.c < .12) break;
+      const dear = o.cost && o.spend ? Math.max(0, day.reduce((a, m) => a + o.cost(R.get(m.r)) * m.x, 0) / o.spend - .9) * 5 : 0, c = cost + rep + dear + lean(o.style, n, day, R, T) - Math.min(5, ids.reduce((a, [, r]) => a + R.get(r).veg, 0)) * .04; if (!best || c < best.c) best = { c, day };
+      if (k > 60 && !o.style && !o.cost && best.c < .12) break;
     }
     best.day.forEach(m => { if (m.slot === 'l' && m.r === left) m.left = 1; used.set(m.r, (used.get(m.r) || 0) + 1); }); lastDinner = best.day.find(m => m.slot === 'd').r; days.push(best.day);
   }
@@ -40,7 +42,7 @@ export function swaps(recipes, o, day, i) {
   return pools(recipes, o)[m.slot].filter(r => !day.some(x => x.r === r.id)).map(r => { const x = SIZES.reduce((a, b) => Math.abs(r.n[0] * b - now) < Math.abs(r.n[0] * a - now) - 20 ? b : a, 1); return { r, x, c: o.target ? miss(dayTotal([...others, { r: r.id, x }], R), o.target) : 0 }; }).sort((a, b) => a.c - b.c);
 }
 const nice = g => g >= 1000 ? `${Math.round(g / 50) / 20} kg` : g >= 100 ? `${Math.round(g / 10) * 10} g` : g >= 20 ? `${Math.round(g / 5) * 5} g` : `${Math.max(1, Math.round(g))} g`;
-const LIQ = new Set(['milk', 'soyamilk', 'oil', 'vegoil', 'sesame', 'soy', 'coconut', 'passata']);
+const LIQ = new Set(['milk', 'soyamilk', 'oil', 'vegoil', 'sesame', 'soy', 'coconut', 'passata', 'fishsauce', 'maple']);
 const half = n => { const w = Math.floor(n + .001), r = n - w; return (w || '') + (r >= .75 ? '¾' : r >= .5 ? '½' : r >= .25 ? '¼' : '') || '¼'; };
 /** An amount in the way a recipe would say it. */
 export function measure(k, g, ing) {

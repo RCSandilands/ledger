@@ -39,6 +39,9 @@ class WatchPost : WearableListenerService() {
             runCatching { Tasks.await(Wearable.getDataClient(this).putDataItem(PutDataRequest.create(Post.GLANCE).setData(Store.pack(this).toByteArray()).setUrgent()), 5, TimeUnit.SECONDS) }
             Wearable.getDataClient(this).deleteDataItems(uri)
         }
-        if (any) { Widgets.redraw(this); Widgets.heard?.invoke() }
+        if (!any) return
+        Widgets.redraw(this); val pages = Widgets.heard ?: return; val before = Store.heard.get(); pages()
+        // Stays up until the pages have answered, so the watch hears about the next set even with the phone in a pocket.
+        for (i in 1..40) { if (Store.heard.get() != before) return; Thread.sleep(100) }
     }
 }

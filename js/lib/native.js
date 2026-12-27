@@ -17,6 +17,12 @@ export const native = N && !demo ? {
   check: N.checkHealth ? () => call('checkHealth').then(JSON.parse) : null,
   open: N.open ? what => N.open(what) : null,
   text: async blob => call('readText', await b64(blob)),
+  /** Lines of text with their place in the picture: [{ t, x, y, w, h }]. */
+  lines: N.lines ? async blob => JSON.parse(await call('lines', await b64(blob))) : null,
+  /** The words of a web page, for reading a recipe someone chose: { url, html }. */
+  page: N.page ? url => call('page', url).then(JSON.parse) : null,
+  /** What another app shared to Ledger, as text, once. */
+  shared: N.shared ? () => N.shared() : null,
   save: async (name, type, content) => (await call('saveFile', name, type || 'application/octet-stream', await b64(new Blob([content])))) === 'true',
   share: N.shareFile ? async (name, type, content) => { N.shareFile(name, type, await b64(new Blob([content]))); return true; } : null,
   /** Copies made automatically: in the phone's own backup, and in a folder. Each call answers with where things stand. */

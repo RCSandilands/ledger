@@ -82,6 +82,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" android:mimeType="application/json" />
             </intent-filter>
+            <!-- A picture or some words sent to Ledger with the Share button. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
             <!-- What another app exported: a spreadsheet of sets, or a run with its route. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -187,6 +194,38 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_habits" />
         </receiver>
+        <receiver android:name=".DashWidget" android:exported="false" android:label="@string/w_dash">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_dash" />
+        </receiver>
+        <receiver android:name=".ShopWidget" android:exported="false" android:label="@string/w_shop">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_shop" />
+        </receiver>
+        <receiver android:name=".MealsWidget" android:exported="false" android:label="@string/w_meals">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_meals" />
+        </receiver>
+        <receiver android:name=".BudgetWidget" android:exported="false" android:label="@string/w_budget">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_budget" />
+        </receiver>
+        <receiver android:name=".MonthWidget" android:exported="false" android:label="@string/w_month">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_month" />
+        </receiver>
+        <receiver android:name=".PlanWidget" android:exported="false" android:label="@string/w_plan">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_plan" />
+        </receiver>
+        <receiver android:name=".ReadyWidget" android:exported="false" android:label="@string/w_ready">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_ready" />
+        </receiver>
+        <!-- How one widget looks. The home screen opens it. -->
+        <activity android:name=".LookActivity" android:exported="true" android:label="@string/look_name" android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />
         </provider>

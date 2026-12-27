@@ -1,4 +1,5 @@
 // One place to find anything or log anything.
+import { took } from '../lib/cookbook.js';
 import { feel } from '../ui/feel.js';
 import { html, useState, useEffect, useStore, Icon, Sec, go, goBack, toast } from '../ui/kit.js';
 import { S, dayLog, setDay } from '../lib/store.js';
@@ -40,7 +41,7 @@ export function Search() {
     <${Group} key=${'e' + t} title="Exercises" list=${ex} row=${({ e, ss }) => html`<${Hit} pic=${html`<${Thumb} x=${e} />`} t=${e.name} s=${ss ? `${e.category}, last ${ago(ss.at(-1).date)}` : e.category} on=${() => go('exercise/' + encodeURIComponent(e.id))} />`} />
     <${Group} key=${'r' + t} title="Your routines" list=${mine} row=${r => html`<${Hit} i="list" t=${r.name} s=${`${r.items.length} ${r.items.length === 1 ? 'exercise' : 'exercises'}`} on=${() => go('routine/' + r.id)} />`} />
     <${Group} key=${'p' + t} title="Plans, classes and events" list=${plans} row=${p => html`<${Hit} i="flag" t=${p[1]} s=${p[2]} on=${() => go(p[0])} />`} />
-    <${Group} key=${'c' + t} title="Recipes" list=${rec} row=${r => html`<${Hit} i="food" t=${r.name} s=${`${r.mins} minutes`} on=${() => go('recipe/' + r.id)} />`} />
+    <${Group} key=${'c' + t} title="Recipes" list=${rec} row=${r => html`<${Hit} i="food" t=${r.name} s=${`${took(r.mins)}`} on=${() => go('recipe/' + r.id)} />`} />
     <${Group} key=${'w' + t} title="Your workouts" list=${works} row=${w => html`<${Hit} i="history" t=${workoutTitle(w)} s=${`${fDayMonth(w.date)} ${w.date.slice(0, 4)}, ${exNames(w)}`} on=${() => go('workout/' + w.id)} />`} />
     <${Group} key=${'s' + t} title="Settings" list=${sets} row=${s => html`<${Hit} i="settings" t=${s[2]} on=${() => go(`settings/${s[0]}/${s[1]}`)} />`} />
     ${t.length > 1 && html`<div class="pad"><button class="btn" onClick=${() => { lookFor(t); go(`add/${today()}/${mealNow()}`); }}><${Icon} n="search" s="20" />Look for “${t}” in food</button></div>`}</main>`;

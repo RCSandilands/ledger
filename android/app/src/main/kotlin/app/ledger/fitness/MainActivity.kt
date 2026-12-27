@@ -24,6 +24,7 @@ import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -84,6 +85,8 @@ class MainActivity : ComponentActivity() {
     private var voice: TextToSpeech? = null
     @Volatile private var restEnd = 0L
     @Volatile private var arrived = ""
+    /** What came through the Share button and has not been taken yet. */
+    @Volatile private var sent = ""
     private var askedNotify: String? = null
     private var ready = false
     private var gone = false
@@ -186,7 +189,7 @@ class MainActivity : ComponentActivity() {
         Alerts.channels(this)
         if (state == null) take(intent)
         web.loadUrl("https://$HOST/index.html" + page(intent).let { if (it.isEmpty()) "" else "#/$it" })
-        ready = true
+        ready = true; Widgets.heard = hear
     }
 
     override fun onNewIntent(i: Intent) {
@@ -195,7 +198,7 @@ class MainActivity : ComponentActivity() {
         take(i)
     }
     /** A page name from one of Ledger's own notifications or widgets. Anything else is ignored. */
-    private fun page(i: Intent?) = i?.getStringExtra("to")?.takeIf { Regex("[a-z]{1,20}(/[a-z0-9-]{1,40}){0,2}").matches(it) } ?: ""
+    private fun page(i: Intent?) = i?.getStringExtra("to")?.takeIf { Glimpse.ROUTE.matches(it) } ?: ""
     /** A file from another app, of up to 24 MB, handed to the pages as it is. Bigger ones are chosen from inside Ledger, which reads them bit by bit. */
     private fun takeFile(from: Uri) = lifecycleScope.launch {
         val o = withContext(Dispatchers.IO) { runCatching {
@@ -205,10 +208,17 @@ class MainActivity : ComponentActivity() {
         }.getOrNull() }
         if (o == null) Toast.makeText(this@MainActivity, "Ledger could not open that file here. In Ledger, open Connections and choose it there.", Toast.LENGTH_LONG).show() else { file = o; js("globalThis.ledgerOpened&&ledgerOpened()") }
     }
+    private fun shared(what: JSONObject) { sent = what.toString(); js("globalThis.ledgerShared&&ledgerShared()") }
+    private fun takePicture(from: Uri) = lifecycleScope.launch {
+        val o = withContext(Dispatchers.IO) { runCatching { Picture.read(contentResolver, from) }.onFailure { android.util.Log.w("Ledger", "A shared picture was not read", it) }.getOrNull() }
+        if (o == null) Toast.makeText(this@MainActivity, "Ledger could not open that picture.", Toast.LENGTH_LONG).show() else shared(o)
+    }
     /** Reads a file that was opened with Ledger. The pages check what is in it. */
     private fun take(i: Intent?) {
+        if (i?.action == Intent.ACTION_SEND && !i.hasExtra(Intent.EXTRA_STREAM)) { i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim()?.take(200_000)?.takeIf { it.isNotEmpty() }?.let { shared(JSONObject().put("kind", "text").put("text", it)) }; return }
         val from = when (i?.action) { Intent.ACTION_VIEW -> i.data; Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java); else -> null } ?: return
         if (from.scheme != "content" || from.authority == "$packageName.files") return
+        if (i?.action == Intent.ACTION_SEND && (runCatching { contentResolver.getType(from) }.getOrNull()?.takeIf { '*' !in it } ?: i.type.orEmpty()).startsWith("image/")) { takePicture(from); return }
         if ((i?.type ?: runCatching { contentResolver.getType(from) }.getOrNull()) != "application/json") { takeFile(from); return }
         lifecycleScope.launch {
             val text = withContext(Dispatchers.IO) { runCatching { contentResolver.openInputStream(from)!!.use { s -> val b = ByteArray(2_000_001); var n = 0; while (n < b.size) { val r = s.read(b, n, b.size - n); if (r < 0) break; n += r }; if (n == b.size) "" else String(b, 0, n) } }.getOrDefault("") }
@@ -224,10 +234,12 @@ class MainActivity : ComponentActivity() {
     private fun cool() { ears?.stop(); ears = null }
     private fun js(code: String) { if (!gone) web.evaluateJavascript(code, null) }
 
-    override fun onStart() { super.onStart(); Alerts.restOff(this); Widgets.heard = { runOnUiThread { js("globalThis.ledgerTapped&&ledgerTapped()") } }; if (gone) recreate() }
-    override fun onStop() { super.onStop(); Widgets.heard = null; cool(); if (restEnd > 0) Alerts.rest(this, restEnd) }
+    /** Still listens when it is out of sight, as the phone is often in a pocket while the watch is used. */
+    private val hear: () -> Unit = { runOnUiThread { js("globalThis.ledgerTapped&&ledgerTapped()") } }
+    override fun onStart() { super.onStart(); Alerts.restOff(this); if (gone) recreate() }
+    override fun onStop() { super.onStop(); cool(); if (restEnd > 0) Alerts.rest(this, restEnd) }
 
-    override fun onDestroy() { if (wearing) strap.stop(); voice?.shutdown(); if (!gone) web.destroy(); super.onDestroy() }
+    override fun onDestroy() { if (Widgets.heard === hear) Widgets.heard = null; if (wearing) strap.stop(); voice?.shutdown(); if (!gone) web.destroy(); super.onDestroy() }
 
     private fun withCamera(then: (Boolean) -> Unit) {
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return then(true)
@@ -330,12 +342,22 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun watch(id: String) { answer(id, "Ledger could not check for a watch.") { Watch.state(applicationContext).toString() } }
         /** Asks the home screen to add a widget. False if it does not take them this way. */
         @JavascriptInterface fun pinWidget(kind: String): Boolean = runCatching { Widgets.pin(applicationContext, kind) }.getOrDefault(false)
-        @JavascriptInterface fun rest(end: String) { restEnd = end.toLongOrNull() ?: 0 }
-        @JavascriptInterface fun readText(id: String, b64: String) {
-            val f = File(cacheDir, "read.img")
-            runCatching { f.writeBytes(Base64.decode(b64, Base64.DEFAULT)); InputImage.fromFilePath(this@MainActivity, Uri.fromFile(f)) }.onFailure { f.delete(); reply(id, false, "That picture could not be opened.") }.onSuccess { image ->
+        @JavascriptInterface fun rest(end: String) { restEnd = end.toLongOrNull() ?: 0; runOnUiThread { if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) { Alerts.restOff(this@MainActivity); if (restEnd > 0) Alerts.rest(this@MainActivity, restEnd) } } }
+        /** Something sent with the phone's Share button, given once: {kind: 'image', type, b64} or {kind: 'text', text}. */
+        @JavascriptInterface fun shared(): String = sent.also { sent = "" }
+        /** One public web page, as {url, html}. Every address it is sent on to is checked first. */
+        @JavascriptInterface fun page(id: String, url: String) { lifecycleScope.launch {
+            try { reply(id, true, withContext(Dispatchers.IO) { Fetch(WebSettings.getDefaultUserAgent(applicationContext)).page(url).toString() }) }
+            catch (e: CancellationException) { throw e } catch (e: Oops) { reply(id, false, e.message!!) } catch (e: Exception) { android.util.Log.w("Ledger", "A page was not fetched", e); reply(id, false, "That page could not be opened.") }
+        } }
+        @JavascriptInterface fun readText(id: String, b64: String) = words(id, b64, ::rows)
+        /** The same words, a line at a time with where each one is: [{t, x, y, w, h}]. */
+        @JavascriptInterface fun lines(id: String, b64: String) = words(id, b64, ::lines)
+        private fun words(id: String, b64: String, how: (com.google.mlkit.vision.text.Text) -> String) {
+            val f = File.createTempFile("read", ".img", cacheDir)
+            runCatching { f.writeBytes(Base64.decode(b64.substringAfter(','), Base64.DEFAULT)); InputImage.fromFilePath(this@MainActivity, Uri.fromFile(f)) }.onFailure { f.delete(); reply(id, false, "That picture could not be opened.") }.onSuccess { image ->
                 val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                reader.process(image).addOnSuccessListener { reply(id, true, rows(it)) }.addOnFailureListener { reply(id, false, "The words in that picture could not be read.") }.addOnCompleteListener { reader.close(); f.delete() }
+                reader.process(image).addOnSuccessListener { reply(id, true, how(it)) }.addOnFailureListener { reply(id, false, "The words in that picture could not be read.") }.addOnCompleteListener { reader.close(); f.delete() }
             }
         }
     }

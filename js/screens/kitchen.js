@@ -1,4 +1,5 @@
 import { targetFor } from './daytarget.js';
+import { took } from '../lib/cookbook.js';
 import { html, useState, useEffect, useRef, useStore, Icon, Head, Sec, Seg, Chips, go, goBack, toast, openSheet, closeSheet, confirmSheet } from '../ui/kit.js';
 import { S, saveProfile, saveFood, deleteFood, logFood, eaten, setEaten, uid } from '../lib/store.js';
 import { today, clock } from '../lib/dates.js';
@@ -11,6 +12,7 @@ import { passOn } from './pass.js';
 import { Dish, asDish } from '../ui/dish.js';
 import { E, openFood } from './food.js';
 import { useBook, Wait, Tile } from './eat.js';
+import { Thoughts, cooked, thinkSheet } from './cookbook.js';
 import { SearchBox } from './picker.js';
 import { Step, plural } from './plan.js';
 import { armSound, chime, useTick } from './timer.js';
@@ -61,7 +63,7 @@ export function Ideas({ date = today(), meal: m0 }) {
     <${Chips} label="Meal" value=${meal} onChange=${setMeal} options=${MEALS} />
     <p class="pad-x quickwhy">${r.tight ? 'There is not much room left. If you are hungry, eat. These are lighter and still filling.' : shown() ? `About ${E(Math.round(r.room.kcal / 10) * 10)} would suit ${mealName(meal).toLowerCase()}${meal === 's' ? '' : ' and leave room for what comes after'}.` : `These would suit ${mealName(meal).toLowerCase()}.`}</p>
     <div class="pad-x"><${Seg} label="Show" value=${k} onChange=${setK} options=${[['', 'All'], ['r', 'Recipes'], ['e', 'Eaten before'], ['q', 'Quick']]} /></div><div class="gap"></div>
-    ${l.map(x => html`<button class="pick idea" key=${x.f.id} onClick=${() => x.kind === 'r' ? go(`recipe/${x.r.id}/${x.g}/${date}/${meal}`) : openFood(x.f, { date, meal, g: x.g })}>${x.kind === 'r' ? html`<${Dish} r=${x.r} s=${72} />` : x.f.rec ? html`<${Dish} r=${asDish(x.f)} s=${72} />` : html`<span class="plain72"><${Icon} n="repeat" /></span>`}<span class="grow"><span>${x.f.name}</span><small>${x.kind === 'r' ? `${many(x.g / 100)}, ${plural(x.r.mins, 'minute')}` : amountText(x.f, x.g)}, ${g1(x.n[6])} g protein</small>${x.why && html`<small class="why">${x.why}</small>`}</span><span class="num mut">${shown() ? E(x.n[0]) : ''}</span></button>`)}
+    ${l.map(x => html`<button class="pick idea" key=${x.f.id} onClick=${() => x.kind === 'r' ? go(`recipe/${x.r.id}/${x.g}/${date}/${meal}`) : openFood(x.f, { date, meal, g: x.g })}>${x.kind === 'r' ? html`<${Dish} r=${x.r} s=${72} />` : x.f.rec ? html`<${Dish} r=${asDish(x.f)} s=${72} />` : html`<span class="plain72"><${Icon} n="repeat" /></span>`}<span class="grow"><span>${x.f.name}</span><small>${x.kind === 'r' ? `${many(x.g / 100)}, ${took(x.r.mins)}` : amountText(x.f, x.g)}, ${g1(x.n[6])} g protein</small>${x.why && html`<small class="why">${x.why}</small>`}</span><span class="num mut">${shown() ? E(x.n[0]) : ''}</span></button>`)}
     ${!l.length && html`<p class="note pad">Nothing here for this meal yet. Try another tab.</p>`}<p class="note pad">Suggestions follow the diet and dislikes in your eating plan settings.</p></main>`;
 }
 /* ---------- use what I have ---------- */
@@ -94,6 +96,7 @@ export function Mine({ id, date = today(), meal = mealNow() }) {
   return html`<main><${Head} back="recipes" title=${f.name} sub=${`Makes ${many(f.rec.portions)}`} right=${html`<button class="iconbtn" aria-label="Edit recipe" onClick=${() => go('make/' + id)}><${Icon} n="edit" /></button>`} /><div class="platter"><${Dish} r=${asDish(f)} s=${240} /></div>
     <div class="pad-x"><div class="fsum">${shown() && html`<div class="big"><b>${energy(n[0], eUnit(S.profile))}</b><span>${eUnit(S.profile)}</span></div>`}${[[6, 'protein'], [3, 'carbs'], [1, 'fat'], [5, 'fibre']].map(([i, t]) => html`<div><b>${g1(n[i])} g</b><span>${t}</span></div>`)}</div><div class="mt"><${Step} v=${x} min=${.25} max=${4} step=${.25} show=${frac(x)} unit=${x === 1 ? 'portion' : 'portions'} on=${setX} /></div><div class="gap"></div><${Seg} label="Meal" value=${slot} options=${MEALS} onChange=${setSlot} /></div>
     <div class="pad"><button class="btn primary xl" onClick=${() => { logFood(date, { meal: slot, f: slim(f), g: x * 100 }); toast(`${f.name} added to ${mealName(slot).toLowerCase()}`); goBack('food'); }}>Log ${many(x)} for ${mealName(slot).toLowerCase()}</button></div>
+    <${Thoughts} id=${id} name=${f.name} />${f.rec.url && html`<p class="note pad-x">From ${f.rec.by ? `${f.rec.by}, ` : ''}<a href=${f.rec.url} target="_blank" rel="noopener noreferrer">${f.rec.url.split('/')[2]?.replace(/^www\./, '')}</a>.</p>`}
     <p class="note pad-x">${f.rec.print ? 'Figures are the ones printed with the recipe.' : 'Figures are worked out from the ingredients.'}</p>
     ${f.rec.items.length > 0 && html`<${Sec} title="Ingredients" note=${`For all ${many(f.rec.portions)}.`}>${f.rec.items.map(i => html`<div class="ingr"><b>${weigh(i)}</b><span>${i.f.name}</span></div>`)}</${Sec}>`}
     ${steps.length > 0 && html`<${Sec} title="Method"><ol class="method">${steps.map(s => html`<li>${s}</li>`)}</ol><div class="pad"><button class="btn" onClick=${() => go(`cook/${id}/100/1`)}><${Icon} n="chef" />Cook step by step</button></div></${Sec}>`}
@@ -111,5 +114,5 @@ export function Cook({ id, x = 100, people = 1 }) {
     <div class="cookp" aria-hidden="true">${steps.map((_, n) => html`<i class=${n <= i ? 'past' : ''}></i>`)}</div>
     ${run.length > 0 && html`<div class="cookt">${run.map(t => { const left = Math.ceil((t.end - Date.now()) / 1000); return html`<div class=${left <= 0 ? 'ring' : ''}><b class="num">${left > 0 ? clock(left) : 'Ready'}</b><span class="grow">${t.name}</span><button class="link" onClick=${() => setRun(l => l.filter(y => y.id !== t.id))}>${left > 0 ? 'Cancel' : 'Done'}</button></div>`; })}</div>`}
     <div class="cookb">${list ? html`<div class="cooki">${ing.map(([a, b]) => html`<div class="ingr"><b>${a}</b><span>${b}</span></div>`)}</div>` : html`<div><small tabindex="-1" ref=${top}>Step ${i + 1} of ${steps.length}</small><p>${s}</p>${T.map(t => html`<button class="btn" onClick=${() => start(t)}><${Icon} n="timer" />Start ${t.label.replace(/ (to|or) \d+/, '').replace(/s$/, '')} timer</button>`)}</div>`}</div>
-    <footer><button class="btn" disabled=${i === 0} onClick=${() => { setList(false); setI(i - 1); }}>Back</button>${last ? html`<button class="btn primary" onClick=${() => go(own ? 'dish/' + id : `recipe/${id}/${x}`)}>Finish</button>` : html`<button class="btn primary" onClick=${() => { setList(false); setI(i + 1); }}>Next</button>`}</footer></main>`;
+    <footer><button class="btn" disabled=${i === 0} onClick=${() => { setList(false); setI(i - 1); }}>Back</button>${last ? html`<button class="btn primary" onClick=${() => { cooked(id); location.replace('#/' + (own ? 'dish/' + id : `recipe/${id}/${x}`)); setTimeout(() => thinkSheet(id, r.name), 350); }}>Finish</button>` : html`<button class="btn primary" onClick=${() => { setList(false); setI(i + 1); }}>Next</button>`}</footer></main>`;
 }

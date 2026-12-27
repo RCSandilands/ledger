@@ -7,10 +7,11 @@ import { dishFood } from '../lib/fuel.js';
 import { ASK, fromClaude, readRecipe, perPortion, tidyIng } from '../lib/label.js';
 import { native } from '../lib/native.js';
 import { useWords, Rows } from './kitchen.js';
+import { claude } from './reading.js';
+import { readPage } from '../lib/read.js';
+import { carry } from '../lib/carry.js';
 import { openFood } from './food.js';
 import { Step } from './plan.js';
-/** Claude, where this page is allowed to ask it about pictures. */
-let ask; const claude = () => ask ||= (async () => { if (!globalThis.claude?.use) return null; const s = await globalThis.claude.use('sample').catch(() => null), l = s && await s.limits().catch(() => null); return l?.images ? { s, l: l.images } : null; })();
 const WHY = { not_granted: 'Claude was not allowed to read the photo. You can paste the text instead.', rate_limited: 'Claude is busy, or your usage limit has been reached. Try again later, or paste the text instead.', session_expired: 'Sign in to Claude again, then try once more.', image_rejected: 'That picture could not be used. Try a JPEG or PNG under 20 MB.', refused: 'Claude would not read that picture. Try another photo, or paste the text.' };
 const box = v => v == null ? '' : String(Math.round(v * 10) / 10);
 function Check({ r, date, meal, again }) {
@@ -19,7 +20,7 @@ function Check({ r, date, meal, again }) {
   const save = () => {
     if (!name.trim()) return toast('Give it a name.'); if (use === 'p' && (!(printed[0] >= 0) || printed[0] == null)) return toast('Fill in the energy, or work it out from the ingredients.'); if (use === 'w' && !items.length) return toast('Add at least one ingredient.');
     if (packet) { const f = { id: 'm' + uid(), src: 'm', name: name.trim(), ...(r.brand && { brand: r.brand }), per: printed.map(v => Number.isNaN(v) ? null : v), unit: 'g', ...(+grams > 0 && { sv: { g: +grams, label: 'serving' } }) }; saveFood(f); toast('Saved with your foods'); again(); openFood(f, { date, meal }); return; }
-    const f = dishFood({ id: 'm' + uid(), name: name.trim(), items, portions, steps: steps.trim(), print: use === 'p' ? printed.map(v => Number.isNaN(v) ? null : v) : null }); saveFood(f); toast('Recipe saved'); location.replace('#/dish/' + f.id);
+    const f = dishFood({ id: 'm' + uid(), name: name.trim(), items, portions, steps: steps.trim(), print: use === 'p' ? printed.map(v => Number.isNaN(v) ? null : v) : null }); if (r.url) f.rec = { ...f.rec, url: r.url, ...(r.by && { by: r.by }) }; saveFood(f); toast('Recipe saved'); location.replace('#/dish/' + f.id);
   };
   const missing = r.ingredients.length && w.rows.length ? w.rows.filter(x => !x.f).length : 0;
   return html`<div class="pad"><label class="field"><span>Name</span><input value=${name} maxlength="70" onInput=${e => setName(e.target.value)} /></label>
@@ -32,7 +33,10 @@ function Check({ r, date, meal, again }) {
     <div class="pad"><label class="field"><span>Method, one step on each line (optional)</span><textarea class="say" rows="5" maxlength="6000" value=${steps} onInput=${e => setSteps(e.target.value)}></textarea></label></div>`}
     <div class="pad stack"><button class="btn primary xl" onClick=${save}>${packet ? 'Save food' : 'Save to my recipes'}</button><button class="btn ghost" onClick=${again}>Start again</button></div>`;
 }
+/** Reads the recipe on a web page. Only the Android app can fetch another site's page. */
+export async function fromLink(url) { const p = await native.page(url), r = readPage(p.html, p.url || url); if (!r || !r.ingredients.length) throw new Error('That page does not list its recipe in a way Ledger can read. Copy the ingredients and method, then paste them below.'); return r; }
 export function Snap({ date = today(), meal = mealNow() }) {
+  const first = useRef(); if (first.current === undefined) first.current = carry.take('recipe') || null; const given = first.current, from = x => given?.url ? { url: given.url, ...x, by: given.by || x.by } : x;
   useStore(); const [can, setCan] = useState(native ? 'phone' : null), [pics, setPics] = useState([]), [r, setR] = useState(null), [busy, setBusy] = useState(false), [bad, setBad] = useState(''), [paste, setPaste] = useState(''), ctl = useRef(), max = can?.l?.maxCount || 4;
   useEffect(() => { let on = true; if (!native) claude().then(c => on && setCan(c || false)); return () => { on = false; ctl.current?.abort(); }; }, []); useEffect(() => () => pics.forEach(p => URL.revokeObjectURL(p.u)), [pics]);
   const add = async capture => { const f = await pickFiles((can?.l?.mediaTypes || ['image/jpeg', 'image/png', 'image/webp']).join(','), { capture }); if (f.length) { setBad(''); if (pics.length + f.length > max) toast(`Only the first ${max} photos are used.`); setPics([...pics.map(p => p.b), ...f].slice(0, max).map(b => ({ b, u: URL.createObjectURL(b) }))); } };
@@ -43,14 +47,18 @@ export function Snap({ date = today(), meal = mealNow() }) {
       else { const x = fromClaude(await can.s.json(ASK, { images: pics.map(p => p.b), signal: ctl.current.signal })); if (!x || (!x.nutrition && !x.ingredients.length)) setBad('There was no recipe or nutrition panel to read in that photo. Try closer, flat and in good light.'); else setR(x); }
     } catch (e) { if (e?.code !== 'cancelled') setBad(WHY[e?.code] || 'The photo could not be read this time. Try again, or paste the text instead.'); if (['not_granted', 'images_unavailable', 'sampling_disabled', 'not_declared'].includes(e?.code)) setCan(false); } setBusy(false);
   };
-  const type = () => { const x = readRecipe(paste); if (!x.ingredients.length && !x.nutrition) return toast('Ledger could not find ingredients or nutrition figures in that. Paste the whole recipe.', { ms: 5000 }); setR({ ...x, kind: x.ingredients.length || !x.nutrition ? 'recipe' : 'packet' }); };
+  const type = () => { const x = readRecipe(paste); if (!x.ingredients.length && !x.nutrition) return toast('Ledger could not find ingredients or nutrition figures in that. Paste the whole recipe.', { ms: 5000 }); setR(from({ ...x, kind: x.ingredients.length || !x.nutrition ? 'recipe' : 'packet' })); };
+  const [url, setUrl] = useState(given?.url || ''), link = async u => { setBusy('link'); setBad(''); try { setR(from(await fromLink(u))); } catch (e) { setBad(e.message); } setBusy(false); };
+  useEffect(() => { const g = given; if (!g) return; if (g.recipe) setR(g.recipe); else if (g.pics) setPics(g.pics.map(b => ({ b, u: URL.createObjectURL(b) }))); else if (g.text) setPaste(g.text); else if (g.url && native?.page) link(g.url); }, []);
   if (r) return html`<main><${Head} back="recipes" title=${r.kind === 'packet' ? 'Check the label' : 'Check the recipe'} /><${Check} r=${r} date=${date} meal=${meal} again=${() => { setR(null); setPics([]); }} /></main>`;
-  return html`<main><${Head} back="recipes" title="From a photo" sub="Recipes, cookbooks, meal kit cards and food labels" />
+  return html`<main><${Head} back="recipes" title="Add a recipe" sub="From a photo, a website or a cookbook you own" />
+    ${given?.url && !native?.page && html`<div class="banner"><span>Copy the ingredients and method from ${given.by ? `${given.by}’s` : 'the'} page, then paste them below.</span><a class="btn sm" href=${given.url} target="_blank" rel="noopener noreferrer">Open it</a></div>`}
     ${bad && html`<div class="pad-x"><p class="err" role="alert">${bad}</p></div>`}
-    ${busy ? html`<div class="pad reading" role="status"><span class="spin"></span><b>Reading your ${pics.length > 1 ? 'photos' : 'photo'}</b><p class="mut">This usually takes under a minute.</p><button class="btn ghost" onClick=${() => { ctl.current?.abort(); setBusy(false); }}>Stop</button></div>` : can !== false && html`<div class="pad">
+    ${busy ? html`<div class="pad reading" role="status"><span class="spin"></span><b>${busy === 'link' ? 'Reading the page' : `Reading your ${pics.length > 1 ? 'photos' : 'photo'}`}</b><button class="btn ghost" onClick=${() => { ctl.current?.abort(); setBusy(false); }}>Stop</button></div>` : can !== false && html`<div class="pad">
       ${pics.length ? html`<div class="pics">${pics.map((p, i) => html`<figure key=${p.u}><img src=${p.u} alt=${`Photo ${i + 1}`} /><button aria-label=${`Remove photo ${i + 1}`} onClick=${() => setPics(pics.filter((_, j) => j !== i).map(q => ({ b: q.b, u: URL.createObjectURL(q.b) })))}><${Icon} n="x" s="18" /></button></figure>`)}</div>` : html`<div class="snapbox"><${Icon} n="camera" s="44" /><p>Get the ingredients, the method and any nutrition figures in. Use more than one photo if it runs over a page.</p></div>`}
       <div class="two-a mt10"><button class="btn ${pics.length ? '' : 'primary'}" disabled=${!can || pics.length >= max} onClick=${() => add(true)}><${Icon} n="camera" s="20" />Take a photo</button><button class="btn" disabled=${!can || pics.length >= max} onClick=${() => add(false)}><${Icon} n="up" s="20" />Upload</button></div>
       ${pics.length > 0 && html`<button class="btn primary xl mt10" onClick=${read}>Read ${pics.length > 1 ? `these ${pics.length} photos` : 'this photo'}</button>`}
       <p class="note mt10">${native ? 'Photos are read on this phone and never sent anywhere.' : can ? 'The photo is sent to Claude to be read, using your own Claude account and its usage. Nothing else in your log goes with it, and Ledger does not keep the photo.' : 'Checking whether Claude can read photos here.'}</p></div>`}
+    ${!busy && native?.page && html`<${Sec} title="From a website" note="Paste the address of a recipe. You can also press Share in your browser and choose Ledger."><form class="pad-x typed" onSubmit=${e => { e.preventDefault(); if (url.trim()) link(url.trim()); }}><input type="url" inputmode="url" aria-label="Address of the recipe" placeholder="https://" value=${url} onInput=${e => setUrl(e.target.value)} /><button class="btn sm" disabled=${url.trim().length < 8}>Read</button></form></${Sec}>`}
     ${!busy && html`<${Sec} title=${can === false ? 'Paste the recipe' : 'Or paste the text'} note=${can === false ? 'Reading photos needs Ledger open in Claude, signed in. Pasted text is read on this phone, anywhere.' : 'From a website, a message or a note. It is read on this phone.'}><div class="pad-x"><textarea class="say" rows="7" placeholder=${'Lentil soup\nServes 4\n200g red lentils\n2 carrots\n…\nPer serving: 240 kcal, 14g protein'} value=${paste} onInput=${e => setPaste(e.target.value)}></textarea></div><div class="pad"><button class="btn" disabled=${paste.trim().length < 12} onClick=${type}>Read this text</button><p class="note mt10">To copy words out of a photo: press and hold the words on an iPhone, or open it in Google Photos and tap Lens on Android.</p></div></${Sec}>`}</main>`;
 }

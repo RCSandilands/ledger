@@ -4,9 +4,14 @@
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorAccent">#F4C02E</item>
     </style>
+    <string name="t_now">Workout now</string><string name="t_now_what">The set you are on, a button for when it is done, and your rest</string>
+    <string name="t_ready">Recovery</string><string name="t_ready_what">How ready you are today, in words</string>
+    <string name="t_meals">Meals</string><string name="t_meals_what">What is planned next, and how long it takes to cook</string>
+    <string name="t_shop">Shopping list</string><string name="t_shop_what">The next few things to get. Tick them off here</string>
+    <string name="t_month">Month</string><string name="t_month_what">The days you trained, and where you are in your plan</string>
     <string name="t_today">Today</string><string name="t_today_what">Training, water, steps, protein and sleep, each against its goal</string>
     <string name="t_next">Next workout</string><string name="t_next_what">The next session in your plan</string>
-    <string name="t_water">Water</string><string name="t_water_what">What you have drunk today, and a button that adds a glass</string>
+    <string name="t_water">Water</string><string name="t_water_what">What you have drunk today, and buttons to add a glass or take one off</string>
     <string name="t_food">Food left</string><string name="t_food_what">Calories, protein, carbs and fat left for today</string>
     <string name="t_sleep">Sleep</string><string name="t_sleep_what">Last night’s hours and stages</string>
     <string name="t_body">Body</string><string name="t_body_what">Weight, body fat and muscle</string>

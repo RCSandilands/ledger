@@ -27,14 +27,14 @@ const HEADS = [['ing', /^(?:the\s+)?ingredients?\b/i], ['steps', /^(?:the\s+)?(?
 const YIELD = /\b(?:serves|makes|servings?|portions?|feeds|yields?)\b\s*:?\s*(?:about\s+)?(\d+)(?:\s*(?:-|–|to)\s*(\d+))?|(\d+)\s+(?:servings|portions)\b/i, AMOUNT = /^(?:[-*•▢☐]\s*)?(?:\d+(?:[.,/]\d+)?|[½¼¾⅓⅔⅛])\s*(?:x\s*\d+\s*)?(?:g|kg|ml|l|litres?|tbsp|tsp|cups?|oz|lb|tins?|cans?|cloves?|[a-z])/i, PINCH = /^(?:[-*•▢☐]\s*)?(?:a |an |half |pinch|handful|salt\b|knob|few |small |large |juice |zest )/i;
 /** A whole recipe out of plain text. Always gives something back; the person checks it before it is saved. */
 export function readRecipe(text) {
-  const lines = clean(text.replace(/\r/g, '')).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean), out = { name: '', portions: null, ingredients: [], steps: [], nutrition: readNutrition(text) }; let part = null; const headed = lines.some(l => HEADS.some(([k, re]) => k !== 'nut' && re.test(l) && l.length < 40));
+  const lines = clean(text.replace(/\r/g, '')).split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean), out = { name: '', portions: null, ingredients: [], steps: [], nutrition: readNutrition(text) }; let part = null, told = false; const headed = lines.some(l => HEADS.some(([k, re]) => k === 'ing' && re.test(l) && l.length < 40));
   for (let l of lines) {
     const y = YIELD.exec(l); if (y && l.length < 90 && !/kcal|protein/i.test(l)) { out.portions ||= Math.min(50, +(y[1] || y[3])); if (l.length < 45) continue; }
-    const h = HEADS.find(([, re]) => re.test(l)); if (h && (l.length < 40 || h[0] === 'nut')) { part = h[0]; continue; }
+    const h = HEADS.find(([, re]) => re.test(l)); if (h && (l.length < 40 || h[0] === 'nut')) { part = h[0]; told = part === 'steps'; continue; }
     if (/^(?:prep|cook|total|ready in|difficulty|easy$|print|save|share|rating|advertisement)\b/i.test(l) && l.length < 60) continue;
     if (/\b(kcal|kj|of which)\b|^(?:energy|calories|fat|saturates|carb\w*|sugars?|fibre|protein|salt)\b.{0,12}\d/i.test(l) && l.length < 160 && part !== 'steps') continue;
     if (!out.name && !part && !AMOUNT.test(l) && l.length < 90) { out.name = l.replace(/^[#*\s]+|[*\s]+$/g, ''); continue; } if (part === 'nut') continue;
-    const step = /^(?:step\s*)?\d{1,2}\s*[.):]\s+(?=[A-Z])/i.test(l) || l.length > 75; if (headed ? part === 'ing' : !step && (AMOUNT.test(l) || (part === 'ing' && PINCH.test(l)))) { out.ingredients.push(l.replace(/^[-*•▢☐]\s*/, '')); if (!headed) part = 'ing'; }
+    const step = /^(?:step\s*)?\d{1,2}\s*[.):]\s+(?=[A-Z])/i.test(l) || l.length > 75; if (headed ? part === 'ing' : !told && !step && (AMOUNT.test(l) || (part === 'ing' && PINCH.test(l)))) { out.ingredients.push(l.replace(/^[-*•▢☐]\s*/, '')); if (!headed) part = 'ing'; }
     else if (part === 'steps' || (!headed && (step || part === 'ing'))) { if (/^step \d+$/i.test(l)) continue; const s = l.replace(/^(?:step\s*)?\d{1,2}\s*[.):]\s+/i, ''); if (step || !out.steps.length || /[.!]$/.test(out.steps.at(-1))) out.steps.push(s); else out.steps[out.steps.length - 1] += ' ' + s; if (!headed) part = 'steps'; }
   }
   return out;

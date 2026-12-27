@@ -13,7 +13,7 @@ const BRANDS = [['samsung', 'Samsung'], ['garmin', 'Garmin'], ['google', 'Google
 const HOW = {
   samsung: { app: 'Samsung Health', for: 'Galaxy Watch, Galaxy Ring and Galaxy Fit, or just the phone.',
     live: ['Open Samsung Health and go to Settings, then Health Connect.', 'Go to App permissions, then Samsung Health, and allow everything.', 'Pull down on the Samsung Health home screen so your watch sends its latest.'],
-    know: 'It works both ways: Samsung Health can also read what you share from Ledger below. Samsung decides which kinds it shows.',
+    know: 'It works both ways: Samsung Health can also read what you share from Ledger below. Samsung decides which kinds it shows. Skeletal muscle is one it keeps back: for that, open the scan in Samsung Health, take a screenshot and share it to Ledger.',
     file: ['Open Samsung Health and pull down on the home screen, so your watch sends its latest.', 'Tap the three dots at the top right, then Settings.', 'Scroll down to Download personal data and tap Download. It saves a folder to your phone, usually in Download, then Samsung Health.', 'Come back here, tap Choose files, open that folder, and select all the files. A zip of the folder works too.'] },
   garmin: { app: 'Garmin Connect', for: 'Any Garmin watch that syncs to Garmin Connect.',
     live: ['Open Garmin Connect and tap More, then Settings.', 'Open Connected Apps, then Health Connect.', 'Allow everything on the list, then sync your watch.'],

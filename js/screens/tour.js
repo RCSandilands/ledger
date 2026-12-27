@@ -25,6 +25,7 @@ export const STOPS = [
   ['Food', 'food', '.bal, .balb', 'Your food diary', 'Meals, energy and nutrients for the day. If numbers do not suit you, calories can be switched off.'],
   ['Food', () => 'add/' + new Date().toLocaleDateString('sv') + '/d', null, 'Adding food', 'Search UK supermarket foods, scan a barcode, or photograph a label or recipe.'],
   ['Food', 'recipes', null, 'Recipes and meal plans', 'Cook from the recipe book, plan a week of meals and get the shopping list in supermarket order.'],
+  ['Food', 'budget', null, 'What food costs', 'Set a weekly amount, read receipts, and see roughly what each recipe and your shopping list will come to.'],
   ['Wellbeing', 'wellbeing', null, 'Beyond the gym', 'Water, sleep, steps and mood take a few taps. There are breathing exercises and a period log too, if you want them.'],
   ['Wellbeing', 'sleep', null, 'Sleep and heart', 'Your nights, resting heart rate and how they move over the weeks.'],
   ['Wellbeing', 'ready', null, 'How ready are you?', 'Sleep, heart and recent training in one score, with the reasons behind it.'],

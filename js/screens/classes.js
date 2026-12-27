@@ -1,4 +1,5 @@
 // Follow-along classes: a library, a page for each, and a player that talks you through.
+import { TrainTabs } from '../ui/areas.js';
 import { BeatChip } from './beat.js';
 import { html, useState, useEffect, useRef, useStore, Icon, Head, Seg, Chips, Toggle, go, confirmSheet, Empty } from '../ui/kit.js';
 import { S, ex, setCls, saveWorkout, saveProfile, uid } from '../lib/store.js';
@@ -15,7 +16,7 @@ const LV = { new: 'Good for starting out', some: 'Some experience', lots: 'Hard 
 export const ClassCard = ({ c, sub }) => { const n = S.workouts.filter(w => w.cls === c.id).length; return html`<button class="evcard" style=${`--c:${HUES[c.kind]}`} onClick=${() => go('class/' + c.id)}><${Thumb} x=${ex(movesOf(c)[c.blocks.length > 1 ? 2 : 0] || movesOf(c)[0])} s=${84} /><b>${c.name}</b><small>${minutesOf(c)} min. ${sub || c.sub}</small>${n > 0 && html`<small>${times(n)}</small>`}</button>`; };
 export function Classes({ kind = '' }) {
   useStore(); const [k, setK] = useState(kind), [max, setMax] = useState(0), mine = (S.profile.myClasses || []).filter(c => (!k || c.kind === k) && (!max || minutesOf(c) <= max)), l = CLASSES.filter(c => (!k || c.kind === k) && (!max || minutesOf(c) <= max));
-  return html`<main><${Head} back="train" title="Classes" sub="Follow along, no kit needed" /><${Chips} label="Kind" value=${k} onChange=${setK} options=${KINDS} /><div class="pad-x"><${Seg} label="Length" value=${max} onChange=${setMax} options=${[[0, 'Any length'], [10, 'To 10 min'], [15, 'To 15'], [20, 'To 20']]} /></div>
+  return html`<main><${Head} title="Classes" sub="Follow along, no kit needed" /><${TrainTabs} at="classes" /><${Chips} label="Kind" value=${k} onChange=${setK} options=${KINDS} /><div class="pad-x"><${Seg} label="Length" value=${max} onChange=${setMax} options=${[[0, 'Any length'], [10, 'To 10 min'], [15, 'To 15'], [20, 'To 20']]} /></div>
     ${mine.length > 0 && html`<h2 class="month">Yours</h2><div class="evgrid">${mine.map(c => html`<${ClassCard} c=${c} key=${c.id} />`)}</div>`}<div class="pad"><button class="btn" onClick=${() => go('classmake/new')}><${Icon} n="plus" s="20" />Make your own class</button></div>
     ${l.length ? (k ? [k] : KINDS.slice(1).map(x => x[0])).map(q => { const m = l.filter(c => c.kind === q); return m.length > 0 && html`${!k && html`<h2 class="month">${KINDS.find(x => x[0] === q)[1]}</h2>`}<div class=${'evgrid' + (k ? ' mt' : '')}>${m.map(c => html`<${ClassCard} c=${c} key=${c.id} />`)}</div>`; }) : html`<${Empty} title="Nothing that short here" body="Try a longer time or another kind of class." />`}
     <p class="note pad mt">A moving figure shows each move and a voice tells you what is next. They count as training in your history.</p></main>`;
