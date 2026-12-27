@@ -1,7 +1,7 @@
 // Follow-along classes: a library, a page for each, and a player that talks you through.
 import { TrainTabs } from '../ui/areas.js';
 import { BeatChip } from './beat.js';
-import { html, useState, useEffect, useRef, useStore, Icon, Head, Seg, Chips, Toggle, go, confirmSheet, Empty } from '../ui/kit.js';
+import { html, useState, useEffect, useRef, useStore, Icon, Head, Seg, Chips, Toggle, go, confirmSheet, Empty, Gone } from '../ui/kit.js';
 import { S, ex, setCls, saveWorkout, saveProfile, uid } from '../lib/store.js';
 import { today, clock, ago } from '../lib/dates.js';
 import { CLASSES, KINDS, DO, classById, timeline, secs, minutesOf, movesOf, spent, entriesOf } from '../lib/classes.js';
@@ -22,10 +22,10 @@ export function Classes({ kind = '' }) {
     <p class="note pad mt">A moving figure shows each move and a voice tells you what is next. They count as training in your history.</p></main>`;
 }
 export function ClassPage({ id, plan }) {
-  useStore(); const c = classById(id), [rest, setRest] = useState(0); if (!c) return html`<main><${Head} back="classes" title="Class not found" /></main>`;
+  useStore(); const c = classById(id), [rest, setRest] = useState(0); if (!c) return html`<${Gone} back="classes" title="Class not found" />`;
   const l = timeline(c, { rest }), last = S.workouts.find(w => w.cls === id), n = S.workouts.filter(w => w.cls === id).length;
   return html`<main style=${`--c:${HUES[c.kind]}`}><${Head} back=${plan ? 'plan/' + plan.pid : 'classes'} title=${c.name} sub=${c.sub} /><p class="pad-x lede">${c.about}</p>
-    <div class="facts wide"><div><dd>${Math.round(secs(l) / 60)}</dd><dt>minutes</dt></div><div><dd>${movesOf(c).length}</dd><dt>moves</dt></div><div><dd>${l.filter(x => x.k === 'W').length}</dd><dt>timed parts</dt></div></div><div class="pad-x"><${Ribbon} l=${l} /><p class="note">${LV[c.level]}.${last ? ` ${times(n)}, last ${ago(last.date)}.` : ''}</p></div>
+    <dl class="facts wide"><div><dd>${Math.round(secs(l) / 60)}</dd><dt>minutes</dt></div><div><dd>${movesOf(c).length}</dd><dt>moves</dt></div><div><dd>${l.filter(x => x.k === 'W').length}</dd><dt>timed parts</dt></div></dl><div class="pad-x"><${Ribbon} l=${l} /><p class="note">${LV[c.level]}.${last ? ` ${times(n)}, last ${ago(last.date)}.` : ''}</p></div>
     <div class="pad"><button class="btn primary xl" onClick=${() => beginClass({ id, rest, ...plan })}><${Icon} n="play" />Start class</button></div>
     ${c.blocks.map(([name, rounds, work, gap, moves]) => html`<h2 class="month">${name}${rounds > 1 ? `, ${rounds} rounds` : ''}</h2>${moves.split(' ').map(m => { const [x, t, tip, two] = DO[m]; return html`<button class="qrow" onClick=${() => go('exercise/' + encodeURIComponent(x))}><${Thumb} x=${ex(x)} s="60" /><span class="grow"><b>${t}</b><small>${two ? `${Math.max(25, Math.round(work * .8 / 5) * 5)} seconds each side` : `${work} seconds`}. ${tip}</small></span><${Icon} n="next" s="18" /></button>`; })}`)}
     <div class="pad"><div class="field"><span>Rest between moves</span><${Seg} label="Rest between moves" value=${rest} onChange=${setRest} options=${[[0, 'As planned'], [10, '10 s more'], [20, '20 s more']]} /></div></div><${Toggle} label="Speak each move" sub="Names the move and gives a tip, over your music" on=${S.profile.voice !== false} onChange=${voice => saveProfile({ voice })} /><div class="pad stack">${id.startsWith('my') ? html`<button class="btn" onClick=${() => go('classmake/' + id)}><${Icon} n="edit" s="20" />Edit class</button>` : html`<button class="btn" onClick=${() => go('classmake/new/' + id)}><${Icon} n="edit" s="20" />Make my own version</button>`}<button class="btn" onClick=${() => passOn('class', c)}><${Icon} n="share" s="20" />Share class</button>${id.startsWith('my') && html`<button class="btn ghost" onClick=${() => dropClass(c)}>Delete class</button>`}</div><p class="note pad">Stop if anything hurts. These are for healthy adults. If you are pregnant, recently had a baby or have an injury, ask your midwife, GP or physio which classes suit you.</p></main>`;

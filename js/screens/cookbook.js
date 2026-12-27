@@ -1,6 +1,6 @@
 // The recipe pages: a front page to browse, collections, one recipe, and a shelf of well-known cooks whose recipes live on their own sites.
 import { took } from '../lib/cookbook.js';
-import { html, useState, useEffect, useStore, Icon, Head, Sec, Seg, Chips, Toggle, Shelf, go, goBack, toast, openSheet, closeSheet } from '../ui/kit.js';
+import { html, useState, useEffect, useStore, Icon, Head, Sec, Seg, Chips, Toggle, Shelf, go, goBack, toast, openSheet, closeSheet, Gone } from '../ui/kit.js';
 import { S, saveProfile, saveEat, logFood } from '../lib/store.js';
 import { today, addDays, ago } from '../lib/dates.js';
 import { mealName, mealNow, MEALS, energy, eUnit, g1, slim, frac } from '../lib/food.js';
@@ -92,7 +92,7 @@ function Money({ r, book, prices, k }) {
   return html`<div class="pad"><h2>About ${pounds(all)}</h2><p class="mut">What goes into the pan at average UK prices${Object.keys(own()).length ? ' and your own' : ''}. A whole pack costs more at the till.</p><div class="pbars wide mt">${l.filter(x => x.v >= .005).slice(0, 9).map(x => html`<div key=${x.i}><span>${book.ing[x.i].n}</span><i><u style=${`width:${x.v / l[0].v * 100}%`}></u></i><b class="num">${pounds(x.v)}</b></div>`)}</div><button class="btn mt" onClick=${() => go('budget')}>Open your food budget</button></div>`;
 }
 export function Recipe({ id, g, date = today(), meal }) {
-  useStore(); const book = useBook(), prices = usePrices(), r = book && book.map.get(id), [x, setX] = useState((+g || 100) / 100), [people, setPeople] = useState(S.eat?.opts?.people || 1); if (!book) return html`<${Wait} b=${book} title="Recipe" />`; if (!r) return html`<main><${Head} back="recipes" title="Recipe not found" /></main>`;
+  useStore(); const book = useBook(), prices = usePrices(), r = book && book.map.get(id), [x, setX] = useState((+g || 100) / 100), [people, setPeople] = useState(S.eat?.opts?.people || 1); if (!book) return html`<${Wait} b=${book} title="Recipe" />`; if (!r) return html`<${Gone} back="recipes" title="Recipe not found" />`;
   const k = x * people, slot = meal || (r.meals.includes(mealNow()) ? mealNow() : r.meals[0]), gf = S.eat?.opts?.avoid?.includes('g'), n = r.n.map(v => v * x), cost = costOf(book, prices), tags = K.tagsOf(r), like = K.alike(r, book.recipes.filter(y => M.allowed(y, S.eat?.opts || {})));
   return html`<main><${Head} back="recipes" title=${r.name} sub=${`${took(r.mins)}, ${plural(r.veg, 'portion')} of fruit and veg`} />
     <div class="platter"><${Dish} r=${r} s=${240} /><button class="iconbtn fav" aria-label="Favourite" aria-pressed=${favs().includes(id)} onClick=${() => saveProfile({ favs: favs().includes(id) ? favs().filter(y => y !== id) : [...favs(), id] })}><${Icon} n="star" /></button></div>

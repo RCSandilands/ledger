@@ -1,5 +1,5 @@
 import { TrainTabs } from '../ui/areas.js';
-import { html, useState, useStore, useEffect, useRef, Icon, Head, Line, Sec, go, goBack, toast, confirmSheet, openSheet, closeSheet, Empty } from '../ui/kit.js';
+import { html, useState, useStore, useEffect, useRef, Icon, Head, Line, Sec, go, goBack, toast, confirmSheet, openSheet, closeSheet, Empty, Gone } from '../ui/kit.js';
 import { TheirHalf } from './duo.js';
 import { PairDone } from './pair.js';
 import { beginClass } from './classes.js';
@@ -9,7 +9,7 @@ import { setCount, workoutVolume, tonnes, setText, muscleSets, thousands, many, 
 import { normalise } from '../lib/muscles.js';
 import { BodyPair } from '../ui/bodymap.js';
 import { SearchBox } from './picker.js';
-import { workoutTitle, exNames, minutes, repeatWorkout, workoutAwards, awardText } from './common.js';
+import { workoutTitle, exNames, minutes, sizeOf, repeatWorkout, workoutAwards, awardText } from './common.js';
 import { shareWorkout } from './share.js';
 import { Pulse } from './body.js';
 import { Finish } from './finish.js';
@@ -24,11 +24,11 @@ export function History() {
   return html`<main><${Head} title="History" sub=${q ? `${thousands(list.length)} found` : `${many(S.workouts.length, 'workout')}`} right=${html`<button class="iconbtn" aria-label="Log a past workout" onClick=${add}><${Icon} n="plus" /></button>`} /><${TrainTabs} at="history" />
     <div class="pad-x"><${SearchBox} q=${q} set=${v => { setQ(v); setN(40); }} ph="Search exercise, month or note" /></div>
     ${!S.workouts.length ? html`<${Empty} title="Nothing logged yet" body="Finished workouts appear here. You can also bring your history from FitNotes, Strong, Hevy or Strava." action="Bring in my history" run=${() => go('connections')} />` : !list.length && html`<${Empty} title="No matches" body="Try part of an exercise name, or a month such as March 2024." />`}
-    ${list.slice(0, n).map(w => { const m = fMonth(w.date), head = m !== month; month = m; return html`${head && html`<h2 class="month" key=${m}>${m}</h2>`}<${Line} key=${w.id} m=${+w.date.slice(8)} m2=${fWeekday(w.date)} title=${workoutTitle(w)} sub=${exNames(w)} right=${html`<span class="num mut">${setCount(w)} ${setCount(w) === 1 ? 'set' : 'sets'}</span>`} onClick=${() => go('workout/' + w.id)} />`; })}
+    ${list.slice(0, n).map(w => { const m = fMonth(w.date), head = m !== month; month = m; return html`${head && html`<h2 class="month" key=${m}>${m}</h2>`}<${Line} key=${w.id} m=${+w.date.slice(8)} m2=${fWeekday(w.date)} title=${workoutTitle(w)} sub=${exNames(w)} right=${html`<span class="num mut">${sizeOf(w)}</span>`} onClick=${() => go('workout/' + w.id)} />`; })}
     ${n < list.length && html`<div ref=${end} class="note pad">Loading earlier workouts</div>`}</main>`;
 }
 export function WorkoutView({ id, done }) {
-  useStore(); const w = S.workouts.find(x => x.id === id); if (!w) return html`<main><${Head} title="Workout not found" back="history" /></main>`;
+  useStore(); const w = S.workouts.find(x => x.id === id); if (!w) return html`<${Gone} title="Workout not found" back="history" />`;
   const v = workoutVolume(w, exMap()), mins = minutes(w), won = workoutAwards(w), ms = muscleSets([w], exMap(), w.date, w.date), max = Math.max(1, ...Object.values(ms)), cardio = w.entries.length > 0 && w.entries.every(e => ex(e.ex).category === 'Cardio'), all = w.entries.flatMap(e => e.sets), km = all.reduce((a, s) => a + (s.d || 0), 0), secs = all.reduce((a, s) => a + (s.t || 0), 0);
   const routine = () => openSheet(() => html`<form class="pad" onSubmit=${e => { e.preventDefault(); const r = { id: uid(), name: e.target.n.value.trim(), items: w.entries.map(x => ({ ex: x.ex, sets: x.sets.filter(s => !s.warm).length || 1, reps: x.sets.at(-1).r || 10 })) }; if (r.name) { saveRoutine(r); closeSheet(() => toast('Routine saved')); } }}><h2>Save as routine</h2><label class="field"><span>Name</span><input name="n" required maxlength="60" value=${workoutTitle(w)} /></label><button class="btn primary">Save routine</button></form>`, { label: 'Save as routine' });
   const del = () => confirmSheet({ title: 'Delete this workout?', body: `${workoutTitle(w)} on ${fFull(w.date)}, ${many(setCount(w), 'set')}.`, yes: 'Delete workout', run: () => { deleteWorkout(w.id); go('history'); toast('Workout deleted', { action: 'Undo', run: () => saveWorkout(w) }); } });

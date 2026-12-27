@@ -424,4 +424,6 @@ const R = {
 };
 import { normalise } from './muscles.js';
 /** The movement that shows an exercise best. */
-export function moveFor(ex) { if (ex.move && MOVES[ex.move]) return ex.move; const n = normalise(ex.name), hit = GENTLE.find(([re]) => re.test(n)) || (/band|kettlebell|sit to stand|chair squat|leg stand|leg balance/.test(n) && NEW.find(([re]) => re.test(n))) || (R[ex.category] || R.Back).find(([re]) => re.test(n)), id = typeof hit[1] === 'function' ? hit[1](n) : hit[1]; return id; }
+const known = new WeakMap();
+export function moveFor(ex) { if (ex.move && MOVES[ex.move]) return ex.move; let k = known.get(ex); if (!k || k.name !== ex.name || k.category !== ex.category) known.set(ex, k = { name: ex.name, category: ex.category, id: work(ex) }); return k.id; }
+function work(ex) { const n = normalise(ex.name), hit = GENTLE.find(([re]) => re.test(n)) || (/band|kettlebell|sit to stand|chair squat|leg stand|leg balance/.test(n) && NEW.find(([re]) => re.test(n))) || (R[ex.category] || R.Back).find(([re]) => re.test(n)), id = typeof hit[1] === 'function' ? hit[1](n) : hit[1]; return id; }

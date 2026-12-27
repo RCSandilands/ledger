@@ -1,4 +1,4 @@
-import { html, useState, useStore, Head, Icon, goBack, go, toast, confirmSheet, sendFile, pickFile } from '../ui/kit.js';
+import { html, useState, useStore, Head, Icon, goBack, go, toast, confirmSheet, sendFile, pickFile, Gone } from '../ui/kit.js';
 import { S, ex, exMap, saveRoutine, deleteRoutine, uid, saveExercise, clone, index } from '../lib/store.js';
 import { makeRoutineFile, readRoutineFile } from '../lib/model.js';
 import { pickExercise } from './picker.js';
@@ -9,7 +9,7 @@ export async function importRoutine() {
 }
 export function Routine({ id }) {
   useStore(); const saved = S.routines.find(r => r.id === id), fresh = id === 'new', [d, set] = useState(() => saved ? clone(saved) : { id: uid(), name: '', items: [] });
-  if (!saved && !fresh) return html`<main><${Head} title="Routine not found" back="train" /></main>`;
+  if (!saved && !fresh) return html`<${Gone} title="Routine not found" back="train" />`;
   const up = o => set(v => ({ ...v, ...o })), item = (i, o) => up({ items: d.items.map((x, j) => j === i ? { ...x, ...o } : x) }), dirty = fresh || JSON.stringify(d) !== JSON.stringify(saved), ok = d.name.trim() && d.items.length;
   const move = i => { const a = [...d.items]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; up({ items: a }); }, save = () => { saveRoutine({ ...d, name: d.name.trim() }); toast('Routine saved'); if (fresh) location.replace('#/routine/' + d.id); };
   const Step = ({ v, on, min, max, label }) => html`<span class="stepper"><button aria-label=${`Fewer ${label}`} disabled=${v <= min} onClick=${() => on(v - 1)}>−</button><b>${v}</b><button aria-label=${`More ${label}`} disabled=${v >= max} onClick=${() => on(v + 1)}>+</button><small>${label}</small></span>`;

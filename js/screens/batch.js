@@ -1,4 +1,4 @@
-import { html, useState, useStore, Icon, Head, Sec, Chips, Toggle, go, toast, confirmSheet } from '../ui/kit.js';
+import { html, useState, useStore, Icon, Head, Sec, Chips, Toggle, go, toast, confirmSheet, Gone } from '../ui/kit.js';
 import { S, saveProfile, saveEat, logFood, eaten, setEaten, uid } from '../lib/store.js';
 import * as B from '../lib/batch.js';
 import { measure, ingName, recipeFood } from '../lib/eat.js';
@@ -21,7 +21,7 @@ export function BatchList() {
 }
 export function Batch({ id }) {
   useStore(); const book = useBook(), now = today(), r = book && book.map.get(id), was = S.profile.pot || {}, [on, setOn] = useState(null), [x, setX] = useState(null), [two, setTwo] = useState(!!was.name || !!S.profile.mate?.name), [name, setName] = useState(was.name || S.profile.mate?.name || ''), [y, setY] = useState(null);
-  if (!book) return html`<${Wait} b=${book} title="Cook ahead" />`; if (!r) return html`<main><${Head} back="batch" title="Recipe not found" /></main>`;
+  if (!book) return html`<${Wait} b=${book} title="Cook ahead" />`; if (!r) return html`<${Gone} back="batch" title="Recipe not found" />`;
   const pick = on || B.firstPick(r, now), t = targetFor(now), slot = r.meals.includes('d') ? 'd' : r.meals[0], mine = x ?? (t ? B.portionFor(t.kcal, slot, r) : 1), theirs = two ? y ?? Math.max(.5, Math.min(2.5, Math.round(mine * (was.ratio || 1) * 4) / 4)) : 0, n = pick.length, u = B.units(n, mine, theirs), has = (d, m) => pick.some(q => q.date === d && q.meal === m), flip = (d, m) => setOn(has(d, m) ? pick.filter(q => !(q.date === d && q.meal === m)) : [...pick, { date: d, meal: m }].sort((a, b) => a.date + (a.meal === 'd' ? 1 : 0) < b.date + (b.meal === 'd' ? 1 : 0) ? -1 : 1)), cols = r.meals.includes('b') && !r.meals.includes('d') ? ['b', 'l'] : ['l', 'd'], { pot, day } = B.split(r), gf = S.eat?.opts?.avoid?.includes('g'), who = name.trim() || 'them', frozen = pick.filter(q => B.place(now, q.date) === 'freezer').length;
   const done = () => { const p = { id: uid(), rid: r.id, name: r.name, made: now, meals: pick, x: mine, ...(two && { who: name.trim() || 'Your partner', y: theirs }) }; if (two) saveProfile({ pot: { name: name.trim(), ratio: theirs / mine } }); saveProfile({ pots: [p, ...(S.profile.pots || [])].slice(0, 12) }); for (const m of pick) logFood(m.date, { meal: m.meal, f: slim(recipeFood(r)), g: mine * 100, pot: p.id }); go('pot/' + p.id); toast(`${plural(n, 'meal')} added to your diary`); };
   const list = l => l.map(([i, w]) => html`<div class="ingr"><b>${measure(i, w * u, book.ing)}</b><span>${ingName(i, book.ing, gf)}</span></div>`);

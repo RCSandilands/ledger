@@ -1,6 +1,6 @@
 // Build a class: blocks of moves, timed, then played like any other.
 import { feel } from '../ui/feel.js';
-import { html, useState, useStore, Icon, Head, Seg, Chips, go, toast, openSheet, closeSheet, confirmSheet } from '../ui/kit.js';
+import { html, useState, useStore, Icon, Head, Seg, Chips, go, toast, openSheet, closeSheet, confirmSheet, Gone } from '../ui/kit.js';
 import { S, ex, saveProfile, uid, clone } from '../lib/store.js';
 import { DO, GROUPS, KINDS, classById, timeline, secs, minutesOf } from '../lib/classes.js';
 import { Thumb } from '../ui/demo.js';
@@ -15,7 +15,7 @@ function Moves({ add }) {
 }
 export function ClassMaker({ id, from }) {
   useStore(); const old = mine().find(c => c.id === id), base = !old && from && classById(from), [d, set] = useState(() => clone(old || (base ? { ...base, name: `${base.name}, my version` } : BLANK()))), up = o => set(q => ({ ...q, ...o })), block = (i, k, v) => set(q => ({ ...q, blocks: q.blocks.map((b, j) => j === i ? b.map((x, n) => n === k ? v : x) : b) }));
-  if (id !== 'new' && !old) return html`<main><${Head} back="classes" title="Class not found" /></main>`;
+  if (id !== 'new' && !old) return html`<${Gone} back="classes" title="Class not found" />`;
   const use = d.blocks.filter(b => b[4]), c = { ...d, blocks: use }, ok = d.name.trim() && use.length, l = use.length ? timeline(c) : [];
   const save = () => { if (!d.name.trim()) return toast('Give your class a name.'); if (!use.length) return toast('Add at least one move.'); const x = { ...c, id: old ? id : 'my' + uid(), name: d.name.trim(), sub: `${plural(new Set(use.flatMap(b => b[4].split(' '))).size, 'move')}, made by you`, about: d.about || 'Your own class.' }; keepClass(x); toast('Class saved'); location.replace('#/class/' + x.id); };
   return html`<main style=${`--c:${HUES[d.kind]}`}><${Head} back="classes" title=${old ? 'Edit class' : 'Make a class'} right=${html`<button class="btn sm primary" disabled=${!ok} onClick=${save}>Save</button>`} />

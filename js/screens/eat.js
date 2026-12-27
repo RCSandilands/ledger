@@ -44,9 +44,9 @@ function EatSetup({ book }) {
   const used = {}; book.recipes.forEach(r => r.items.forEach(([k]) => { used[k] = (used[k] || 0) + 1; })); const common = Object.keys(used).filter(k => used[k] > 2 && !/oil|flour|garlic|honey|cornflour|butter|sugar|soy|passata/.test(k)).sort((a, b) => book.ing[a].n.localeCompare(book.ing[b].n));
   return html`<main><${Head} back=${S.eat?.days ? 'eat' : 'food'} title="Plan your meals" sub=${t ? shown() ? `Built to ${E(t.kcal)} and ${t.prot} g protein a day` : `Built to ${t.prot} g protein a day` : 'Built to the UK reference intake'} />
     ${!t && html`<div class="banner"><span>Set your own targets first and the portions will fit you.</span><button onClick=${() => go('targets')}>Set targets</button></div>`}
-    <div class="pad"><h3 class="first">What is the week for?</h3><${Pick} label="Kind of week" value=${o.style || ''} options=${M.STYLES} onChange=${style => up({ style })} /></div>
+    <div class="pad"><h3 aria-level="2" class="first">What is the week for?</h3><${Pick} label="Kind of week" value=${o.style || ''} options=${M.STYLES} onChange=${style => up({ style })} /></div>
     ${canMatch() && html`<${Toggle} label="Match food to training" sub=${hasPlan() ? 'More on big days, a little less on rest days, the same over the week' : 'Works once you have a training plan running'} on=${S.profile.fuel === 'match'} onChange=${setMatch} />`}
-    <div class="pad"><h3 class="first">How do you eat?</h3><${Pick} label="Diet" value=${o.diet} options=${M.DIETS} onChange=${diet => up({ diet })} />
+    <div class="pad"><h3 aria-level="2" class="first">How do you eat?</h3><${Pick} label="Diet" value=${o.diet} options=${M.DIETS} onChange=${diet => up({ diet })} />
       <h3>Leave out</h3><div class="chips flush" role="group" aria-label="Leave out">${M.AVOID.map(([v, n]) => html`<button aria-pressed=${o.avoid.includes(v)} onClick=${() => tog('avoid', v)}>${n}</button>`)}</div><p class="note">For a serious allergy, always check every pack yourself.</p>
       <h3>Snacks a day</h3><${Seg} label="Snacks a day" value=${o.snacks} options=${[0, 1, 2, 3].map(n => [n, String(n)])} onChange=${snacks => up({ snacks })} />
       <h3>Shopping for</h3><${Seg} label="People" value=${o.people} options=${[1, 2, 3, 4].map(n => [n, n === 1 ? 'Just me' : String(n)])} onChange=${people => up({ people })} />

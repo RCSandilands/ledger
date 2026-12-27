@@ -35,7 +35,7 @@ test('a week shows each session once, with rest days, and never runs into the ne
   const c = planWeek({ ...p, skip: ['0-1'] }, [], now, 0); assert.equal(c.loose.length, 1);
 });
 test('every big picture is a real move, and common lifts have one', () => { assert.ok(COVERS.every(k => MOVES[k])); for (const id of ['barbell squat', 'deadlift', 'flat barbell bench press', 'overhead press', 'pull up', 'running (outdoor)', 'swimming', 'sled push', 'goblet dumbbell squat', 'push ups']) assert.ok(coverAt(get(id)) >= 0, id); assert.ok(coverAt(get('cable crunch')) < 0); });
-test('after a long break the weight is never more than last time', () => {
+test('after a long break the weight is lighter than last time', () => {
   const h = [['2026-01-10', 250], ['2026-05-17', 150]].map(([date, w], i) => ({ wid: 'o' + i, date, top: w, e1rm: w * 4 / 3, sets: [{ w, r: 10 }] })), p = { weeks: 8, level: 'some' };
-  for (const it of [{ ex: 'leg press', sets: 3, lo: 8, hi: 12 }, { ex: 'leg press', sets: 4, reps: [10, 8, 8, 6], lo: 6, hi: 10 }]) { const r = P.prescribe(get('leg press'), it, p, 0, h, new Map(), now); assert.ok(r.sets.every(s => s.w <= 150 && s.w > 60), JSON.stringify(r.sets)); }
+  for (const it of [{ ex: 'leg press', sets: 3, lo: 8, hi: 12 }, { ex: 'leg press', sets: 4, reps: [10, 8, 8, 6], lo: 6, hi: 10 }]) { const r = P.prescribe(get('leg press'), it, p, 0, h, new Map(), now); assert.ok(r.sets.every(s => s.w < 150 && s.w > 60), JSON.stringify(r.sets)); }
 });

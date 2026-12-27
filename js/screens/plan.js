@@ -1,4 +1,4 @@
-import { html, useState, useMemo, Toggle, useStore, Head, Sec, Seg, Chips, Icon, go, goBack, toast, confirmSheet, openSheet, closeSheet, Empty } from '../ui/kit.js';
+import { html, useState, useMemo, Toggle, useStore, Head, Sec, Seg, Chips, Icon, go, goBack, toast, confirmSheet, openSheet, closeSheet, Empty, Gone } from '../ui/kit.js';
 import { S, ex, index, exMap, savePlan, deletePlan, clashes, uid, clone } from '../lib/store.js';
 import { today, fFull, fWeekday, addDays, daysBetween, fDayMonth } from '../lib/dates.js';
 import { kg } from '../lib/stats.js';
@@ -70,7 +70,7 @@ export function PlanSetup() {
   const own = () => { const p = { id: uid(), name: 'My plan', made: today(), on: false, on7: P.WEEKDAYS[3], skip: [], aim: 'muscle', level: 'some', kit: FULL, mins: 60, weeks: 8, focus: [], own: 1, days: [{ name: 'Day 1', items: [] }] }; savePlan(p); location.replace('#/plan/' + p.id); };
   const mine = k => html`<div class="chips flush wrap">${o[k].map(id => html`<button aria-label=${`Remove ${ex(id).name}`} onClick=${() => up({ [k]: o[k].filter(x => x !== id) })}>${ex(id).name}<${Icon} n="x" s="16" /></button>`)}<button onClick=${() => add(k)}><${Icon} n="plus" s="16" />Add</button></div>`;
   return html`<main><${Head} back="train" title="New training plan" sub="Built around your lifts, and yours to change" />
-    <div class="pad"><h3 class="first">What do you want most?</h3><${Pick} label="Goal" value=${o.aim} options=${P.AIMS} onChange=${aim => up({ aim })} />
+    <div class="pad"><h3 aria-level="2" class="first">What do you want most?</h3><${Pick} label="Goal" value=${o.aim} options=${P.AIMS} onChange=${aim => up({ aim })} />
     <h3>Days a week</h3><${Seg} label="Days a week" value=${o.days} options=${[2, 3, 4, 5, 6].map(n => [n, String(n)])} onChange=${days => up({ days, on7: P.WEEKDAYS[days] })} />
     <h3>Which days?</h3><div class="week7" role="group" aria-label="Training days">${DAY.map((t, i) => html`<button aria-pressed=${o.on7.includes(i)} onClick=${() => up({ on7: o.on7.includes(i) ? o.on7.filter(x => x !== i) : [...o.on7, i].sort() })}>${t}</button>`)}</div>${o.on7.length !== o.days && html`<p class="note">You picked ${plural(o.on7.length, 'day')} for ${o.days} sessions a week. Sessions simply roll on to the next training day.</p>`}
     <h3>Time for each session</h3><${Seg} label="Minutes" value=${o.mins} options=${[[30, '30 min'], [45, '45'], [60, '60'], [75, '75']]} onChange=${mins => up({ mins })} />
@@ -81,7 +81,7 @@ export function PlanSetup() {
     <h3>How should sessions run?</h3><${Pick} label="How sessions run" value=${o.run} options=${[['blocks', 'In blocks', 'One main lift, then supersets, and a circuit if you want one'], ['line', 'One exercise at a time', 'Every set of one before you start the next']]} onChange=${run => up({ run })} />
     <h3>Go easy on</h3><${Multi} label="Go easy on" value=${o.easyOn} options=${P.EASY} onChange=${easyOn => up({ easyOn })} /><p class="note">Leaves out the lifts that load these most and picks the next best.</p></div>
     <${Toggle} label=${o.run === 'blocks' ? 'Finish with a circuit' : 'Finish with cardio'} sub=${o.run === 'blocks' ? 'Cardio and simple moves in turn, for the last ten minutes or so' : '10 to 15 minutes at the end of each session'} on=${moves} onChange=${cardio => up({ cardio })} />
-    <div class="pad"><h3 class="first">Always include</h3>${mine('must')}${lost.length > 0 && html`<p class="note">No room found for ${lost.map(id => ex(id).name).join(', ')}. You can add ${lost.length > 1 ? 'them' : 'it'} to any session once the plan is made.</p>`}
+    <div class="pad"><h3 aria-level="2" class="first">Always include</h3>${mine('must')}${lost.length > 0 && html`<p class="note">No room found for ${lost.map(id => ex(id).name).join(', ')}. You can add ${lost.length > 1 ? 'them' : 'it'} to any session once the plan is made.</p>`}
     <h3>Leave out</h3>${mine('never')}
     <h3>How long?</h3><${Seg} label="Weeks" value=${o.weeks} options=${[[4, '4 weeks'], [8, '8'], [12, '12']]} onChange=${weeks => up({ weeks })} />
     <h3>What you get</h3></div><section class="hero"><${BodyPair} levels=${Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, v / most]))} /><div class="hero-f"><span class="mut grow">Sets each week</span><${Scale} lo="Fewer" hi="Most" /></div></section>
@@ -90,7 +90,7 @@ export function PlanSetup() {
     <p class="note mt">General guidance for healthy adults. If you have an injury or a health condition, or are pregnant, check with your GP or physio first.</p></div></main>`;
 }
 export function Plan({ id, w, d }) {
-  useStore(); const p = S.plans.find(x => x.id === id); if (!p) return html`<main><${Head} title="Plan not found" back="train" /></main>`;
+  useStore(); const p = S.plans.find(x => x.id === id); if (!p) return html`<${Gone} title="Plan not found" back="train" />`;
   if (p.kind === 'run') return html`<${RunPlan} p=${p} w=${+w} d=${d === undefined ? undefined : +d} />`;
   if (p.kind === 'event') return html`<${EventPlan} p=${p} w=${w === undefined ? undefined : +w} d=${d === undefined ? undefined : +d} />`;
   return d !== undefined ? html`<${Session} p=${p} w=${+w} d=${+d} />` : html`<${Overview} p=${p} />`;
@@ -152,7 +152,7 @@ function When({ p }) {
 }
 export const Step = ({ v, on, min = 0, max = 99, step = 1, unit = '', label = unit, show = v }) => html`<span class="stepper"><button type="button" aria-label=${`Less ${label}`} disabled=${v <= min} onClick=${() => on(Math.max(min, Math.round((v - step) * 100) / 100))}>−</button><b>${show}</b><button type="button" aria-label=${`More ${label}`} disabled=${v >= max} onClick=${() => on(Math.min(max, Math.round((v + step) * 100) / 100))}>+</button>${unit && html`<small>${unit}</small>`}</span>`;
 export function Session({ p, w, d }) {
-  const day = p.days[d], cls = classOn(day, w), then = classOn(day, w, 'then'); if (cls) return html`<${ClassPage} id=${cls.id} plan=${{ pid: p.id, w, d }} />`; if (!day) return html`<main><${Head} title="Session not found" back=${'plan/' + p.id} /></main>`;
+  const day = p.days[d], cls = classOn(day, w), then = classOn(day, w, 'then'); if (cls) return html`<${ClassPage} id=${cls.id} plan=${{ pid: p.id, w, d }} />`; if (!day) return html`<${Gone} title="Session not found" back=${'plan/' + p.id} />`;
   const g = P.progress(p, S.workouts), T = todays(p, w, d), P2 = lighter(p, w, T), alt = T.notes.length > 0 || !!T.short, k = `${w}-${d}`, change = f => { const q = clone(p); f(q.days[d], q); savePlan(q); };
   const add = () => pickExercise(ids => change(x => ids.forEach(id => { const e = ex(id), s = P.slotOf(e); const q = P.itemFor(e, s, p.aim, p.level), ph = P.phaseOf(p, w); x.items.push(ph ? { ...q, ph: [{ from: ph.from, to: ph.to, ...(q.mins ? { mins: q.mins } : { sets: q.sets, lo: q.lo, hi: q.hi, rest: q.rest }) }], end: p.weeks - 1 } : q); })));
   const skip = () => { const q = clone(p), was = clone(p); q.skip = [...(q.skip || []), k]; savePlan(q); toast('Session skipped', { action: 'Undo', run: () => savePlan(was) }); goBack('plan/' + p.id); };

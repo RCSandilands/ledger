@@ -1,6 +1,6 @@
 import { TrainTabs } from '../ui/areas.js';
 import { familyOf } from '../lib/programmes.js';
-import { html, useState, useStore, Head, Seg, Chips, Sec, Line, go, Icon, openSheet, closeSheet, toast, confirmSheet } from '../ui/kit.js';
+import { html, useState, useStore, Head, Seg, Chips, Sec, Line, go, Icon, openSheet, closeSheet, toast, confirmSheet, Gone } from '../ui/kit.js';
 import { S, ex, exMap, index, saveExercise, saveProfile, applyMerge, newEntry, persistActive } from '../lib/store.js';
 import { today, addDays, fFull, fMonth, ago } from '../lib/dates.js';
 import { records, kindOf, kg, kg1, setText, e1rm, thousands } from '../lib/stats.js';
@@ -27,7 +27,7 @@ export function Exercises() {
 }
 export function ExercisePage({ id }) {
   useStore(); const x = exMap().get(id), [metric, setMetric] = useState(null), [range, setRange] = useState(() => (index().get(id) || []).filter(s => s.date >= addDays(today(), -365)).length >= 6 ? 365 : 0), [n, setN] = useState(12);
-  if (!x) return html`<main><${Head} title="Exercise not found" back="exercises" /></main>`;
+  if (!x) return html`<${Gone} title="Exercise not found" back="exercises" />`;
   const ss = index().get(id) || [], k = kindOf(x, ss), r = records(ss), from = range ? addDays(today(), -range) : '0';
   const M = k === 'cardio' ? [['dist', 'Distance', ' km'], ['time', 'Time', ' min']] : k === 'reps' ? [['reps', 'Most reps', ' reps'], ['total', 'Total reps', ' reps']] : [['e1rm', 'Estimated max', ' kg'], ['top', 'Heaviest', ' kg'], ['vol', 'Volume', ' kg']];
   const cur = M.find(m => m[0] === metric) || M[0], val = s => cur[0] === 'time' ? s.time / 60 : cur[0] === 'total' ? s.sets.reduce((a, q) => a + q.r, 0) : cur[0] === 'vol' ? s.vol * (x.load === 'each' ? 2 : 1) : s[cur[0]];

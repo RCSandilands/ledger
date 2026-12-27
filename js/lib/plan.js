@@ -53,12 +53,15 @@ export function styleSplit(style, days) {
   return style === 'full' ? cycle(['a', 'b', 'c']) : style === 'ul' ? cycle(['ua', 'la', 'ub', 'lb']) : style === 'ppl' ? cycle(['push', 'pull', 'legs', 'push2', 'pull2', 'legs2']) : style === 'parts' ? PARTS.slice(0, days) : null;
 }
 const ODD = /one.?arm|single.?(arm|leg)|deficit|paused|21s|box squat|squeeze|assisted|zercher|cross body|weighted/i;
+/** How often an exercise was done in the last eighteen months. Asked for every slot of every session, so counted once. */
+const counts = new WeakMap();
+function often(index, now, id) { let c = counts.get(index); if (!c || c.now !== now) counts.set(index, c = { now, m: new Map() }); const l = index.get(id); if (!l) return 0; const was = c.m.get(id); if (was && was.l === l && was.k === l.length) return was.n; const from = addDays(now, -540), n = l.filter(s => s.date >= from).length; c.m.set(id, { l, k: l.length, n }); return n; }
 /** Exercises for a slot, best first: movements people do most, then ones this person already trains. */
 export function options(slot, { exercises, index, kit, level = 'some', now, used = new Map(), easyOn = [], must = [], never = [] }) {
   const order = SLOT[slot]?.[1].split(' '); if (!order) return [];
   return exercises.map(x => {
     const at = order.indexOf(moveFor(x)); if (at < 0 || never.includes(x.id) || !canDo(x, kit) || !spares(x, easyOn) || (level === 'new' && /nordic|pullup|chinup|skull/.test(order[at]) && order.length > at + 1)) return null;
-    const n = (index.get(x.id) || []).filter(s => daysBetween(s.date, now) <= 540).length;
+    const n = often(index, now, x.id);
     return { x, s: (must.includes(x.id) && !used.get(x.id) ? 40 : 0) + (n ? 2.2 + Math.log2(n + 1) * .9 : 0) - at * 1.05 - (!n && !x.lib ? 1 : 0) - (/sprint/i.test(x.name) ? 2 : 0) - (ODD.test(x.name) && !n ? 3 : ODD.test(x.name) ? .8 : 0) - (used.get(x.id) || 0) * (/band|kettlebell/.test(x.equip) ? .9 : SLOT[slot][0] === 1 ? 3 : 5) - (/cycling \(outdoor/i.test(x.name) ? 2 : 0) - (noLoad(x) && kit.length > 2 && !/pull|chin|core/.test(slot) ? 3 : 0) };
   }).filter(Boolean).sort((a, b) => b.s - a.s).map(o => o.x);
 }
@@ -129,7 +132,7 @@ export function prescribe(x, it, p, w, sessions = [], mine = new Map(), now) {
   }
   const recent = sessions.filter(s => daysBetween(s.date, now) <= 75), pool = recent.length ? recent : sessions.filter(s => daysBetween(s.date, now) <= 400), best = Math.max(0, ...(pool.length ? pool : [last]).map(s => s.e1rm));
   if (!best) { const top = last.top; return lift(gap > 60 ? roundTo(top * .85, step) : top, gap > 60 ? 'Lighter than before, as it has been a while.' : 'The weight you used last time.'); }
-  const mid = Math.round((it.lo + it.hi) / 2), v = best * (recent.length ? 1 : .85) / (1 + (mid + inReserve(p, w)) / 30), wt = Math.max(BAR[x.equip] || 0, down(recent.length || !last.top ? v : Math.min(v, last.top), step)); // after a long break, never more than last time
+  const mid = Math.round((it.lo + it.hi) / 2), v = best * (recent.length ? 1 : .85) / (1 + (mid + inReserve(p, w)) / 30), wt = Math.max(BAR[x.equip] || 0, down(recent.length || !last.top ? v : Math.min(v, last.top * .9), step)); // after a long break, at least a tenth lighter than last time
   return { sets: all(easy ? roundTo(wt * .9, step) : wt, mid), why: easy ? 'About 10% lighter than usual.' : recent.length ? `Worked out from your best recent set.` : `Set lighter, as you last did this ${Math.round(gap / 30)} months ago.` };
 }
 /** Reps that come down set by set while the weight goes up. The last set is the one that has to grow; the rest are worked out from it. */
@@ -147,7 +150,7 @@ function climb(it, { p, w, easy, n, step, big, ours, last, gap, sessions, now, m
   }
   const recent = sessions.filter(s => daysBetween(s.date, now) <= 75), pool = recent.length ? recent : sessions.filter(s => daysBetween(s.date, now) <= 400), best = Math.max(0, ...(pool.length ? pool : [last]).map(s => s.e1rm));
   if (!best) return from(roundTo(last.top * (gap > 60 ? .85 : 1), step), gap > 60 ? 'Lighter than before, as it has been a while.' : 'Built up to the weight you used last time.');
-  return from(Math.max(least, down(recent.length || !last.top ? best * part(low) : Math.min(best * .85 * part(low), last.top), step)), recent.length ? 'Worked out from your best recent set.' : `Set lighter, as you last did this ${Math.round(gap / 30)} months ago.`);
+  return from(Math.max(least, down(recent.length || !last.top ? best * part(low) : Math.min(best * .85 * part(low), last.top * .9), step)), recent.length ? 'Worked out from your best recent set.' : `Set lighter, as you last did this ${Math.round(gap / 30)} months ago.`);
 }
 /** Some exercises follow a set course, week by week, and sit out the weeks they are not needed. */
 export const weekly = (it, w) => it.wk[Math.min(w, it.wk.length - 1)];

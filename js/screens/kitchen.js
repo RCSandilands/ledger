@@ -1,6 +1,6 @@
 import { targetFor } from './daytarget.js';
 import { took } from '../lib/cookbook.js';
-import { html, useState, useEffect, useRef, useStore, Icon, Head, Sec, Seg, Chips, go, goBack, toast, openSheet, closeSheet, confirmSheet } from '../ui/kit.js';
+import { html, useState, useEffect, useRef, useStore, Icon, Head, Sec, Seg, Chips, go, goBack, toast, openSheet, closeSheet, confirmSheet, Gone } from '../ui/kit.js';
 import { S, saveProfile, saveFood, deleteFood, logFood, eaten, setEaten, uid } from '../lib/store.js';
 import { today, clock } from '../lib/dates.js';
 import { MEALS, mealName, mealNow, totals, nutri, energy, eUnit, g1, slim, amountText, shopNames, frac } from '../lib/food.js';
@@ -91,7 +91,7 @@ export function Maker({ id }) {
     <div class="pad"><label class="field"><span>Method, one step on each line (optional)</span><textarea class="say" rows="5" maxlength="4000" value=${steps} onInput=${e => setSteps(e.target.value)}></textarea></label><button class="btn primary xl" onClick=${save}>Save recipe</button></div></main>`;
 }
 export function Mine({ id, date = today(), meal = mealNow() }) {
-  useStore(); const f = S.foods.find(x => x.id === id), [x, setX] = useState(1), [slot, setSlot] = useState(meal); if (!f?.rec) return html`<main><${Head} back="recipes" title="Recipe not found" /></main>`;
+  useStore(); const f = S.foods.find(x => x.id === id), [x, setX] = useState(1), [slot, setSlot] = useState(meal); if (!f?.rec) return html`<${Gone} back="recipes" title="Recipe not found" />`;
   const n = nutri(f.per, x * 100), steps = f.rec.steps.split('\n').map(s => s.trim()).filter(Boolean);
   return html`<main><${Head} back="recipes" title=${f.name} sub=${`Makes ${many(f.rec.portions)}`} right=${html`<button class="iconbtn" aria-label="Edit recipe" onClick=${() => go('make/' + id)}><${Icon} n="edit" /></button>`} /><div class="platter"><${Dish} r=${asDish(f)} s=${240} /></div>
     <div class="pad-x"><div class="fsum">${shown() && html`<div class="big"><b>${energy(n[0], eUnit(S.profile))}</b><span>${eUnit(S.profile)}</span></div>`}${[[6, 'protein'], [3, 'carbs'], [1, 'fat'], [5, 'fibre']].map(([i, t]) => html`<div><b>${g1(n[i])} g</b><span>${t}</span></div>`)}</div><div class="mt"><${Step} v=${x} min=${.25} max=${4} step=${.25} show=${frac(x)} unit=${x === 1 ? 'portion' : 'portions'} on=${setX} /></div><div class="gap"></div><${Seg} label="Meal" value=${slot} options=${MEALS} onChange=${setSlot} /></div>
@@ -107,7 +107,7 @@ export function Cook({ id, x = 100, people = 1 }) {
   useStore(); useTick(500); const book = useBook(), own = S.foods.find(f => f.id === id), [i, setI] = useState(0), [list, setList] = useState(false), [run, setRun] = useState([]), rang = useRef(new Set()), top = useRef(), k = x / 100 * people;
   useEffect(() => { let lock, off = false; const get = () => navigator.wakeLock?.request('screen').then(l => { if (off) l.release(); else lock = l; }).catch(() => {}); get(); const vis = () => document.visibilityState === 'visible' && get(); document.addEventListener('visibilitychange', vis); return () => { off = true; lock?.release(); document.removeEventListener('visibilitychange', vis); }; }, []);
   useEffect(() => { run.forEach(t => { if (Date.now() >= t.end && !rang.current.has(t.id)) { rang.current.add(t.id); chime(); navigator.vibrate?.([300, 150, 300, 150, 300]); } }); }); useEffect(() => { top.current?.focus(); }, [i]);
-  if (!own && !book) return html`<${Wait} b=${book} title="Cooking" />`; const r = own || book.map.get(id); if (!r) return html`<main><${Head} back="recipes" title="Recipe not found" /></main>`;
+  if (!own && !book) return html`<${Wait} b=${book} title="Cooking" />`; const r = own || book.map.get(id); if (!r) return html`<${Gone} back="recipes" title="Recipe not found" />`;
   const steps = own ? own.rec.steps.split('\n').map(s => s.trim()).filter(Boolean) : r.steps, ing = own ? own.rec.items.map(q => [weigh(q), q.f.name]) : r.items.map(([q, w]) => [measure(q, w * k, book.ing), book.ing[q].n]), last = i >= steps.length - 1, s = steps[i] || '', T = timers(s);
   const start = t => { armSound(); setRun(l => [...l, { id: uid(), end: Date.now() + t.sec * 1000, name: `Step ${i + 1}, ${t.label}` }]); };
   return html`<main class="cook"><header><b class="grow">${r.name}</b><button class="iconbtn" aria-label="Ingredients" aria-pressed=${list} onClick=${() => setList(!list)}><${Icon} n="list" /></button><button class="iconbtn" aria-label="Stop cooking" onClick=${() => goBack('recipes')}><${Icon} n="x" /></button></header>

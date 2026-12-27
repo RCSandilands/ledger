@@ -14,6 +14,8 @@ export function workoutTitle(w) {
 }
 export const muscleWords = l => sentence(l.map(m => MUSCLES[m]));
 export const exNames = (w, n = 3) => { const a = w.entries.map(e => ex(e.ex).name); return a.slice(0, n).join(', ') + (a.length > n ? ` and ${a.length - n} more` : ''); };
+/** How much a workout came to: distance or time when it was only that, otherwise its sets. */
+export const sizeOf = w => { const l = w.entries.flatMap(e => e.sets), n = setCount(w), d = l.reduce((a, s) => a + (s.d || 0), 0), t = l.reduce((a, s) => a + (s.t || 0), 0); return n && l.every(s => (s.d || s.t) && !s.r) && (d || t) ? d ? `${Math.round(d * 10) / 10} km` : `${Math.max(1, Math.round(t / 60))} min` : `${n} ${n === 1 ? 'set' : 'sets'}`; };
 export const minutes = w => w.start && w.end ? Math.max(1, Math.round((w.end - w.start) / 6e4)) : null;
 export const awardText = a => a.kind === 'since' ? `Best since ${fMonthShort(a.since)}` : a.text;
 

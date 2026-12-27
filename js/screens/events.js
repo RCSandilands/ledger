@@ -1,5 +1,5 @@
 // Training for a day in the diary: choosing the event, the plan that counts back from it, and the race itself.
-import { html, useState, useEffect, useRef, useStore, Icon, Head, Sec, Seg, Chips, Toggle, go, goBack, toast, openSheet, closeSheet, confirmSheet } from '../ui/kit.js';
+import { html, useState, useEffect, useRef, useStore, Icon, Head, Sec, Seg, Chips, Toggle, go, goBack, toast, openSheet, closeSheet, confirmSheet, Gone } from '../ui/kit.js';
 import { S, ex, index, savePlan, deletePlan, setRace, saveWorkout, saveProfile, uid, clone } from '../lib/store.js';
 import { today, fWeekday, fLong, fDayMonth, fFull, daysBetween, addDays, weekStart, clock } from '../lib/dates.js';
 import { KIT, EASY, inWeek } from '../lib/plan.js';
@@ -27,7 +27,7 @@ const Load = ({ p, at, onPick, height = 116, g }) => { const rows = Array.from({
 
 /* ---------- setting up ---------- */
 export function EventSetup({ id }) {
-  useStore(); const e = E.EVENTS.find(x => x.id === id), now = today(), fem = S.profile.figure === 'female'; if (!e) return html`<main><${Head} back="programmes" title="Event not found" /></main>`;
+  useStore(); const e = E.EVENTS.find(x => x.id === id), now = today(), fem = S.profile.figure === 'female'; if (!e) return html`<${Gone} back="programmes" title="Event not found" />`;
   const [o, set] = useState(() => { const last = longest(e, now); return { id, start: now, date: suggest(e, now), level: levelOf(S.workouts), n: 4, on7: E.daysFor(4), last, kit: S.profile.quick?.kit || FULL, easyOn: [], div: fem ? 'women' : 'men', gear: ['ski', 'sled', 'row', 'bag', 'ball'], goal: fem ? 6300 : 5700, name: '', two: false }; }), up = v => set(q => ({ ...q, ...v })), [at, setAt] = useState(0), C = COL[e.col], hx = id === 'hyrox';
   const good = /^\d{4}-\d\d-\d\d$/.test(o.date) && o.date > now, weeks = good ? E.weeksTo(now, o.date) : 0, far = weeks > 40, r = good && !far ? E.ready(e, { start: now, date: o.date, level: o.level, last: o.last || undefined }) : null, ok = r && r.weeks >= 2 && o.on7.length >= 3, p = ok ? { id: 'x', ...E.makeEvent({ ...o, last: o.last || undefined }, ctxNow()) } : null, w = Math.min(at, weeks - 1), V = r && VERDICT[r.verdict], begins = r && weeks > e.ideal + 8;
   const two = o.two || hx && E.isDouble(o.div), start = () => { const q = { made: now, on: false, ...p, id: uid() }; startPlan(q, () => { location.replace('#/plan/' + q.id); if (two) setTimeout(() => askPair(q), 500); }); };
@@ -101,7 +101,7 @@ function EventSession({ p, w, d, s }) {
   const name = q => E.paceName(q, s.kind)[0], long = l && total(l) > 5400;
   return html`<main class="ev" style=${`--c:${COL[E.eventOf(p).col]}`}><${Head} back=${'plan/' + p.id} title=${s.name} sub=${`${fLong(when)}, week ${w + 1} of ${p.weeks}`} /><div class="pad">
     ${p.pair && !g.done.has(k) && html`<${Both} p=${p} on=${both} set=${setBoth} />`}${l && html`<${Intervals} l=${l} h=${110} />`}${both && html`<p class="note">${gym ? doubles(p) ? `Run together, then one works while the other rests. Your half is what goes in your log.` : `Do each part side by side. ${pal} logs their own.` : `${pal}’s version may be longer or shorter than yours. Settle on one before you set off, at a pace you can both talk at.`}</p>`}${s.note && html`<p class="lede">${s.note}</p>`}
-    <div class="facts wide flush"><div><dd>${s.mins}</dd><dt>minutes${gym || s.kind === 'swim' ? ', roughly' : ''}</dt></div>${s.m && html`<div><dd>${s.m.toLocaleString('en-GB')}</dd><dt>metres</dt></div>`}</div>
+    <dl class="facts wide flush"><div><dd>${s.mins}</dd><dt>minutes${gym || s.kind === 'swim' ? ', roughly' : ''}</dt></div>${s.m && html`<div><dd>${s.m.toLocaleString('en-GB')}</dd><dt>metres</dt></div>`}</dl>
     ${l && html`<ol class="method">${phrase(s.run, name).map(t => html`<li>${t[0].toUpperCase() + t.slice(1)}</li>`)}</ol>${kinds.map(q => html`<div class="kindrow"><i class=${'k' + q}></i><b>${name(q)}</b><small>${E.paceName(q, s.kind)[1]}</small></div>`)}`}
     ${s.list && html`<ol class="method">${s.list.map(t => html`<li>${t}</li>`)}</ol>`}
     ${gym && html`<${Steps} steps=${stepsFor(p, s.steps, both)} name=${pal} />`}
@@ -141,7 +141,7 @@ function Course({ p, steps }) {
 
 /* ---------- calculators ---------- */
 export function RaceTool({ pid }) {
-  useStore(); const p = S.plans.find(x => x.id === pid) || (pid === 'hyrox' ? { id: 'x', prog: 'hyrox', name: 'Hyrox', opts: { div: S.profile.figure === 'female' ? 'women' : 'men' } } : null); if (!p) return html`<main><${Head} back="train" title="Plan not found" /></main>`; return p.prog === 'hyrox' ? html`<${HyroxTool} p=${p} />` : html`<${PaceTool} p=${p} />`;
+  useStore(); const p = S.plans.find(x => x.id === pid) || (pid === 'hyrox' ? { id: 'x', prog: 'hyrox', name: 'Hyrox', opts: { div: S.profile.figure === 'female' ? 'women' : 'men' } } : null); if (!p) return html`<${Gone} back="train" title="Plan not found" />`; return p.prog === 'hyrox' ? html`<${HyroxTool} p=${p} />` : html`<${PaceTool} p=${p} />`;
 }
 function HyroxTool({ p }) {
   const [goal, setGoal] = useState(p.opts.goal || 5700), [run, setRun_] = useState(() => p.opts.run || E.splits(p.opts.goal || 5700).run), [at, setAt] = useState(null), s = E.splits(goal, run), save = () => { savePlan({ ...clone(p), opts: { ...p.opts, goal, run } }); toast('Target saved. Your sessions use it from now on.'); };
