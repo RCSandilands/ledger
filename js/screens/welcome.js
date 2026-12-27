@@ -7,7 +7,7 @@ import { leadOf } from '../lib/covers.js';
 import { Cover, tint } from '../ui/cover.js';
 import { Demo } from '../ui/demo.js';
 import { Pick, Multi, plural } from './plan.js';
-import { beginTour, STOPS } from './tour.js';
+import { beginTour, SHORT } from './tour.js';
 import { AccentPick, FigurePick, LookPick, restoreFrom } from './settings.js';
 import { Found } from './copies.js';
 import { choose } from './bring.js';
@@ -27,7 +27,7 @@ export function Welcome() {
   useStore(); const p = S.profile, [d, set] = useState(() => ({ name: p?.name || '', accent: p?.accent || 'yellow', figure: p?.figure || 'male', look: p?.look })), [step, setStep] = useState(p?.setup ?? (TAB ? -1 : 0)), [busy, setBusy] = useState(false); document.documentElement.dataset.accent = d.accent;
   const [o, setO] = useState({ aim: 'muscle', on7: WEEKDAYS[3], level: 'new', mins: 45, at: 'gym', kit: WHERE[0][3] }), up = v => setO(q => ({ ...q, ...v })), plan = useMemo(() => step === 5 ? firstPlan(o) : null, [step, o]);
   // Every step is saved as it is passed, so closing the app part way loses nothing.
-  const to = n => { if (n > 0) saveProfile({ ...d, name: d.name.trim(), setup: n }); setStep(n); scrollTo(0, 0); }, end = () => { saveProfile({ ...d, name: d.name.trim(), setup: null }); location.hash = '#/today'; };
+  const to = n => { if (n > 0) saveProfile({ ...d, name: d.name.trim(), setup: n }); setStep(n); scrollTo(0, 0); }, end = () => { saveProfile({ ...d, name: d.name.trim(), setup: null, hints: true }); location.hash = '#/today'; };
   const asked = () => { const n = S.workouts.length; if (n > 25) up({ level: n > 150 ? 'lots' : 'some' }); to(3); };
   return html`<main class="welcome">${step < 1 || step > 5 ? html`<div class="brand"><${Mark} s="64" /><b>Ledger</b></div>` : html`<${Steps} n=${step} />`}
     ${step < 0 ? html`<${AddFirst} skip=${() => setStep(0)} />` : step === 0 ? html`<form onSubmit=${e => { e.preventDefault(); if (d.name.trim()) to(1); }}><h1>Train, eat and rest well, on the record.</h1><${Found} /><label class="field"><span>Your name</span><input value=${d.name} onInput=${e => set({ ...d, name: e.target.value })} maxlength="30" autocomplete="given-name" required /></label>
@@ -40,5 +40,5 @@ export function Welcome() {
       <div class="stack"><button class="btn primary xl" onClick=${() => to(5)}>Show me a plan</button><button class="btn ghost" onClick=${() => to(3)}>Back</button></div></div>`
     : step === 5 ? html`<div>${plan ? html`<h1>Here is your plan</h1><p class="mut">${plural(o.on7.length, 'session')} a week for 8 weeks. Weights go up as you do, and you can change any of it.</p><div class="wplan">${plan.days.map((x, n) => html`<div class="sess sc" style=${`--c:${tint(n)}`}><${Cover} x=${leadOf(x.items.map(i => ex(i.ex)))} /><span class="sc-t"><b>${x.name}</b><small>${DAY[plan.on7[n]]}, about ${estimate(x)} minutes</small><small>${ex(x.items[0].ex).name}, then ${plural(x.items.length - 1, 'more move')}</small></span></div>`)}</div>` : html`<h1>Not enough kit for that yet</h1><p class="mut">There are too few moves to fill every session. Go back and tick a little more, or train fewer days.</p>`}
       <div class="stack">${plan && html`<button class="btn primary xl" onClick=${() => { savePlan(plan); to(6); }}>Follow this plan</button>`}<button class="btn" onClick=${() => to(4)}>Change my answers</button><button class="btn ghost" onClick=${() => to(6)}>Start without a plan</button></div><p class="note mt">General guidance for healthy adults. If you have an injury or a health condition, or are pregnant, check with your GP or physio first.</p></div>`
-    : html`<div><h1>You are set up${d.name.trim() ? `, ${d.name.trim()}` : ''}</h1><p class="mut">Want to be shown round first? The tour is ${STOPS.length} short stops through the real screens, on a made-up log. Leave whenever you like and your own is waiting.</p><div class="stack"><button class="btn primary xl" onClick=${() => { end(); beginTour(); }}>Show me round</button><button class="btn" onClick=${end}>Go straight in</button></div></div>`}</main>`;
+    : html`<div><h1>You are set up${d.name.trim() ? `, ${d.name.trim()}` : ''}</h1><p class="mut">Want to be shown round first? It is ${SHORT.length} short stops on a made-up log, about a minute. After that, each page explains itself the first time you open it.</p><div class="stack"><button class="btn primary xl" onClick=${() => { end(); beginTour(); }}>Show me round</button><button class="btn" onClick=${end}>Go straight in</button></div></div>`}</main>`;
 }

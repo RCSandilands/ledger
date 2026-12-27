@@ -56,5 +56,6 @@ export function reminders(S, now, clock, title) {
     if (r.bed) add(d.date, r.bed, 'Start winding down', `Your goal is ${S.profile.sleep} hours.`, 'calm', 'bed');
     if (r.weigh && wd(d.date) === (r.weighDay ?? 0) && !S.bodyweight.some(b => b.date === d.date)) add(d.date, r.weigh, 'Weigh in', 'Same time, same scales. The trend matters more than today.', 'wellbeing', 'weigh');
   }
+  if (r.check) for (const d of days) if (wd(d.date) === 6) add(d.date, r.check, 'Weekly check-in', 'How the week went, and one thing to try next.', 'checkin', 'check');
   return out.sort((a, b) => a.at - b.at).slice(0, 80);
 }

@@ -18,7 +18,7 @@ export function syncPhone() {
   if (!native?.remind || !S.ready || !S.profile) return; clearTimeout(timer);
   timer = setTimeout(async () => { try { drain(); const now = today(), r = JSON.stringify(reminders(S, now, Date.now(), workoutTitle)), g = await widgetText(); if (r !== sent) native.remind(sent = r); if (g !== sentG) native.glance(sentG = g); } catch (e) { console.error(e); } }, 800);
 }
-const ROWS = [['train', 'Training days', 'Names the session, only when one is planned', '17:30'], ['food', 'Food diary', 'Skipped once you have logged something', '20:30'], ['weigh', 'Weigh in', 'Once a week', '08:00'], ['bed', 'Wind down', 'Before bed', '22:00']];
+const ROWS = [['train', 'Training days', 'Names the session, only when one is planned', '17:30'], ['food', 'Food diary', 'Skipped once you have logged something', '20:30'], ['weigh', 'Weigh in', 'Once a week', '08:00'], ['bed', 'Wind down', 'Before bed', '22:00'], ['check', 'Weekly check-in', 'On Sundays', '18:30']];
 const Bare = ({ children }) => html`<div>${children}</div>`;
 export function Reminders({ bare }) {
   useStore(); const [no, setNo] = useState(0); if (!native?.remind) return null; const r = S.profile.remind || {}, up = async (k, v) => { if (v && !await native.askNotify().catch(() => false)) return setNo(n => n + 1), toast('Notifications are off for Ledger. Turn them on in your phone’s settings, then try again.', { ms: 7000 }); saveProfile({ remind: { ...S.profile.remind, [k]: v || null } }); };
