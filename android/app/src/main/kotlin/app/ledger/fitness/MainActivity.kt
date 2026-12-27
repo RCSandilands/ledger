@@ -127,6 +127,17 @@ class MainActivity : ComponentActivity() {
         answer(id, "Ledger could not use that folder. Choose another, such as a new one inside Documents.") { if (tree != null) keep.use(tree); keep.state().toString() }
     }
 
+    /** Set when a folder was chosen that held nothing from Samsung Health, so the page can say so. */
+    @Volatile private var bare = false
+    private val askFiles = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        val to = chosen ?: return@registerForActivityResult; chosen = null
+        if (tree == null) return@registerForActivityResult to.onReceiveValue(null)
+        lifecycleScope.launch {
+            val l = withContext(Dispatchers.IO) { runCatching { Folder.files(contentResolver, tree) }.getOrDefault(emptyList()) }
+            bare = l.isEmpty(); to.onReceiveValue(if (l.isEmpty()) null else l.toTypedArray())
+        }
+    }
+
     /** Colours the strips behind the clock and the buttons to match the page. */
     private fun wear(colour: Int, light: Boolean) {
         (web.parent as? FrameLayout)?.setBackgroundColor(colour); web.setBackgroundColor(colour)
@@ -176,6 +187,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
                 chosen?.onReceiveValue(null); chosen = cb
+                if (Folder.KIND in p.acceptTypes) { bare = false; runCatching { askFiles.launch(Folder.START) }.onFailure { chosen?.onReceiveValue(null); chosen = null }; return true }
                 val images = p.acceptTypes.isNotEmpty() && p.acceptTypes.all { it.startsWith("image/") }
                 if (images && p.isCaptureEnabled) withCamera { if (it) takePhoto() else { chosen?.onReceiveValue(null); chosen = null } }
                 else open(Intent(if (images) Intent.ACTION_GET_CONTENT else Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(if (images) "image/*" else "*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.mode == FileChooserParams.MODE_OPEN_MULTIPLE))
@@ -300,6 +312,8 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun keepPut(id: String, base: String, day: String, b64: String) { answer(id, "The copy could not be written to that folder.") { synchronized(keep) { keep.put(base, day, Base64.decode(b64, Base64.DEFAULT)) }; keep.state().toString() } }
         /** A copy the phone's backup brought back. Only asked for before Ledger is set up. */
         @JavascriptInterface fun keepFound(id: String) { answer(id, "The copy could not be read.") { keep.found() } }
+        /** True once if the folder just chosen held nothing to read. */
+        @JavascriptInterface fun bareFolder(): Boolean = bare.also { bare = false }
         @JavascriptInterface fun opened(): String = arrived.also { arrived = "" }
         /** A file that is not one of Ledger's own, as {name, b64}. */
         @JavascriptInterface fun openedFile(): String = file.also { file = "" }
