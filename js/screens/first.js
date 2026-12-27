@@ -6,6 +6,8 @@ import { usePoint } from '../ui/spot.js';
 export const TIPS = {
   train: [['.areas', 'Everything about training', 'Programmes, classes, the exercise library and your history are one tap away up here.'], ['.shelf', 'More ways to train', 'Challenges, training with someone, and plans for coming back from an injury or a baby.']],
   food: [['.logbar', 'Three ways to log', 'Type it as you would say it, scan a barcode, or search UK supermarket foods.'], ['.areas', 'Plan, cook and shop', 'An eating plan, the recipe book, your shopping list and a weekly budget live here.']],
+  goals: [[null, 'Set one and carry on', 'Goals fill in from what you log anyway. If the date slips, give it longer. Nothing is lost.']],
+  caffeine: [[null, 'See it before you drink it', 'Tap a drink to see what it would leave at bedtime, then decide whether to add it.']],
   wellbeing: [['.wells', 'A few taps a day', 'Water, sleep, steps and mood. Fill in only what you care about.'], ['.areas', 'Sleep, body and recovery', 'Your nights, your body figures and how ready you are, each beside your own usual.']],
   progress: [[null, 'Charts that answer back', 'Most of them respond when you touch or slide along them. They fill in as you log.']],
   recipes: [[null, 'Find something to cook', 'Pick a collection, or filter by time, diet and price. Star the ones you like and rate them after cooking.']],

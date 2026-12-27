@@ -25,6 +25,7 @@ import { NextEvent } from './events.js';
 import { useBook } from './eat.js';
 import { openScanner } from './scan.js';
 import { levelsFor } from './today.js';
+import { glance } from './goals.js';
 const cap = s => s[0].toUpperCase() + s.slice(1), low = s => s[0].toLowerCase() + s.slice(1), litres = ml => Math.round(ml / 100) / 10, water = (now, n) => { feel.tap(); setDay(now, { water: Math.max(0, (dayLog(now).water || 0) + n) }); };
 /** Everything the layouts need to know about today, worked out once. */
 function useDay() {
@@ -50,7 +51,7 @@ function MealLead({ D }) {
   return html`<div class="card nlead"><small>Next</small><h2>${x ? x.rec.name : title}</h2><p class="mut">${x ? `${title}, on your eating plan` : D.items.length ? D.food : 'Type it, scan it or pick something you had before'}</p><div class="two-a">${x ? html`<button class="btn primary" onClick=${x.log}>Ate this</button><button class="btn" onClick=${x.go}>See the recipe</button>` : html`<button class="btn primary" onClick=${() => go(`add/${D.now}/${m}`)}>Add ${title.toLowerCase()}</button><button class="btn" onClick=${() => openScanner({ date: D.now, meal: m })}><${Icon} n="scan" s="20" />Scan</button>`}</div></div>`;
 }
 export function NowLayout() {
-  const D = useDay(), k = S.active ? 'none' : N.lead({ h: D.h, due: D.due.length > 0, did: D.did.length > 0, meals: D.meals, usual: D.usual }), dw = D.d.water || 0, free = !activePlan() && !activeRun() && !activeEvent(), w = D.did[0];
+  const D = useDay(), aims = glance(), k = S.active ? 'none' : N.lead({ h: D.h, due: D.due.length > 0, did: D.did.length > 0, meals: D.meals, usual: D.usual }), dw = D.d.water || 0, free = !activePlan() && !activeRun() && !activeEvent(), w = D.did[0];
   return html`<${Brief} D=${D} />
     ${k === 'train' && html`<${TrainCard} s=${D.due[0]} />`}${k === 'meal' && html`<${MealLead} D=${D} />`}
     ${k === 'done' && html`<button class="card nlead asbtn" onClick=${() => go('workout/' + w.id)}><small>Done today</small><h2>${w.name}</h2><p class="mut">${w.mins ? `${w.mins} minutes. ` : ''}See how it went</p></button>`}
@@ -62,6 +63,7 @@ export function NowLayout() {
       <${Row} i="food" t="Food" s=${D.food} to=${() => go('food')} act=${k !== 'meal' && ['Add', 'Add food', () => go(`add/${D.now}/${mealNow(D.h)}`)]} />
       <${Row} i="drop" done=${dw >= D.p.water} t="Water" s=${`${litres(dw)} of ${litres(D.p.water)} litres`} to=${() => go('wellbeing')} act=${[`+${D.p.glass} ml`, `Add ${D.p.glass} ml of water`, () => water(D.now, D.p.glass)]} />
       ${slept(D) ? html`<${Row} i="moon" t="Recovery" s=${readyWord(D) || `${slept(D)} of sleep`} to=${() => go(D.r.is === 'rest' ? 'sleep' : 'ready')} />` : html`<${Row} i="moon" t="Sleep" s="Nothing for last night yet" to=${() => go('wellbeing')} />`}
+      ${aims[0] && html`<${Row} i="flag" t=${aims.length > 1 ? 'Your goals' : aims[0].name} s=${aims.length > 1 ? aims.map(a => `${a.name}: ${a.done ? 'reached' : a.now || 'not started'}`).slice(0, 2).join('. ') : aims[0].done ? 'Reached' : [aims[0].now && `${aims[0].now} so far`, aims[0].say].filter(Boolean).join(', ')} to=${() => go('goals')} />`}
       ${D.next && k !== 'rest' && html`<${Row} i="cal" t="Coming up" s=${nextLine(D)} to=${() => go('week')} />`}</div>`;
 }
 

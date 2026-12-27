@@ -3,8 +3,8 @@ import { addDays, daysBetween, weekStart } from './dates.js';
 import { classById } from './classes.js';
 /** Daily habits. auto fills itself in from what is already logged. */
 export const DAILY = {
-  water: ['Drink your water', 'drop', (S, d) => (S.days[d]?.water || 0) >= S.profile.water], steps: ['Reach your steps', 'shoe', (S, d) => (S.days[d]?.steps || 0) >= S.profile.steps], sleep: ['Seven hours of sleep', 'moon', (S, d) => (S.days[d]?.sleep || 0) >= 7],
-  mood: ['Note how you feel', 'heart', (S, d) => !!S.days[d]?.mood], food: ['Log three meals', 'food', (S, d) => new Set((S.diary[d]?.items || []).map(i => i.meal)).size >= 3], walk: ['Ten minutes outside', 'shoe'], stretch: ['Stretch for five minutes', 'heart'], screen: ['Screens off before bed', 'moon'], five: ['Five fruit and veg', 'food'],
+  water: ['Drink your water', 'drop', (S, d) => (S.days[d]?.water || 0) >= S.profile.water], steps: ['Reach your steps', 'steps', (S, d) => (S.days[d]?.steps || 0) >= S.profile.steps], sleep: ['Seven hours of sleep', 'moon', (S, d) => (S.days[d]?.sleep || 0) >= 7],
+  mood: ['Note how you feel', 'heart', (S, d) => !!S.days[d]?.mood], food: ['Log three meals', 'food', (S, d) => new Set((S.diary[d]?.items || []).map(i => i.meal)).size >= 3], walk: ['Ten minutes outside', 'steps'], stretch: ['Stretch for five minutes', 'heart'], screen: ['Screens off before bed', 'moon'], five: ['Five fruit and veg', 'food'],
 };
 export const TYPES = { any: ['Any session', 'sessions'], strength: ['Strength', 'strength sessions'], cardio: ['Cardio', 'cardio sessions'], class: ['Class', 'classes'], move: ['Stretch class', 'stretch classes'] };
 export const CHALLENGES = [

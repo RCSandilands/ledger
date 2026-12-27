@@ -12,7 +12,7 @@ import { Landscape } from './screens/landscape.js';
 import { Story } from './screens/story.js';
 import { GoodDays } from './screens/goodday.js';
 import { Caffeine } from './screens/caffeine.js';
-import { Goals } from './screens/goals.js';
+import { Goals, GoalWatch } from './screens/goals.js';
 import { skyAt } from './lib/sky.js';
 import { CheckIn } from './screens/checkin.js';
 import { Recover, Recovery, Recovering } from './screens/recover.js';
@@ -86,7 +86,7 @@ function App() {
   if (!p || p.setup != null) return html`<${Welcome} /><${SheetHost} /><${ToastHost} />`;
   const live = a === 'workout' && !rest[0], solo = live || a === 'guided' || a === 'edit' || a === 'done' || a === 'year' || a === 'month' || a === 'calm' || a === 'cook' || a === 'running' || (a === 'record' && S.gps && !S.gps.guide) || a === 'racing' || a === 'recovering' || a === 'live', view = (PAGES[a] || PAGES.today)(...rest);
   const on = OWN[a] || a;
-  return html`<${Watch} /><${RunWatch} /><${ClassWatch} /><${BeatWatch} /><${GpsWatch} />${view}${!solo && html`<div class="dock"><${MiniBar} /><${RunBar} /><${RecBar} /><${RaceBar} /><${ClassBar} />${demo ? html`<${TourCard} key="tour" r=${r} />` : html`<${FirstTime} key=${'first-' + a} a=${a} />`}<nav aria-label="Main">${TABS.map(([k, t, i]) => html`<a href=${'#/' + k} aria-current=${on === k ? 'page' : undefined} onClick=${e => { if (r === k) { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } }}><${Icon} n=${i} /><span>${t}</span></a>`)}</nav></div>`}${solo && demo && html`<div class="dock"><${TourCard} key="tour" r=${r} /></div>`}<${SheetHost} /><${ToastHost} />`;
+  return html`<${Watch} /><${RunWatch} /><${ClassWatch} /><${BeatWatch} /><${GpsWatch} /><${GoalWatch} />${view}${!solo && html`<div class="dock"><${MiniBar} /><${RunBar} /><${RecBar} /><${RaceBar} /><${ClassBar} />${demo ? html`<${TourCard} key="tour" r=${r} />` : html`<${FirstTime} key=${'first-' + a} a=${a} />`}<nav aria-label="Main">${TABS.map(([k, t, i]) => html`<a href=${'#/' + k} aria-current=${on === k ? 'page' : undefined} onClick=${e => { if (r === k) { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } }}><${Icon} n=${i} /><span>${t}</span></a>`)}</nav></div>`}${solo && demo && html`<div class="dock"><${TourCard} key="tour" r=${r} /></div>`}<${SheetHost} /><${ToastHost} />`;
 }
 init().then(() => { const o = S.profile?.open; if (!location.hash && o && TABS.some(t => t[0] === o)) history.replaceState(history.state, '', '#/' + o); render(html`<${App} />`, document.getElementById('app')); }).then(() => { subscribe(syncPhone); drain(); syncPhone(); takeShared(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { drain(); syncPhone(); takeShared(); } }); listen(); follow(); keepCopies(); return autoSync(); }).catch(e => { console.error(e); document.getElementById('app').innerHTML = '<div class="empty"><h2>Ledger could not open its storage</h2><p>Private browsing blocks it. Open Ledger in a normal window, or restart your phone if it is low on space.</p></div>'; });
 // Some hosts, claude.ai among them, run pages in a frame where this is refused. The app works without it.

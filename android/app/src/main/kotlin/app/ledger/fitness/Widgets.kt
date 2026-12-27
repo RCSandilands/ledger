@@ -59,6 +59,7 @@ object Widgets {
         Kind("week", WeekWidget::class.java, 340f, 180f, "week"), Kind("muscles", MusclesWidget::class.java, 250f, 180f, "progress"), Kind("quick", QuickWidget::class.java, 340f, 90f, "today"), Kind("habits", HabitsWidget::class.java, 250f, 180f, "challenges"),
         Kind("dash", DashWidget::class.java, 340f, 380f, "today"), Kind("shop", ShopWidget::class.java, 250f, 280f, "shopping"), Kind("meals", MealsWidget::class.java, 250f, 180f, "food"), Kind("budget", BudgetWidget::class.java, 160f, 180f, "budget"),
         Kind("month", MonthWidget::class.java, 250f, 280f, "progress"), Kind("plan", PlanWidget::class.java, 250f, 180f, "train"), Kind("ready", ReadyWidget::class.java, 250f, 180f, "ready"),
+        Kind("caf", CafWidget::class.java, 250f, 180f, "caffeine"), Kind("goals", GoalsWidget::class.java, 250f, 180f, "goals"),
     )
     /** Called when Ledger is open and something is tapped on the watch, so the pages can take it at once. */
     @Volatile var heard: (() -> Unit)? = null
@@ -133,3 +134,6 @@ class BudgetWidget : Board("budget")
 class MonthWidget : Board("month")
 class PlanWidget : Board("plan")
 class ReadyWidget : Board("ready")
+/** Drawn again every half hour, as what is left falls by itself. */
+class CafWidget : Board("caf")
+class GoalsWidget : Board("goals")

@@ -29,16 +29,16 @@ export function planWeek(p, workouts, now, w) {
 /** What to do next, and when. */
 export const upNext = (p, workouts, now) => schedule(p, workouts, now, addDays(now, 120))[0] || null;
 const describe = (p, w, d) => {
-  const day = p.days[d]; if (p.kind === 'run') { const l = runParts(p, w, d); return { icon: 'shoe', name: w === p.weeks - 1 && d === 2 ? runOf(p)?.at || 'Last run' : `${p.name}, ${nounOf(p)} ${d + 1}`, mins: Math.round(total(l) / 60) }; }
+  const day = p.days[d]; if (p.kind === 'run') { const l = runParts(p, w, d); return { icon: { ride: 'bike', swim: 'drop' }[nounOf(p)] || 'run', name: w === p.weeks - 1 && d === 2 ? runOf(p)?.at || 'Last run' : `${p.name}, ${nounOf(p)} ${d + 1}`, mins: Math.round(total(l) / 60) }; }
   const c = classOn(day, w); if (c) return { icon: 'play', name: c.name, mins: minutesOf(c) }; return { icon: 'dumbbell', name: nameAt(p, w, d), mins: estimate({ items: day.items.filter(i => inWeek(i, w)).map(i => itemAt(i, w)) }) };
 };
 const took = w => { const m = w.end && w.start ? Math.round((w.end - w.start) / 6e4) : 0; return m > 0 && m < 360 ? m : 0; };
 /** Seven days from `from`. Each has done, due, meals and notes. */
 export function weekOf(S, from, now, title = w => w.name || 'Workout') {
   const to = addDays(from, 6), days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(from, i), done: [], due: [], meals: [], todo: S.days[addDays(from, i)]?.todo || [] })), at = d => days[daysBetween(from, d)];
-  for (const w of S.workouts) if (w.date >= from && w.date <= to) at(w.date).done.push({ id: w.id, name: title(w), mins: took(w), icon: w.cls ? 'play' : w.entries.every(e => e.sets.every(s => s.d)) ? 'shoe' : 'dumbbell' });
+  for (const w of S.workouts) if (w.date >= from && w.date <= to) at(w.date).done.push({ id: w.id, name: title(w), mins: took(w), icon: w.cls ? 'play' : w.entries.every(e => e.sets.every(s => s.d)) ? 'run' : 'dumbbell' });
   if (to >= now) for (const p of S.plans.filter(x => x.on)) {
-    if (p.kind === 'event') { const g = E.standingOf(p, S.workouts, now); for (const a of g.all) { const k = `${a.w}-${a.d}`; if (a.date < now || a.date < from || a.date > to || g.done.has(k) || g.skip.has(k)) continue; const s = E.sess(p, a.w, a.d); at(a.date).due.push({ pid: p.id, w: a.w, d: a.d, k, name: s.name, mins: s.mins, icon: s.kind === 'race' ? 'flag' : s.kind === 'lift' ? 'dumbbell' : 'shoe', fixed: true }); } continue; }
+    if (p.kind === 'event') { const g = E.standingOf(p, S.workouts, now); for (const a of g.all) { const k = `${a.w}-${a.d}`; if (a.date < now || a.date < from || a.date > to || g.done.has(k) || g.skip.has(k)) continue; const s = E.sess(p, a.w, a.d); at(a.date).due.push({ pid: p.id, w: a.w, d: a.d, k, name: s.name, mins: s.mins, icon: s.kind === 'race' ? 'flag' : s.kind === 'lift' ? 'dumbbell' : 'run', fixed: true }); } continue; }
     for (const s of schedule(p, S.workouts, now, to)) if (s.date >= from && s.date >= now) at(s.date).due.push({ pid: p.id, w: s.w, d: s.d, k: s.k, moved: s.moved, ...describe(p, s.w, s.d) });
   }
   if (S.eat?.days) S.eat.days.forEach((l, i) => { const d = addDays(S.eat.start, i); if (d >= from && d <= to) at(d).meals = l; });

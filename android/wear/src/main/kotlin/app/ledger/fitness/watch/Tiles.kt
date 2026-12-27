@@ -47,13 +47,14 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.abs
 import kotlin.math.min
 
-val TILES = listOf(NowTile::class.java, ReadyTile::class.java, MealsTile::class.java, ShopTile::class.java, MonthTile::class.java, TodayTile::class.java, NextTile::class.java, WaterTile::class.java, FoodTile::class.java, SleepTile::class.java, BodyTile::class.java, WeekTile::class.java, RestTile::class.java)
+private const val QUARTER = 900_000L
+val TILES = listOf(NowTile::class.java, ReadyTile::class.java, MealsTile::class.java, ShopTile::class.java, MonthTile::class.java, TodayTile::class.java, NextTile::class.java, WaterTile::class.java, FoodTile::class.java, SleepTile::class.java, CafTile::class.java, BodyTile::class.java, WeekTile::class.java, RestTile::class.java)
 
 abstract class LedgerTile(private val kind: String) : TileService() {
     override fun onTileRequest(r: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         press(r.currentState.lastClickableId.split(':')); val g = Hold.glimpse(this); if (g.empty) Hold.catchUp(this); val face = Face(this, g, r.deviceConfiguration, Hold.late(this))
         // Asked for again just after midnight, when the day's totals start from nought, and otherwise only when something changes.
-        return Futures.immediateFuture(TileBuilders.Tile.Builder().setResourcesVersion(Hold.mark(this)).setFreshnessIntervalMillis(untilMidnight()).setTileTimeline(face.timeline(kind)).build())
+        return Futures.immediateFuture(TileBuilders.Tile.Builder().setResourcesVersion(if (kind == "caf") "${Hold.mark(this)}-${System.currentTimeMillis() / QUARTER}" else Hold.mark(this)).setFreshnessIntervalMillis(if (kind == "caf") min(QUARTER, untilMidnight()) else untilMidnight()).setTileTimeline(face.timeline(kind)).build())
     }
     private fun press(l: List<String>) {
         val made = l.getOrNull(1)?.toLongOrNull() ?: return; if (l[0] !in listOf("water", "shop", "set") || !Hold.once(this, made, twice = l[0] != "set")) return
@@ -71,6 +72,8 @@ class NextTile : LedgerTile("next")
 class WaterTile : LedgerTile("water")
 class FoodTile : LedgerTile("food")
 class SleepTile : LedgerTile("sleep")
+/** Asked for again every quarter of an hour, as what is left falls by itself. */
+class CafTile : LedgerTile("caf")
 class BodyTile : LedgerTile("body")
 class WeekTile : LedgerTile("week")
 class RestTile : LedgerTile("rest")
@@ -121,7 +124,7 @@ class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, 
         return Timeline.Builder().addTimelineEntry(first).addTimelineEntry(after).build()
     }
     fun draw(kind: String, resting: Boolean = false): L.LayoutElement {
-        val inside = when (kind) { "rest" -> rest(); else -> if (g.empty) quiet(R.drawable.ic_rings, "Ledger", NONE) else when (kind) { "now" -> live(resting); "ready" -> ready(); "meals" -> meals(); "shop" -> shop(); "month" -> month(); "today" -> today(); "next" -> next(); "water" -> water(); "food" -> food(); "sleep" -> sleep(); "body" -> body(); else -> week() } }
+        val inside = when (kind) { "rest" -> rest(); else -> if (g.empty) quiet(R.drawable.ic_rings, "Ledger", NONE) else when (kind) { "now" -> live(resting); "ready" -> ready(); "meals" -> meals(); "shop" -> shop(); "month" -> month(); "today" -> today(); "next" -> next(); "water" -> water(); "food" -> food(); "sleep" -> sleep(); "caf" -> caf(); "body" -> body(); else -> week() } }
         val page = when (kind) { "now" -> if (g.live != null) LivePage::class.java else MainActivity::class.java; "shop" -> ShopPage::class.java; else -> MainActivity::class.java }
         return L.Box.Builder().setWidth(expand()).setHeight(expand()).setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER).setModifiers(M.Modifiers.Builder().setClickable(M.Clickable.Builder().setId("open").setOnClick(open(page = page)).build()).build()).addContent(inside).build()
     }
@@ -155,6 +158,10 @@ class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, 
     private fun month(): L.LayoutElement {
         val m = g.month ?: return quiet(R.drawable.ic_week, "Month", "Log a workout and it shows here"); val wide = w * 0.66f; val tall = w * 0.47f
         return col(text(m.title, 15f, look.accent, true), gap(4f), pic("month", art.month(wide, tall, m, Glimpse.GOLD, look, 0.95f, true), wide, tall, "${m.title}, ${m.said}"), gap(2f), text(m.said, 16f, look.ink, true), g.plan?.let { gap(2f) }, g.plan?.let { text(it.at, 13f, look.mut) })
+    }
+    private fun caf(): L.LayoutElement {
+        val x = g.caf ?: return quiet(R.drawable.ic_caf, "Caffeine", "Add a drink in Ledger to see how long it stays"); val wide = w * 0.74f; val tall = w * 0.24f; val bed = "${x.left.whole()} mg left at ${x.bedtime}"
+        return col(icon(R.drawable.ic_caf, Glimpse.ORANGE, 22f * k), gap(2f), text(x.level.whole(), 38f, look.ink, true), text("mg in you now", 14f, look.mut), gap(5f), pic("fade", art.fade(wide, tall, x, Glimpse.ORANGE, Glimpse.VIOLET, look), wide, tall, "${x.level.whole()} milligrams now, $bed"), gap(6f), fits(bed, 15f, w * 0.66f, look.ink, true, least = 11f), wide = wide)
     }
     private fun quiet(i: Int, name: String, what: String) = col(icon(i, look.mut), gap(6f), text(name, 14f, look.mut), gap(4f), text(what, 16f, look.ink, false, 4), wide = w * 0.76f)
     private fun ring(c: Int, part: Float, say: String) = pic("ring", art.ring(w - 6, 9f, c, look.track, part), w - 6, w - 6, say)

@@ -11,7 +11,8 @@ export const FULL = [
   ['Today', 'today', null, 'Have a look round', 'This is the real app with a made-up log. Tap, scroll and try whatever you like. None of it is saved, and nothing of yours is touched.'],
   ['Today', 'today', '.hero', 'What you have trained', 'Brighter muscles have had more sets this week. Tap one to see its history, or press Rested to see what is ready to go again.'],
   ['Today', 'today', '"Food', 'The day at a glance', 'Food, sleep, your body and your rings each have a place on Today. You choose which parts show, and in what order.'],
-  ['Today', 'today', '.gobar', 'Find anything, or log it', 'Type “bench”, “500 ml water” or “dark mode”. It finds the page, or logs it there and then.'],
+  ['Today', 'today', '.gobar', 'One bar for everything', 'Type “bench” or “dark mode” and it finds the page. It takes whole sentences too, so press the microphone on your keyboard and just talk.'],
+  ['Today', 'search', '.trys', 'Say it, or ask it', '“Slept 7 hours and ran 5k” saves both. “How far did I run last month?” gets a figure, a chart and what to ask next. Tap an example to try it.'],
   ['Train', 'train', '.evnext, .card', 'Your next session', 'Whatever plan you follow, the next session waits here with the weights worked out. This one is for a Hyrox race.'],
   ['Train', 'workout', '.ent', 'Logging a workout', 'Tap a set when you finish it. Your rest counts down by itself, and the arrows swap an exercise if the kit is taken. Prefer to be led? Choose Guide me through it.', 'lift'],
   ['Train', 'exercise/barbell%20squat', '.demo', 'See how each move is done', 'More than 300 exercises move like this, with pointers on form. Drag the figure to turn it.'],
@@ -30,11 +31,13 @@ export const FULL = [
   ['Food', 'budget', null, 'What food costs', 'Set a weekly amount, read receipts, and see roughly what each recipe and your shopping list will come to.'],
   ['Wellbeing', 'wellbeing', null, 'Beyond the gym', 'Water, sleep, steps and mood take a few taps. There are breathing exercises and a period log too, if you want them.'],
   ['Wellbeing', 'sleep', null, 'Sleep and heart', 'Your nights, resting heart rate and how they move over the weeks.'],
+  ['Wellbeing', 'caffeine', null, 'When coffee wears off', 'What is likely still in you now and at bedtime. Tap a drink to see what one more would do, before you have it.'],
   ['Wellbeing', 'ready', null, 'How ready are you?', 'Sleep, heart and recent training in one score, with the reasons behind it.'],
   ['Wellbeing', 'checkin', null, 'A check-in once a week', 'Training, food, sleep and weight on one screen, and one small change to take into the next week.'],
   ['Wellbeing', 'connections', null, 'Connect your watch and apps', 'Samsung, Google, Garmin, Apple and Oura data can come in, some of it by itself and some from a file.'],
   ['Progress', 'progress', null, 'See it paying off', 'Charts for strength, muscles, body and habits. Most of them answer when you touch them.'],
   ['Progress', 'progress/strength', null, 'Your strength over time', 'Follow each lift, your best sets and where you are heading.'],
+  ['Progress', 'goals', null, 'Something to aim at', 'A lift, a distance, a weight or a habit, drawn as a path with where you are on it. It fills in from what you log.'],
   ['Make it yours', 'settings/look', null, 'Light, dark or black', 'Pick how Ledger looks, the size of the text and your plate colour. Try one now.'],
   ['Make it yours', 'settings/data', null, 'Keep your log safe', 'Everything lives on your phone, with no account. Save a backup now and then so a lost phone is not a lost log.'],
   ['Make it yours', 'today', null, 'That is the tour', 'Go to your own log to begin. You can take the tour again from Settings, under About Ledger.'],
@@ -45,7 +48,7 @@ export const SHORT = [
   ['Train', 'train', '.evnext, .card', 'Your next session', 'Whatever plan you follow, the next session waits here with the weights worked out.'],
   ['Train', 'workout', '.ent', 'Logging a workout', 'Tap a set when you finish it. Your rest counts down by itself, and you can swap an exercise if the kit is taken.', 'lift'],
   ['Food', 'food', '.logbar', 'Your food diary', 'Type what you ate, scan a barcode or search. If numbers do not suit you, calories can be switched off.'],
-  ['Today', 'today', '.gobar', 'Find anything from here', 'Type “bench”, “500 ml water” or “dark mode”. The rest of Ledger explains itself the first time you open each page.'],
+  ['Today', 'today', '.gobar', 'Find, log or ask from here', 'Type or say “slept 7 hours”, “bench 80 for 5” or “how far did I run last month?”. The rest of Ledger explains itself the first time you open each page.'],
 ];
 const STOPS = whole ? FULL : SHORT;
 const pageOf = s => typeof s[1] === 'function' ? s[1]() : s[1], same = (a, b) => decodeURIComponent(a) === decodeURIComponent(b);

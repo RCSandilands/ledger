@@ -14,6 +14,7 @@
     <string name="t_water">Water</string><string name="t_water_what">What you have drunk today, and buttons to add a glass or take one off</string>
     <string name="t_food">Food left</string><string name="t_food_what">Calories, protein, carbs and fat left for today</string>
     <string name="t_sleep">Sleep</string><string name="t_sleep_what">Last night’s hours and stages</string>
+    <string name="t_caf">Caffeine</string><string name="t_caf_what">What is still in you now, and what will be left at bedtime</string>
     <string name="t_body">Body</string><string name="t_body_what">Weight, body fat and muscle</string>
     <string name="t_week">This week</string><string name="t_week_what">Which days had a session</string>
     <string name="t_rest">Rest timer</string><string name="t_rest_what">60, 90 or 120 seconds between sets</string>

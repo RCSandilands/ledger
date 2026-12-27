@@ -23,14 +23,14 @@ export function LineChart({ points: raw, unit = '', height = 210, best, goal, la
   const peak = points.reduce((a, p) => p.v > a.v ? p : a), sel = at === null ? null : points[Math.min(at, points.length - 1)];
   const near = e => { const r = ref.current.getBoundingClientRect(), px = e.clientX - r.left; let b = 0, bd = 1e9; points.forEach((p, i) => { const d = Math.abs(X(p.date) - px); if (d < bd) { bd = d; b = i; } }); setAt(b); };
   const px = X(peak.date), anchor = px > W - 60 ? 'end' : px < L + 40 ? 'start' : 'middle';
-  const last = points.at(-1);
+  const last = points.at(-1), ends = d1 - d0 > 60 ? fMonthShort : fDayMonth;
   return html`<div class="chart" ref=${ref}>
     <div class="readout" aria-live="off">${sel ? html`<b>${compact(Math.round(sel.v * 10) / 10)}${unit}</b> ${fFull(sel.date)}${sel.tip ? html`<span> ${sel.tip}</span>` : ''}` : html`<span>${label}${monthly ? mean ? ', average of each month' : ', best of each month' : ''}. Drag to read it.</span>`}</div>
     <svg width=${W} height=${H} tabindex="0" role="img" aria-label=${`${label}. ${raw.length} sessions from ${fFull(points[0].date)} to ${fFull(last.date)}. Highest ${Math.round(peak.v * 10) / 10}${unit}, latest ${Math.round(last.v * 10) / 10}${unit}.`}
       onPointerDown=${near} onPointerMove=${e => (e.pointerType === 'mouse' || e.buttons) && near(e)} onPointerLeave=${() => setAt(null)} onBlur=${() => setAt(null)}
       onKeyDown=${e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); setAt(a => Math.max(0, Math.min(points.length - 1, (a ?? points.length) + d))); } }}>
       <clipPath id=${clip}><rect x=${L - 8} y="0" width=${W - L - R + 16} height=${H - B + 4} /></clipPath>${ticks.filter(t => Y(t) > T - 9 && Y(t) < H - B + 9).map(t => html`<g><line class="grid" x1=${L} x2=${W - R} y1=${Y(t)} y2=${Y(t)} /><text class="tick" x=${L - 7} y=${Y(t) + 4} text-anchor="end">${compact(t)}</text></g>`)}
-      <text class="tick" x=${L} y=${H - 5}>${fMonthShort(points[0].date)}</text><text class="tick" x=${W - R} y=${H - 5} text-anchor="end">${fMonthShort(last.date)}</text>
+      <text class="tick" x=${L} y=${H - 5}>${ends(points[0].date)}</text><text class="tick" x=${W - R} y=${H - 5} text-anchor="end">${ends(last.date)}</text>
       ${best && best <= hi && best >= lo && best > peak.v ? html`<g><line class="ref" x1=${L} x2=${W - R} y1=${Y(best)} y2=${Y(best)} /></g>` : ''}
       ${goal > 0 && html`<g><line class="refgoal" x1=${L} x2=${W - R} y1=${Y(goal)} y2=${Y(goal)} /><text class="lab halo" x=${L + 4} y=${Y(goal) - 6}>${`Goal ${Math.round(goal * 10) / 10}${unit}`}</text></g>`}
       <defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--hot)" stop-opacity=".34" /><stop offset="1" stop-color="var(--hot)" stop-opacity="0" /></linearGradient></defs><g clip-path=${`url(#${clip})`}><g key=${'a' + draw.current} class="fadein">${path.split('M').filter(Boolean).filter(s => s.includes('L')).map(s => html`<path fill="url(#fade)" d=${`M${s}L${s.split('L').at(-1).split(' ')[0]} ${H - B}L${s.split(' ')[0]} ${H - B}Z`} />`)}</g>

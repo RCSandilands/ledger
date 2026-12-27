@@ -210,6 +210,14 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_budget" />
         </receiver>
+        <receiver android:name=".CafWidget" android:exported="false" android:label="@string/w_caf">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_caf" />
+        </receiver>
+        <receiver android:name=".GoalsWidget" android:exported="false" android:label="@string/w_goals">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_goals" />
+        </receiver>
         <receiver android:name=".MonthWidget" android:exported="false" android:label="@string/w_month">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_month" />

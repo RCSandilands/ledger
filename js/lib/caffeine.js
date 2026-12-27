@@ -15,7 +15,7 @@ export function mgIn(f, g) { const n = `${f.brand || ''} ${f.name}`; if (NOT.tes
 /** Everything with caffeine in on a day, in order. `at` is minutes from midnight. Diary drinks count by themselves. */
 export function doses(S, date) {
   const mine = (S.days[date]?.caf || []).map(c => ({ ...c, own: true })), items = S.diary[date]?.items || [];
-return [...mine, ...items.map(i => ({ id: i.id, at: whenOf(i, date), n: i.f.name, mg: mgIn(i.f, i.g) })).filter(x => x.mg >= 5)].sort((a, b) => a.at - b.at);
+  return [...mine, ...items.map(i => ({ id: i.id, at: whenOf(i, date), n: i.f.name, mg: mgIn(i.f, i.g) })).filter(x => x.mg >= 5)].sort((a, b) => a.at - b.at);
 }
 const KA = 5; // Most of a drink is taken up within the hour.
 /** What is left of one drink some minutes after it. */
@@ -38,4 +38,12 @@ export function onSleep(S, now, half = 5, n = 120) {
   if (hi.length < 7 || lo.length < 7) return { ready: false, hi: hi.length, lo: lo.length };
   const mean = l => l.reduce((a, b) => a + b, 0) / l.length, sd = l => { const m = mean(l); return l.reduce((a, b) => a + (b - m) ** 2, 0) / (l.length - 1); }, a = mean(hi), b = mean(lo), se = Math.sqrt(sd(hi) / hi.length + sd(lo) / lo.length);
   return { ready: true, hi: hi.length, lo: lo.length, a, b, clear: Math.abs(a - b) >= .2 && Math.abs(a - b) > 2 * se };
+}
+
+/** Drinks in the order someone has them, most often first, so theirs are the ones to hand. */
+export function usual(S, now, n = 60) { const c = {}; for (let i = 0; i < n; i++) for (const d of S.days[addDays(now, -i)]?.caf || []) c[d.k] = (c[d.k] || 0) + 1; return [...DRINKS].sort((a, b) => (c[b[0]] || 0) - (c[a[0]] || 0)); }
+/** What was had by this point on the last day anything was, less what has been logged since. Null when there is nothing to repeat. `upTo` is in minutes, past 1440 once it is after midnight. */
+export function again(S, date, upTo = 1740) {
+  const had = (S.days[date]?.caf || []).length; for (let i = 1; i <= 7; i++) { const d = addDays(date, -i), l = [...(S.days[d]?.caf || [])].sort((a, b) => a.at - b.at); if (l.length) { const r = l.slice(had).filter(x => x.at <= upTo); return r.length ? { date: d, list: r } : null; } }
+  return null;
 }

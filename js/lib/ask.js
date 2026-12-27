@@ -1,7 +1,7 @@
 // Answers questions about the log: "how did I sleep last month?", "when did I last squat?", "how far did I run in March?"
 // Works by finding a measure, a stretch of time and what is wanted of it. Nothing leaves the phone.
 import { all as readings, KINDS } from './years.js';
-import { period, before } from './when.js';
+import { period, before, MONTHS } from './when.js';
 import { findLift } from './tell.js';
 import { addDays, weekStart, daysBetween, toDay } from './dates.js';
 import { workoutVolume, setCount, e1rm, working } from './stats.js';
@@ -11,6 +11,7 @@ const CATS = [[['Chest'], /\bchest\b/, 'chest'], [['Back'], /\bback\b/, 'back'],
 /** Distances people race over, for "fastest 5k". */
 const OVER = [[/\b5 ?k(?:m)?\b/, 5, '5 km'], [/\b10 ?k(?:m)?\b/, 10, '10 km'], [/\bhalf(?: marathon)?\b/, 21.0975, 'half marathon'], [/\bmarathon\b/, 42.195, 'marathon'], [/\bmile\b/, 1.609344, 'mile'], [/\bpark ?run\b/, 5, 'parkrun']];
 const LIFTED = /\b(?:lift|lifted|volume|tonnage)\b/, TRAIN = /\b(?:train|trained|training|work ?outs?|worked out|sessions?|gym|exercised?|sets)\b/;
+const ONE = ['kg', 'fat', 'vo2'], PAST = /\b(?:did|was|were|weighed|has|have|change|changed|changing|trend|over)\b/;
 const HOW = /^(?:how|what|whats|when|which|where|did|do|have|am|is|was|show|compare|average|avg|mean|total|best|most|highest|longest|biggest|heaviest|lowest|least|shortest|lightest|fastest|last|my)\b/;
 const MOST = /\b(?:best|most|highest|longest|biggest|heaviest|maximum|max|record|pb|pr|furthest|farthest|1rm)\b/, LEAST = /\b(?:worst|least|lowest|shortest|lightest|minimum|min|fewest)\b/;
 /** Reads a question. Null when it is not one this can answer, so search carries on as usual. */
@@ -26,7 +27,8 @@ export function read(text, { now, list, times }) {
   if (move && !(day && ['steps', 'rhr'].includes(day[0]))) return { ...base, k: move[0], is: 'go', far: !/\b(?:long|time|hours|minutes)\b/.test(s) || /\blongest\b/.test(s) };
   const cat = CATS.find(([, re]) => re.test(s)); if (cat && TRAIN.test(s)) return { ...base, is: 'cat', k: cat[0], name: cat[2] };
   const x = words.length > 2 && !/\bweigh(?:ed)?\b/.test(s) ? findLift(words, list, times) : null; if (x && x.category !== 'Cardio' && !(day && day[0] !== 'kg')) return { ...base, is: 'lift', ex: x.id, name: x.name };
-  if (day && !(day[0] === 'kg' && LIFTED.test(s))) return { ...base, k: day[0], is: 'day' };
+  // How much someone weighs is their last reading, not an average of the month.
+  if (day && !(day[0] === 'kg' && LIFTED.test(s))) return { ...base, k: day[0], is: 'day', ...(!op && !limit && !p && !p2 && ONE.includes(day[0]) && !PAST.test(s) && { op: 'latest' }) };
   if (LIFTED.test(s)) return { ...base, k: 'vol', is: 'train' }; if (TRAIN.test(s)) return { ...base, k: /\bsets\b/.test(s) ? 'sets' : /\b(?:how long|hours|minutes|time)\b/.test(s) && !last ? 'mins' : 'days', is: 'train' }; return null;
 }
 const isGo = (k, x) => x && GO.find(g => g[0] === k)[2].test(x.name);
@@ -51,6 +53,7 @@ export function answer(q, S, exMap, now) {
   const rows = rowsOf(q, S, exMap, now), adds = q.is === 'go' || q.is === 'train' || q.is === 'cat', name = q.is === 'day' ? KINDS.find(k => k[0] === q.k)[1] : q.name; if (!rows.length) return { q, name, none: true };
   let op = q.op, p = q.p; if (q.limit && q.is === 'day') op = 'count'; op ||= q.is === 'lift' ? 'max' : adds ? 'sum' : 'mean'; if (op === 'sum' && !adds && q.k !== 'steps' && q.k !== 'water') op = 'mean'; if (op === 'mean' && adds && !p) p = null; if (op === 'mean' && (q.is === 'cat' || q.is === 'train' && q.k === 'days')) op = 'sum';
   if (op === 'last') { const l = p ? within(rows, p) : rows, r = l.at(-1); return r ? { q, name, op, p, date: r.date, row: r, n: l.length, ago: daysBetween(r.date, now) } : { q, name, none: true, p }; }
+  if (op === 'latest') { const r = rows.at(-1), near = rows.filter(x => x.date > addDays(r.date, -30)); return { q, name, op, v: r.v, row: r, date: r.date, ago: daysBetween(r.date, now), n: near.length, mean: near.length > 2 ? mean(near.map(x => x.v)) : null, line: near.length > 3 ? near : null }; }
   p ||= op === 'max' || op === 'min' || op === 'weekday' || (q.is === 'lift') ? { from: null, to: now, name: 'ever' } : { from: addDays(now, -29), to: now, name: 'in the last 30 days' };
   const one = s => { const all = within(rows, s), l = q.limit && q.is === 'day' ? all.filter(r => q.limit.over ? q.limit.eq ? r.v >= q.limit.v : r.v > q.limit.v : r.v < q.limit.v) : all; if (!l.length) return op === 'count' ? { v: 0, n: 0, of: all.length } : null; if (op === 'count') return { v: q.k === 'sets' ? l.reduce((a, r) => a + r.v, 0) : l.length, n: l.length, of: all.length }; if (op === 'max' || op === 'min') { const r = l.reduce((a, r) => (op === 'max' ? r.v > a.v || (r.v === a.v && (r.set?.r || 0) > (a.set?.r || 0)) : r.v < a.v) ? r : a); return { v: r.v, n: l.length, row: r }; } return { v: op === 'sum' ? l.reduce((a, r) => a + r.v, 0) : mean(l.map(r => r.v)), n: l.length }; };
   if (op === 'weekday') { const v = Array(7).fill(0).map(() => []); for (const r of within(rows, p)) v[(toDay(r.date) + 3) % 7].push(r.v); const w = v.map(l => adds ? q.k === 'days' || q.is === 'cat' ? l.length : l.reduce((a, b) => a + b, 0) : mean(l) || 0), low = LEAST.test(q.text || ''), at = w.indexOf(Math.max(...w)); return { q, name, op, p, week: w, at, v: w[at], low }; }
@@ -58,4 +61,32 @@ export function answer(q, S, exMap, now) {
   const l = within(rows, p), from = p.from && p.from > rows[0].date ? p.from : p.from && daysBetween(p.from, p.to) <= 31 ? p.from : rows[0].date, how = op === 'count' ? 'sum' : adds ? op === 'max' || op === 'min' ? 'max' : 'sum' : q.is === 'lift' ? 'max' : 'mean';
   const chart = daysBetween(from, p.to) >= 2 ? buckets(op === 'count' && q.k !== 'sets' ? l.filter(r => !q.limit || (q.limit.over ? q.limit.eq ? r.v >= q.limit.v : r.v > q.limit.v : r.v < q.limit.v)).map(r => ({ ...r, v: 1 })) : l, from, p.to, how) : null;
   return { q, name, op, p, ...a, was: b ? { ...b, p: other } : null, chart: chart && chart.rows.filter(r => r.n).length > 1 ? chart : null };
+}
+
+const TIMES = n => n === 2 ? 'twice' : `${n} times`, HALF = n => `${n} and a half times`;
+/** How one figure sits beside another, in the words someone would use: "nearly 4 times as much as", "12% less than". */
+export function beside(v, was, many = false) {
+  if (!(was > 0) || !(v >= 0)) return null; const r = v / was, as = many ? 'as many as' : 'as much as', d = Math.abs(r - 1) * 100; if (d < .5) return ['About the same', 'as'];
+  if (r >= 1.85) { const n = Math.round(r), x = r - n; return [r >= 20 ? `About ${n} times` : Math.abs(x) <= .05 ? `${x === 0 ? '' : 'About '}${TIMES(n)}`.replace(/^t/, 'T') : x > .35 ? `About ${HALF(n)}` : x < -.35 ? `About ${HALF(n - 1)}` : `${x < 0 ? 'Nearly' : 'More than'} ${TIMES(n)}`, as]; }
+  if (r === 0) return null; if (r <= .54) return [r < .1 ? 'A small part' : r < .22 ? 'Less than a quarter' : r < .28 ? 'About a quarter' : r < .3 ? 'More than a quarter' : r < .37 ? 'About a third' : r < .46 ? 'Less than half' : 'About half', r < .1 ? 'of' : as];
+  return [`${d < 10 ? Math.round(d * 10) / 10 : Math.round(d)}%`, r > 1 ? 'more than' : many ? 'fewer than' : 'less than'];
+}
+const DAYQ = { sleep: 'do I sleep most', steps: 'do I walk the most steps', water: 'do I drink the most water', mood: 'is my mood best', prot: 'do I eat the most protein', kcal: 'do I eat the most calories', rhr: 'is my resting heart rate highest' }, GOQ = { run: 'run', ride: 'cycle', swim: 'swim', walk: 'walk' };
+/** What someone might ask next, as [[what the button says, the question it asks]]. Each is a question the box itself understands. */
+export function next(text, a, now) {
+  const { q, p } = a, out = [], clean = text.trim().replace(/[?!.]+$/, ''), low = clean.toLowerCase(), had = q.p?.text, i = had ? low.indexOf(had) : -1, y = now.slice(0, 4);
+  const at = when => `${(i < 0 ? clean : clean.slice(0, i) + clean.slice(i + had.length)).replace(/\s+/g, ' ').trim()} ${when}?`, month = d => `${MONTHS[+d.slice(5, 7) - 1].replace(/^./, c => c.toUpperCase())} ${d.slice(0, 4)}`;
+  if (a.op === 'latest') { out.push(['Last month', `What was my average ${a.name.toLowerCase()} last month?`], ['This year', `What was my average ${a.name.toLowerCase()} this year?`]); return out; }
+  if (q.is === 'lift') { if (a.op === 'last') out.push(['My best', `What is my best ${q.name.toLowerCase()}?`]); else out.push(['When I last did it', `When did I last do ${q.name.toLowerCase()}?`]); if (a.op !== 'last' && !q.p2) { if (p?.name !== 'this year') out.push(['This year', at('this year')]); if (p?.from) out.push(['Of all time', at('ever')]); } return out; }
+  if (a.op === 'last') { if (q.is === 'go') out.push(['This month', `How far did I ${GOQ[q.k]} this month?`], ['This year', `How far did I ${GOQ[q.k]} this year?`]); return out; }
+  if (a.op !== 'weekday' && !q.p2 && !q.fast) {
+    const b = a.was?.v ? before(p) : null, t = q.p?.text || '';
+    if (b && /-01-01$/.test(p.from) && !/last \d|months?|weeks?/.test(t) && p.to > `${p.from.slice(0, 4)}-01-31`) out.push(['The year before', at(`in ${b.from.slice(0, 4)}`)]);
+    else if (b && /-01$/.test(p.from) && p.to.slice(0, 7) === p.from.slice(0, 7) && !/days?|weeks?/.test(t) && t !== 'today') out.push(['The month before', at(`in ${month(b.from)}`)]);
+    else if (b && /week/.test(t) && !/weeks/.test(t)) out.push(['The week before', at(`in the week of ${+b.from.slice(8)} ${month(b.from)}`)]);
+    else if (!t && !a.none) out.push(['Last month', at('last month')]);
+    if (p?.name !== 'this year' && p?.name !== `in ${y}`) out.push(['This year', at('this year')]); if (p?.from) out.push(['All time', at(q.is === 'day' ? 'overall' : 'in total')]);
+  }
+  if (a.op !== 'weekday' && !q.fast && !a.none) { const w = q.is === 'day' ? DAYQ[q.k] : q.is === 'go' ? `do I ${GOQ[q.k]} most` : q.is === 'cat' ? `do I train ${q.name} most` : q.k === 'vol' ? 'do I lift most' : q.k === 'days' ? 'do I train most' : null; if (w) out.push(['By day of the week', `Which day ${w}?`]); }
+  return out.slice(0, 4);
 }

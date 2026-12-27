@@ -15,7 +15,7 @@ export const FOCUS = {
   prot: { icon: 'food', title: 'Add a protein food to one meal a day', unit: 'day', want: 5, to: 'ideas', of: (S, a) => `${a} g of protein or more`, hit: (S, d, a) => prot(S.diary[d]?.items || []) >= a },
   veg: { icon: 'food', title: 'Have one more portion of fruit or veg a day', unit: 'day', want: 5, to: 'food', of: (S, a) => `${a} ${a === 1 ? 'portion' : 'portions'} or more`, hit: (S, d, a) => veg(S.diary[d]?.items || []) >= a },
   water: { icon: 'drop', title: 'Drink a glass of water with each meal', unit: 'day', want: 5, to: 'wellbeing', of: (S, a) => `${Math.round(a / 100) / 10} litres or more`, hit: (S, d, a) => S.days[d]?.water >= a },
-  steps: { icon: 'shoe', title: 'Add a ten-minute walk to your day', unit: 'day', want: 5, to: 'wellbeing', of: (S, a) => `${a.toLocaleString('en-GB')} steps or more`, hit: (S, d, a) => S.days[d]?.steps >= a },
+  steps: { icon: 'steps', title: 'Add a ten-minute walk to your day', unit: 'day', want: 5, to: 'wellbeing', of: (S, a) => `${a.toLocaleString('en-GB')} steps or more`, hit: (S, d, a) => S.days[d]?.steps >= a },
   train: { icon: 'dumbbell', title: 'Fit in one more session than last week', unit: 'session', want: 2, to: 'week', of: () => 'Any workout counts', hit: (S, d) => S.workouts.some(w => w.date === d) },
   food: { icon: 'food', title: 'Log what you eat on three days', unit: 'day', want: 3, to: 'food', of: () => 'A rough entry is fine', hit: (S, d) => !!S.diary[d]?.items?.length },
   night: { icon: 'moon', title: 'Note how long you sleep', unit: 'night', want: 5, to: 'wellbeing', of: () => 'By hand or from a watch', hit: (S, d) => S.days[d]?.sleep > 0 },

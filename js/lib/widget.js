@@ -7,6 +7,7 @@ import { readings, moved } from './comp.js';
 import { clockOf } from './sleep.js';
 import { DAILY, byId, ticked } from './challenges.js';
 import * as R from './ready.js';
+import { doses, bedtime } from './caffeine.js';
 import { progress } from './plan.js';
 import { shopping } from './eat.js';
 import { weekSpend, pounds } from './cost.js';
@@ -17,7 +18,7 @@ const last = (l, n) => l.slice(-n).map(x => r1(x.v));
 export function widgets(S, now, o) {
   const p = S.profile, f = S.days[now] || {}, eaten = S.diary[now]?.items || [], n = totals(eaten), t = o.target, kgs = readings(S, 'kg'), kg = kgs.at(-1), fat = readings(S, 'fat'), smm = readings(S, 'smm');
   const plan = [...weekOf(S, now, now, o.title), ...weekOf(S, addDays(now, 7), now, o.title)], days = plan.map(d => {
-    const x = d.due[0], done = d.done[0], y = d.date === now ? done || x : x; const kind = d.date === now && done ? 'done' : !x ? 'rest' : x.icon === 'shoe' || x.icon === 'flag' ? 'run' : x.icon === 'play' ? 'class' : 'train';
+    const x = d.due[0], done = d.done[0], y = d.date === now ? done || x : x; const kind = d.date === now && done ? 'done' : !x ? 'rest' : ['run', 'bike', 'drop', 'flag'].includes(x.icon) ? 'run' : x.icon === 'play' ? 'class' : 'train';
     return { date: d.date, top: kind === 'done' ? 'Done today' : 'Today', big: y ? y.name : 'Rest day', sub: x && kind !== 'done' ? `About ${x.mins} minutes${d.due.length > 1 ? `, and ${d.due.length - 1} more` : ''}` : '', kind };
   });
   const from = weekStart(now), on = Array.from({ length: 7 }, (_, i) => S.workouts.some(w => w.date === addDays(from, i)) ? 1 : 0), goal = S.plans.filter(x => x.on).reduce((a, x) => a + (x.kind === 'event' ? 0 : x.days?.length || 0), 0), st = f.night?.st, first = S.workouts.at(-1)?.date;
@@ -35,6 +36,9 @@ export function widgets(S, now, o) {
 export function more(S, now, o) {
   const e = S.eat, B = o.book, p = S.plans.find(x => x.on && !x.kind) || S.plans.find(x => x.on && x.weeks && x.days?.length), g = p && progress(p, S.workouts), b = S.profile.budget, out = {}, m0 = now.slice(0, 8) + '01', len = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7), 0)).getUTCDate(), sets = d => S.workouts.filter(w => w.date === d).reduce((a, w) => a + w.entries.reduce((n, x) => n + x.sets.length, 0), 0);
   out.month = { title: new Date(m0 + 'T12:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }), first: (new Date(m0 + 'T12:00Z').getUTCDay() + 6) % 7, days: Array.from({ length: len }, (_, i) => { const d = addDays(m0, i); return !S.workouts.some(w => w.date === d) ? 0 : sets(d) >= 16 ? 2 : 1; }), today: +now.slice(8) };
+  // Caffeine goes as the drinks themselves, so a widget can work out the hour it is looked at in. Minutes count from midnight today, and are below nought for the days before.
+  const caf = [2, 1, 0].flatMap(k => doses(S, addDays(now, -k)).map(d => [Math.round(d.mg), Math.round(d.at - k * 1440)])); if (caf.length) out.caf = { d: caf, half: S.profile.cafHalf || 5, bed: Math.min(1739, bedtime(S.days, now).at) };
+  if (o.goals?.length) out.goals = o.goals;
   if (p && g.total) out.plan = { name: p.name, week: (g.next ? g.next.w : p.weeks - 1) + 1, weeks: p.weeks, done: g.passed, total: g.total };
   if (b?.goal > 0) { const w = weekSpend(b, now); out.budget = { spent: w.spent, goal: w.goal, left: w.left, word: w.left >= 0 ? `${pounds(w.left)} left` : `${pounds(-w.left)} over`, days: w.days }; }
   if (B && e?.days) { const at = Math.round((Date.parse(now) - Date.parse(e.start)) / 864e5), l = (e.days[at] || []).filter(x => B.map.has(x.r)), had = S.diary[now]?.items || []; if (l.length) out.meals = l.map(x => { const r = B.map.get(x.r); return { slot: x.slot, slotName: x.slot === 's' ? 'Snack' : mealName(x.slot), name: r.name, ...(S.profile.showEnergy !== false && { kcal: Math.round(r.n[0] * x.x) }), mins: r.mins, link: `recipe/${r.id}`, done: had.some(q => q.f.rid === r.id && q.meal === x.slot) }; }); }

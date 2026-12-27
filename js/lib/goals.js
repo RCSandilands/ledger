@@ -4,7 +4,7 @@ import { all as readings } from './years.js';
 import { rowsOf } from './ask.js';
 import { weightTrend } from './well.js';
 /** [key, name, how it is measured, icon, unit] */
-export const KINDS = [['lift', 'Lift a weight', 'reach', 'dumbbell'], ['kg', 'Reach a weight', 'reach', 'scale'], ['run', 'Run a distance', 'total', 'shoe'], ['ride', 'Cycle a distance', 'total', 'shoe'], ['days', 'Train a number of days', 'total', 'cal'], ['steps', 'Average daily steps', 'keep', 'shoe'], ['sleep', 'Average sleep', 'keep', 'moon'], ['prot', 'Average protein', 'keep', 'food'], ['water', 'Average water', 'keep', 'drop']];
+export const KINDS = [['lift', 'Lift a weight', 'reach', 'dumbbell'], ['kg', 'Reach a weight', 'reach', 'scale'], ['run', 'Run a distance', 'total', 'run'], ['ride', 'Cycle a distance', 'total', 'bike'], ['days', 'Train a number of days', 'total', 'cal'], ['steps', 'Average daily steps', 'keep', 'steps'], ['sleep', 'Average sleep', 'keep', 'moon'], ['prot', 'Average protein', 'keep', 'food'], ['water', 'Average water', 'keep', 'drop']];
 export const kindOf = k => KINDS.find(x => x[0] === k), wayOf = g => kindOf(g.k)[2];
 const qOf = g => g.k === 'lift' ? { is: 'lift', ex: g.ex } : g.k === 'days' ? { is: 'train', k: 'days' } : { is: 'go', k: g.k, far: true }, mean = l => l.reduce((a, b) => a + b, 0) / l.length;
 /** Where someone stands today, to start a goal from. Null when there is nothing on record. */
@@ -39,3 +39,12 @@ export function weightStop({ start, to, weeks, cm, care }) {
   if (!(start > 0 && to > 0)) return null; if (cm && to / (cm / 100) ** 2 < 18.5) return `That is under the healthy range for your height, which starts at about ${Math.ceil(18.5 * (cm / 100) ** 2)} kg. A GP or dietitian can help if you have been told to go lower.`;
   const w = (to - start) / weeks; if (w < 0 && -w > start * .01) return `That is ${(-w).toFixed(1)} kg a week, faster than is good for keeping muscle. Give it ${Math.ceil((start - to) / (start * .0075))} weeks or more.`; if (w > start * .006) return `That is ${w.toFixed(1)} kg a week, and most of it would be fat. Give it ${Math.ceil((to - start) / (start * .004))} weeks or more.`; return null;
 }
+
+/** What one week did for a goal: how much it added, or how many days reached it. Null when the goal is younger than the week. */
+export function weekOn(g, s, from, to) {
+  if (g.from > to) return null; const l = s.line.filter(p => p.date >= from && p.date <= to);
+  if (s.way === 'keep') return { hit: l.filter(p => p.v >= g.to).length, n: l.length };
+  const was = s.line.filter(p => p.date < from).at(-1)?.v ?? (s.way === 'total' ? 0 : g.start), is = l.at(-1)?.v ?? was; return { add: is - was, is, n: l.length };
+}
+/** Goals that have just been reached and nothing has been said about it yet. */
+export const fresh = (l, S, exMap, now) => l.filter(g => !g.put && !g.told).map(g => ({ g, s: stand(g, S, exMap, now) })).filter(x => x.s.done);

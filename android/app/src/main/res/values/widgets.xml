@@ -19,5 +19,7 @@
     <string name="w_month">Month</string><string name="w_month_what">A calendar of the days you trained</string>
     <string name="w_plan">Plan progress</string><string name="w_plan_what">Which week of your plan you are in and how much is done</string>
     <string name="w_ready">Recovery</string><string name="w_ready_what">How ready you are today, in words, with last night’s sleep</string>
+    <string name="w_caf">Caffeine</string><string name="w_caf_what">What is still in you now, and what will be left at bedtime</string>
+    <string name="w_goals">Your goals</string><string name="w_goals_what">How far along each of your goals is</string>
     <string name="look_name">Widget style</string>
 </resources>

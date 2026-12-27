@@ -13,6 +13,7 @@ import { COL, useGrow } from '../ui/viz.js';
 import { LineChart, Spark } from '../ui/charts.js';
 import { span } from '../lib/sleep.js';
 import { workoutTitle } from './common.js';
+import { GoalWeek } from './goals.js';
 import { WeightInput } from './targets.js';
 const letter = d => fWeekday(d)[0], g1 = v => Math.round(v * 10) / 10;
 /** How many sessions were meant for a week, across the plans in use. */
@@ -46,6 +47,7 @@ export function CheckIn() {
       <${Panel} k="sleep" i="moon" t="Sleep" to="sleep" big=${r.sleepDays ? hours(g1(r.sleep)) : 'Not logged'} sub=${r.sleepDays ? against(r.sleep, usual.sleep, v => `${Math.round(v * 60)} min`, .2) || 'a night' : 'No nights this week'}><${Seven} rows=${sleep} goal=${p.sleep} col=${HUE.Sleep} label=${`Sleep by night. ${sleep.filter(x => x.v).map(x => `${fWeekday(x.d)} ${hours(x.v)}`).join(', ') || 'None logged'}`} /></${Panel}>
       ${r.weight ? html`<${Panel} k="kg" i="scale" t="Weight" to="body/kg" big=${weightText(r.weight.now, p.weightUnit)} sub=${ch == null ? 'Average for the week' : Math.abs(ch) < .1 ? 'Level with last week' : `${ch > 0 ? 'Up' : 'Down'} ${p.weightUnit === 'st' ? g1(Math.abs(ch) * LB) + ' lb' : g1(Math.abs(ch)) + ' kg'} on last week`}>${kgs.length > 2 ? html`<${Spark} v=${kgs.map(x => x.v)} w=${140} h=${62} />` : ''}</${Panel}>`
       : html`<div class="wpan wp-kg"><span class="wpan-h"><${Icon} n="scale" s="18" />Weight</span><b>No weigh-in</b><small>Only if you want to</small><button class="btn sm" onClick=${() => openSheet(() => html`<${WeighIn} date=${now} />`, { label: 'Weigh in' })}>Add it</button></div>`}</div>
+    <${GoalWeek} from=${from} to=${r.to} />
     <${Sec} title="How did the week feel?"><div class="pad-x"><div class="moods" role="group" aria-label="How the week felt">${MOODS.map(([v, x]) => html`<button aria-pressed=${mood === v} onClick=${() => moodIs(v)}>${x}</button>`)}</div>${log.length > 2 && html`<p class="wfeel" role="img" aria-label=${`Your last ${log.length} weeks: ${log.map(x => MOODS[x.feel - 1][1]).join(', ')}`}>${log.map(x => html`<i style=${`height:${x.feel * 8}px`} class=${x.w === from ? 'on' : ''}></i>`)}<small>Your last ${log.length} weeks</small></p>`}</div></${Sec}>
     <${Sec} title="One change for the week ahead">${cur && !said ? html`<div class="card fcard"><h3>${cur.title}</h3><p class="mut">${cur.of(S, cur.aim)}, on ${cur.want} ${cur.unit}${cur.want === 1 ? '' : 's'}. You chose this one.</p><${Dots} f=${cur} /><button class="btn" onClick=${() => { const f = p.focus; saveProfile({ focus: null }); toast('Taken off', { action: 'Undo', run: () => saveProfile({ focus: f }) }); }}>Choose something else</button></div>`
       : said ? html`<div class="card fcard chosen"><h3><${Icon} n="check" s="20" />${said.title}</h3><p class="mut">${said.k === 'plan' ? 'Your plan is changed. You can take it back from Your week in training.' : `${K.FOCUS[said.k].of(S, said.aim)}. Aim for ${S.profile.focus?.want ?? said.want} ${K.FOCUS[said.k].unit}${(S.profile.focus?.want ?? said.want) === 1 ? '' : 's'}. Today keeps count for you.`}</p></div>`

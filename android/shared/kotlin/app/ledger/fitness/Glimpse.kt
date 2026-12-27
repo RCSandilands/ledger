@@ -4,7 +4,11 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,6 +37,23 @@ class Budget(val spent: Double, val goal: Double, val word: String, val days: In
     val big get() = sum ?: money(spent); val rest get() = if (sum != null) word.removePrefix(sum).trim().let { if (it == "left" || it == "over") "$it this week" else it } else if (word.isNotEmpty()) word else if (goal > 0) "spent of ${money(goal)}" else "spent this week"
 }
 class Plan(val name: String, val week: Int, val weeks: Int, val done: Int, val total: Int) { val part get() = Goal(done.toDouble(), total.toDouble()).part; val at get() = if (weeks > 0) "Week $week of $weeks" else "Week $week"; val count get() = if (total > 0) "$done of $total sessions done" else if (done == 1) "1 session done" else "$done sessions done" }
+/** Something they are aiming at: how far along, and in words. */
+class Aim(val name: String, val kind: String, val part: Float, val now: String, val to: String, val done: Boolean, val say: String) { val short get() = if (done) "Reached" else now }
+/**
+ * What is left of the caffeine they have had. Times are minutes from the midnight the pages counted from, and `now` is on
+ * the same clock, so it carries on through the night without the pages saying anything. The sum is the one in js/lib/caffeine.js.
+ */
+class Caf(private val had: List<Pair<Double, Double>>, private val half: Double, private val bed: Double, val now: Double) {
+    fun at(m: Double) = had.sumOf { (mg, t) -> val h = (m - t) / 60; val out = LN2 / half; if (h <= 0) 0.0 else mg * IN / (IN - out) * (exp(-out * h) - exp(-IN * h)) }
+    /** The same, some minutes from now. */
+    fun on(mins: Double) = Caf(had, half, bed, now + mins)
+    val level get() = at(now)
+    /** The next time they are likely to go to bed. */
+    val sleep = bed + ceil((now - bed) / 1440) * 1440
+    val left get() = at(sleep)
+    val bedtime = sleep.roundToInt().mod(1440).let { "%02d:%02d".format(it / 60, it % 60) }
+    companion object { private const val LN2 = 0.6931471805599453; /** Most of a drink is taken up within the hour. */ private const val IN = 5.0 }
+}
 /** A month of days. `first` is the weekday of the 1st, from Monday, and each day is 0, 1 for trained or 2 for trained hard. */
 class Month(val title: String, val first: Int, val days: List<Int>, val today: Int) { val on get() = days.count { it > 0 }; val said get() = if (on == 1) "1 day trained" else "$on days trained" }
 /** A workout that is going on. `sent` is how many sets were marked on the watch that the phone has not answered yet. */
@@ -103,6 +124,14 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
         if (at > 0 && clock - at > 3 * 3_600_000L || at == 0L && !fresh) null else Live(l.word("title"), l.word("ex").ifEmpty { l.word("title") }, l.int("set").coerceAtLeast(1) + sets, l.int("of"), l.word("what"), l.word("next"), l.optLong("rest", 0), l.optBoolean("done"), sets)
     }
     val muscles = now?.optJSONArray("muscles").words()
+    /** Kept for two days after the pages last spoke, by when there is none left to show. */
+    val caf = part("caf")?.takeIf { then != null && today.toEpochDay() - then.toEpochDay() in 0..2 }?.let { x ->
+        val had = x.optJSONArray("d").let { l -> if (l == null) emptyList() else (0 until l.length()).mapNotNull { i -> l.optJSONArray(i)?.nums()?.takeIf { it.size == 2 && it[0] > 0 }?.let { it[0] to it[1] } } }
+        val on = Instant.ofEpochMilli(clock).atZone(ZoneId.systemDefault()).toLocalTime()
+        if (had.isEmpty()) null else Caf(had, (x.num("half") ?: 5.0).coerceIn(1.0, 15.0), x.num("bed") ?: 1380.0, (today.toEpochDay() - then!!.toEpochDay()) * 1440 + on.toSecondOfDay() / 60.0)
+    }
+    /** The words about how long is left are only true on the day they were said. */
+    val aims = (now?.optJSONArray("goals") ?: j.optJSONArray("goals")).objects().filter { it.word("name").isNotEmpty() }.map { Aim(it.word("name"), it.word("k"), (it.num("f") ?: 0.0).coerceIn(0.0, 1.0).toFloat(), it.word("now"), it.word("to"), it.optBoolean("done"), if (fresh || it.optBoolean("done")) it.word("say") else "") }
 
     /** The five rings, in the order they are drawn from the outside in. A ring with no goal is left empty. */
     val rings get() = listOf(

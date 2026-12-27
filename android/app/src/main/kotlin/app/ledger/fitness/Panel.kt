@@ -53,7 +53,7 @@ class Panel(private val c: Context, private val g: Glimpse, private val w: Float
         val e = px(edge); r.setViewPadding(b, e, px(top), e, px(top)); r.setOnClickPendingIntent(b, Widgets.open(c, k.to))
         when (k.id) {
             "today" -> today(r, b); "rings" -> rings(r, b); "next" -> next(r, b); "water" -> water(r, b); "food" -> food(r, b); "sleep" -> sleep(r, b); "body" -> body(r, b); "steps" -> steps(r, b); "week" -> week(r, b); "muscles" -> muscles(r, b); "quick" -> quick(r, b); "habits" -> habits(r, b)
-            "dash" -> dash(r, b); "shop" -> shop(r, b); "meals" -> meals(r, b); "budget" -> budget(r, b); "month" -> month(r, b); "plan" -> plan(r, b); "ready" -> ready(r, b)
+            "dash" -> dash(r, b); "shop" -> shop(r, b); "meals" -> meals(r, b); "budget" -> budget(r, b); "month" -> month(r, b); "plan" -> plan(r, b); "ready" -> ready(r, b); "caf" -> caf(r, b); "goals" -> goals(r, b)
         }
         return r
     }
@@ -406,6 +406,25 @@ class Panel(private val c: Context, private val g: Glimpse, private val w: Float
         if (low) return across(r, id, if (iw >= 200) gauge(R.drawable.ic_plan, look.accent, p.part) else null, spot) { room -> listOf(text(p.at, look.accent, 13f, gap = 0f, bold = true, room = room), title(p.name, 19f, room, 3f), text(if (width(p.count, 13f, false) <= room) p.count else "${p.done} of ${p.total}", drop = 2, gap = 3f, room = room)) }
         val way = if (p.weeks in 2..30) img(art.steps(iw, 10f, p.weeks, p.week, look.accent, look.track), 10f, p.at, gap = 10f) else bar(far, look.accent, tall = 10f)
         stack(r, id, ih, listOf(head(R.drawable.ic_plan, "Your plan", colour = look.accent, drop = 2), space, title(p.name, 24f), text(p.at, look.accent, 14f, gap = 3f, bold = true), way, text(p.count, drop = 1, gap = 8f, lines = 2), space) + coming(g.today, 5, 5, true) + (g.month?.takeIf { h > 330 }?.let { m -> val s = min(iw * 0.8f, ih - 215); listOf(space, head(R.drawable.ic_week, m.title, m.said, drop = 9), img(art.month(iw, s, m, Glimpse.GOLD, look, fs), s, "${m.title}, ${m.said}", 9)) } ?: emptyList()))
+    }
+
+    private fun caf(r: RemoteViews, id: Int) {
+        val x = g.caf ?: return none(r, id, R.drawable.ic_caf, "Caffeine", if (g.empty) SETUP else "Add a drink to see how long it stays"); val tint = Glimpse.ORANGE; val now = x.level.whole(); val bed = "${x.left.whole()} mg left at ${x.bedtime}"
+        if (low) return across(r, id, if (iw >= 200) badge(R.drawable.ic_caf, tint) else null, spot) { room -> val all = width(now, 20f) + 8 + width("mg in you now", 14f, false) <= room; listOf(if (all) big(now, "mg in you now", 24f, room, 0f) else big("$now mg", "", 24f, room, 0f), text(bed, drop = 1, gap = 2f, room = room)) }
+        val used = max(16f, line(13f)) + line(34f) + line(13f) + 20; val tall = min(ih - used, 190f)
+        stack(r, id, ih, listOf(head(R.drawable.ic_caf, "Caffeine", colour = tint, drop = 2), space, big(now, if (iw >= 190) "mg in you now" else "mg now", 34f)) + (if (tall >= 30) listOf(img(art.fade(iw, tall, x, tint, Glimpse.VIOLET, look), tall, "$now milligrams now, $bed", 3)) else emptyList()) + listOf(text(bed, look.ink, 13f, 2, gap = 7f), space))
+    }
+
+    private fun mark(a: Aim) = when (a.kind) { "lift" -> R.drawable.ic_train to look.accent; "kg" -> R.drawable.ic_weight to Glimpse.GOLD; "run" -> R.drawable.ic_run to Glimpse.BLUE; "ride" -> R.drawable.ic_ride to Glimpse.BLUE; "days" -> R.drawable.ic_week to Glimpse.GREEN; "steps" -> R.drawable.ic_steps to Glimpse.BLUE; "sleep" -> R.drawable.ic_sleep to Glimpse.VIOLET; "prot" -> R.drawable.ic_protein to Glimpse.ORANGE; "water" -> R.drawable.ic_water to Glimpse.BLUE; else -> R.drawable.ic_goal to look.accent }
+    private fun goals(r: RemoteViews, id: Int) {
+        val l = g.aims; val a = l.firstOrNull() ?: return none(r, id, R.drawable.ic_goal, "Your goals", if (g.empty) SETUP else "Set a goal in Ledger"); fun said(x: Aim) = if (x.done || x.now.isEmpty() || x.now == x.to) x.say.ifEmpty { x.short } else if (x.say.isEmpty()) "${x.now} now" else if (x.say.startsWith("Average")) "${x.now} on average" + x.say.removePrefix("Average") else "${x.now} now, ${x.say.replaceFirstChar { it.lowercase() }}"
+        if (low) { val (i, c) = mark(a); return across(r, id, if (iw >= 200) gauge(i, c, a.part) else null, spot) { room -> listOf(if (width(a.name, 13f) + 3 <= room || line(10f) * 2 > ih) title(a.name, 18f, room, 0f) else text(a.name, look.ink, over(a.name, 15f * min(1f, (ih - 1) / (line(15f) * 2)), 2, room - 2, 10f), 2, gap = 0f, bold = true, room = room), text(said(a).let { if (width(it, 13f, false) <= room) it else a.short }, drop = 1, gap = 3f, room = room)) } }
+        /** Its name on one line, or on two if it is long, and how tall that is. */
+        class Row(val x: Aim) { val room = iw - 26; val one = width(x.name, 11.5f) + 3 <= room; val sp = if (one) fit(x.name, 14f, room, 11.5f) else over(x.name, 13f, 2, room - 2, 9f); val lines = if (one) 1 else rows(x.name, sp, true, room - 2).coerceAtMost(2); val h = line(sp) * lines + 13 }
+        val hh = max(16f, line(13f)); val all = l.map { Row(it) }; var n = 0; var used = 0f; while (n < all.size && (n == 0 || used + all[n].h + 13 <= ih - hh)) used += all[n++].h + 13; val more = ih - hh - used >= n * (line(12f) + 2); fun small(x: Aim) = said(x).let { if (width(it, 12f, false) <= iw) it else x.short }
+        stack(r, id, ih, listOf(head(R.drawable.ic_goal, if (width("Your goals", 13f) + 26 > iw) "Goals" else "Your goals", if (n < l.size) "${l.size - n} more in Ledger" else "", look.accent)) + all.take(n).flatMap { y -> val x = y.x; val (i, c) = mark(x); val right = if (more) "" else x.short; val rw = if (right.isEmpty()) 0f else width(right, 13f, false) + 14; val show = right.isNotEmpty() && y.one && width(x.name, 11.5f) + rw + 3 <= y.room
+            val top = Bit(v(R.layout.w_head).apply { setImageViewResource(R.id.icon, i); setInt(R.id.icon, "setColorFilter", c); setTextViewText(R.id.name, x.name); setTextColor(R.id.name, look.ink); setInt(R.id.name, "setMaxLines", y.lines); setTextViewTextSize(R.id.name, TypedValue.COMPLEX_UNIT_SP, if (show) fit(x.name, y.sp, y.room - rw, 11.5f) else y.sp); setTextViewText(R.id.side, right); setTextColor(R.id.side, look.mut); setViewVisibility(R.id.side, if (show) View.VISIBLE else View.GONE) }, y.h - 13)
+            listOf(space, top, img(art.bar(iw, 7f, c, look.track, x.part), 7f, "${x.name}, ${said(x)}", gap = 6f)) + if (more) listOf(text(small(x), size = 12f, gap = 4f)) else emptyList() } + space)
     }
 
     private fun ready(r: RemoteViews, id: Int) {

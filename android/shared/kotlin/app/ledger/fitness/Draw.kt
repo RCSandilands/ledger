@@ -70,6 +70,19 @@ class Draw(private val k: Float) {
         drawPath(Path(p).apply { lineTo(x(pts.size - 1), h); lineTo(x(0), h); close() }, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, h, Color.argb(70, Color.red(c), Color.green(c), Color.blue(c)), Color.argb(0, Color.red(c), Color.green(c), Color.blue(c)), Shader.TileMode.CLAMP) })
         drawPath(p, pen(c, wide)); drawCircle(x(pts.size - 1), y(pts.last()), wide * 1.5f, pen(c))
     }
+    /** Caffeine from a few hours ago until after bed. What has been is filled in, what is to come is faint, and a line marks bed. */
+    fun fade(w: Float, h: Float, x: Caf, c: Int, bed: Int, look: Look) = make(w, h) {
+        val from = x.now - 300; val to = max(x.sleep + 90, x.now + 360); val dot = min(5f, h * 0.09f); val top = dot + 2; val base = h - 1.5f; val n = max(24, (w / 2).toInt())
+        val v = List(n + 1) { x.at(from + (to - from) * it / n) }; val most = max(60.0, max(v.max(), x.level))
+        fun px(m: Double) = ((m - from) / (to - from) * w).toFloat()
+        fun py(mg: Double) = (base - mg / most * (base - top)).toFloat()
+        val at = px(x.now).coerceIn(dot, w - dot)
+        val line = Path().apply { v.forEachIndexed { i, mg -> val a = w * i / n; if (i == 0) moveTo(a, py(mg)) else lineTo(a, py(mg)) } }
+        val under = Path(line).apply { lineTo(w, base); lineTo(0f, base); close() }
+        val night = px(x.sleep); drawRect(night, 0f, w, base, pen(Color.argb(36, Color.red(bed), Color.green(bed), Color.blue(bed))))
+        save(); clipRect(0f, 0f, at, h); drawPath(under, pen(Color.argb(90, Color.red(c), Color.green(c), Color.blue(c)))); restore(); save(); clipRect(at, 0f, w, h); drawPath(under, pen(Color.argb(34, Color.red(c), Color.green(c), Color.blue(c)))); restore()
+        drawLine(0f, base, w, base, pen(look.track, 1.5f)); drawLine(night, 0f, night, base, pen(bed, 1.8f)); drawPath(line, pen(c, 2.4f)); drawCircle(at, py(x.level), dot + 1.5f, pen(look.surface)); drawCircle(at, py(x.level), dot, pen(look.ink))
+    }
     fun pill(w: Float, h: Float, c: Int, round: Float = h / 2) = make(w, h) { drawRoundRect(0f, 0f, w, h, round, round, pen(c)) }
     /** Filled with a tick, or an empty circle. `now` puts a line round it. */
     fun tick(size: Float, on: Boolean, c: Int, mark: Int, track: Int, now: Int? = null) = make(size, size) {
