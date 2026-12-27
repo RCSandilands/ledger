@@ -28,6 +28,7 @@ import { CheckCard, FocusLine } from './checkin.js';
 import { NowLayout, ListLayout, TilesLayout, Trying, Offer } from './layouts.js';
 import { layoutOf } from '../lib/now.js';
 import { useAuto } from './copies.js';
+import { GoalRows } from './goals.js';
 import { homeOf } from '../lib/find.js';
 export function levelsFor(days) { const now = today(), m = muscleSets(S.workouts, exMap(), addDays(now, 1 - days), now), max = Math.max(1, ...Object.values(m)); return { sets: m, levels: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v / max])) }; }
 const Part = ({ children }) => children;
@@ -39,6 +40,7 @@ export function Today() {
     body: () => html`<section class="yourb"><div class="yourb-h"><h2>Your body</h2><button class="link" onClick=${() => go('body')}>See it all</button></div><div class="hero"><${BodyPair} levels=${levels} onPick=${m => go('progress/muscles/' + m)} /><div class="hero-f"><${Seg} label="Period" value=${days} onChange=${setPick} options=${[[7, '7 days'], [28, '4 weeks'], [0, 'Rested']]} /><${Scale} lo=${days ? 'Fewer sets' : 'Tired'} hi=${days ? 'Most' : 'Rested'} /></div></div><${Vitals} /></section>`,
     train: () => html`${S.active ? '' : done ? html`<button class="card linkcard" onClick=${() => go('workout/' + done.id)}><span class="tickd"><${Icon} n="check" /></span><span class="grow"><h2>Trained today</h2><span class="mut">See how it went</span></span><${Icon} n="next" /></button>` : plan ? html`<${NextUp} p=${plan} />` : ev || S.profile.recov ? '' : html`<div class="pad stack"><button class="btn primary xl" onClick=${() => begin([], '')}>Start workout</button><button class="btn" onClick=${() => go('quick')}><${Icon} n="star" s="20" />What should I train today?</button></div>`}${ev && !S.active && html`<${NextEvent} p=${ev} />`}`,
     ready: () => html`<${ReadyCard} />`,
+    aims: () => html`<${GoalRows} />`,
     rings: () => html`<${DayRings} now=${now} />`,
     challenge: () => html`<${ChallengeCard} />`,
     week: () => html`<button class="card linkcard" onClick=${() => go('week')}><span class="lk"><${Icon} n="cal" /></span><span class="grow"><h2>Week planner</h2><span class="mut">Training, meals and notes, day by day</span></span><${Icon} n="next" /></button>`,
@@ -50,7 +52,7 @@ export function Today() {
     well: () => html`<${Sec} title="Wellbeing" right=${html`<button class="link" onClick=${() => go('review')}>Your week</button>`}><div class="pad-x"><${DayLog} date=${now} short /></div></${Sec}>`,
   }, { order, off } = homeOf(p), l = order.filter(k => !off.includes(k)), at = layoutOf(p), Lay = { now: NowLayout, list: ListLayout, tiles: TilesLayout }[at];
   return html`<main class=${'day-' + at}><${Trying} /><header class="top"><${Mark} s="30" /><div class="grow"><h1>${fLong(now)}</h1><p>${last ? `Last trained ${ago(last.date, now)}` : `Welcome, ${p.name}`}</p></div><button class="plate" aria-label="Your profile and settings" onClick=${() => go('settings')}>${(p.name || '?')[0].toUpperCase()}</button></header>
-    <button class="gobar" onClick=${() => go('search')}><${Icon} n="search" s="20" />Search, or log something</button>
+    <button class="gobar" onClick=${() => go('search')}><${Icon} n="search" s="20" />Search, log or ask anything</button>
     ${S.active && html`<div class="pad"><button class="btn primary xl" onClick=${() => reopen()}>Continue workout</button></div>`}
     ${S.saveError && html`<div class="banner bad"><span>Your phone refused the last save, often because it is out of space. Free some up, then save a backup.</span><button onClick=${backupNow}>Back up</button></div>`}
     ${S.days[now]?.todo && html`<section class="card todos"><h2>Also today</h2><${Todos} d=${now} /></section>`}<${Offer} /><${CheckCard} /><${FocusLine} /><${RecoverCard} />

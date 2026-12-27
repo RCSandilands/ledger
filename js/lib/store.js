@@ -107,6 +107,7 @@ export async function eraseAll() {
 }
 export async function applyMerge(from, to, res) {
   const target = { ...to, aliases: [...new Set([...(to.aliases || []), from.id, from.name.toLowerCase(), ...(from.aliases || [])])] };
+  if (S.profile?.aims?.some(g => g.ex === from.id)) saveProfile({ aims: S.profile.aims.map(g => g.ex === from.id ? { ...g, ex: to.id } : g) });
   const plans = S.plans.filter(p => p.days.some(d => d.items.some(i => i.ex === from.id))).map(p => ({ ...p, ...(p.goal?.ex === from.id && { goal: { ...p.goal, ex: to.id } }), ...(p.goals?.[from.id] && { goals: Object.fromEntries(Object.entries(p.goals).map(([k, g]) => k === from.id ? [to.id, { ...g, ex: to.id }] : [k, g])) }), days: p.days.map(d => ({ ...d, items: d.items.map(i => i.ex === from.id ? { ...i, ex: to.id } : i) })) }));
   await write(s => { plans.forEach(p => s('plans').put(p)); res.workouts.forEach(w => s('workouts').put(w)); res.routines.forEach(r => s('routines').put(r)); s('exercises').delete(from.id); s('exercises').put(target); });
   const W = new Map(res.workouts.map(w => [w.id, w])), R = new Map(res.routines.map(r => [r.id, r]));

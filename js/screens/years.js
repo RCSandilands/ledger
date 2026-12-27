@@ -18,7 +18,7 @@ export function show(k, v) {
   if (k === 'prot') return `${whole(v)} g`; if (k === 'water') return `${one(v / 1000)} litres`; if (k === 'mood') return `${one(v)} of 5`; if (['steps', 'floors'].includes(k)) return whole(v); return one(v) + (UNIT[k] || '');
 }
 /** What the line chart is drawn in. */
-const drawn = k => MASS.has(k) && S.profile.weightUnit === 'st' ? [v => Math.round(v * LB * 10) / 10, ' lb'] : MASS.has(k) ? [v => Math.round(v * 10) / 10, ' kg'] : ENERGY.has(k) && eUnit(S.profile) === 'kJ' ? [v => Math.round(v * KJ), ' kJ'] : [v => Math.round(v * 10) / 10, ENERGY.has(k) ? ' kcal' : UNIT[k] || ''];
+export const drawn = k => MASS.has(k) && S.profile.weightUnit === 'st' ? [v => Math.round(v * LB * 10) / 10, ' lb'] : MASS.has(k) ? [v => Math.round(v * 10) / 10, ' kg'] : ENERGY.has(k) && eUnit(S.profile) === 'kJ' ? [v => Math.round(v * KJ), ' kJ'] : [v => Math.round(v * 10) / 10, ENERGY.has(k) ? ' kcal' : UNIT[k] || ''];
 const HUE = { sleep: COL.violet, water: COL.blue, prot: COL.orange, kcal: COL.orange };
 const SPANS = [['0', 'All'], ['1095', '3 years'], ['365', '1 year'], ['90', '3 months']];
 export const YearsLink = ({ k }) => html`<button class="link" onClick=${() => go('years/' + k)}>All of it</button>`;

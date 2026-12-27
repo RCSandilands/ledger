@@ -15,8 +15,8 @@ android {
         applicationId = "app.ledger.fitness"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "2.7"
+        versionCode = 19
+        versionName = "2.8"
         ndk { abiFilters += if (project.hasProperty("emu")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }
     if (key.isNotEmpty()) signingConfigs.create("release") {

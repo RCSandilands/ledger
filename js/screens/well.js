@@ -2,6 +2,7 @@ import { WellTabs } from '../ui/areas.js';
 import { html, useState, useStore, Icon, Head, Sec, Seg, Chips, Line, go, toast, openSheet, closeSheet, Shelf, Fold } from '../ui/kit.js';
 import { feel } from '../ui/feel.js';
 import { S, saveProfile, saveBodyweight, saveMeasures, dayLog, setDay, activePlan, activeRun } from '../lib/store.js';
+import { CafCard } from './caffeine.js';
 import { ReadyCard } from './body.js';
 import { today, addDays, fLong, fFull, fDayMonth, fWeekday, ago, daysBetween, weekStart } from '../lib/dates.js';
 import { clockOf, span, nightList, habits, steady } from '../lib/sleep.js';
@@ -15,7 +16,7 @@ import { WeightInput } from './targets.js';
 import { Patterns } from './trends.js';
 import { workoutAwards, awardText } from './common.js';
 /** Once a figure is typed in by hand it is no longer the watch’s, and an import leaves it alone. */
-const own = (d, k) => { const from = { ...d.from }; delete from[k]; return { from: Object.keys(from).length ? from : null, ...(k === 'sleep' && { night: null }) }; };
+export const own = (d, k) => { const from = { ...d.from }; delete from[k]; return { from: Object.keys(from).length ? from : null, ...(k === 'sleep' && { night: null }) }; };
 const litres = ml => `${Math.round(ml / 100) / 10} litres`;
 /** Water, sleep, steps and mood for one day. Used here and on Today. */
 export function DayLog({ date, short }) {
@@ -49,7 +50,7 @@ export function Wellbeing({ date = today() }) {
   const rows = Array.from({ length: 14 }, (_, i) => { const x = addDays(now, i - 13), v = T[3](S.days[x] || {}); return { v: v > 0 ? v : 0, label: fDayMonth(x), x: fDayMonth(x) }; }), seen = rows.filter(r => r.v), avg = seen.length > 1 ? seen.reduce((a, r) => a + r.v, 0) / seen.length : 0, ft = p.heightUnit === 'ft';
   return html`<main><header class="head daynav"><button class="iconbtn" aria-label="Day before" onClick=${() => to(addDays(date, -1))}><${Icon} n="back" /></button><div class="head-t"><h1>${name}</h1>${d > -2 && html`<p>${fLong(date)}</p>`}</div><button class="iconbtn" aria-label="Day after" disabled=${d >= 0} onClick=${() => to(addDays(date, 1))}><${Icon} n="next" /></button></header><${WellTabs} at="wellbeing" />
     <div class="pad-x"><${DayLog} key=${date} date=${date} /></div>
-    ${date === now && html`<${ReadyCard} />`}<${CycleCard} />
+    ${date === now && html`<${ReadyCard} /><${CafCard} />`}<${CycleCard} />
     <${Shelf} rows=${[['timer', 'Your day as a clock', 'Sleep, meals, training and steps round a dial', () => go('clock' + (date === now ? '' : '/' + date))], ['smile', 'What good looks like', 'Your best days, nights and workouts beside the rest', () => go('good')], [html`<span class="mini-orb"></span>`, 'Breathe', dayLog(date).calm ? `${plural(dayLog(date).calm, 'minute')} ${d ? 'that day' : 'today'}` : 'A few guided minutes to settle', () => go('calm')], ['camera', 'Progress photos', 'Slide between then and now. Kept only on this phone', () => go('photos')], ['watch', 'Watches', p.watch?.last ? `${p.watch.src}, updated ${ago(p.watch.last)}` : 'Samsung, Garmin, Google, Apple or Oura', () => go('devices')]]} />
     <${Sec} title="Last two weeks" right=${html`<${YearsLink} k=${k} />`}><div class="pad-x"><${Seg} label="Measure" value=${k} options=${TREND.map(t => [t[0], t[1]])} onChange=${setK} />${seen.length ? html`<${Bars} rows=${rows} avg=${avg} avgLabel=${`Average ${k === 'steps' ? Math.round(avg).toLocaleString('en-GB') : g1(avg)}${T[2]}`} label=${T[1] + ', day by day'} unit=${T[2]} />` : html`<p class="chart-empty">Nothing logged yet. It fills in as you go.</p>`}</div></${Sec}>
     <${Sec} title="Weight" right=${html`<button class="link" onClick=${logWeight}>Log weight</button>`} note=${bw.length ? `${weightText(bw.at(-1).v, p.weightUnit)}, ${ago(bw.at(-1).date)}.${tr?.change != null ? ` This week’s average is ${Math.abs(tr.change) < .1 ? 'the same as' : `${st ? g1(Math.abs(tr.change) * LB) + ' lb' : g1(Math.abs(tr.change)) + ' kg'} ${tr.change > 0 ? 'up on' : 'down on'}`} last week’s.` : ''}` : 'Weigh in at the same time of day, once or twice a week. Day to day it moves about, so look at the trend.'}>${bw.length > 1 && html`<div class="pad-x"><${LineChart} mean points=${bw.map(b => ({ date: b.date, v: st ? Math.round(b.v * LB * 10) / 10 : b.v }))} unit=${st ? ' lb' : ' kg'} label="Bodyweight" height=${170} /></div>`}</${Sec}>

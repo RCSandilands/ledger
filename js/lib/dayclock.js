@@ -5,6 +5,8 @@ const USUAL = { b: 480, l: 780, s: 930, d: 1110 }, WHEN = { b: [240, 690], l: [6
 const minute = ms => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
 /** When a food was logged, in minutes of that day. Each entry's name begins with the moment it was made. Null when it was filled in on another day. */
 export function loggedAt(id, date) { const t = parseInt(String(id || '').slice(0, 8), 36); if (!(t > 1.5e12 && t < 4e12) || iso(new Date(t)) !== date) return null; return minute(t); }
+/** When one thing was had: the minute it was logged if that fits its meal, otherwise the usual hour of that meal. */
+export function whenOf(i, date) { const t = loggedAt(i.id, date), w = WHEN[i.meal]; return t == null || (w && (t < w[0] || t > w[1])) ? USUAL[i.meal] ?? 780 : t; }
 /** Each meal with a time. One filled in much later sits at its usual hour and is marked as a guess. */
 export function mealsOf(items, date) {
   const out = []; for (const [m] of MEALS) { const l = items.filter(i => i.meal === m); if (!l.length) continue; const groups = [];
