@@ -9,8 +9,8 @@ export function niceTicks(lo, hi, n = 4) {
 const compact = v => v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? v.toLocaleString('en-GB') : String(v);
 /** points: [{date, v, tip}] oldest first. Shows each session, joined; gaps over 90 days are left open. */
 const flatTicks = (lo, hi) => { const s = lo >= 20 ? 1 : .1, m = Math.round(lo / s) * s; return [m - s, m, m + s].map(v => Math.round(v * 10) / 10); };
-export function LineChart({ points: raw, unit = '', height = 210, best, goal, label }) {
-  const [ref, W] = useWidth(), [at, setAt] = useState(null), points = thin(raw), monthly = points !== raw;
+export function LineChart({ points: raw, unit = '', height = 210, best, goal, label, mean, onPick }) {
+  const [ref, W] = useWidth(), [at, setAt_] = useState(null), points = onPick ? raw : thin(raw, mean ? 120 : 80, mean), setAt = v => { const n = typeof v === 'function' ? v(at) : v; if (onPick) { if (n == null) return; onPick(n); } setAt_(n); }, monthly = points !== raw;
   const R = 14, T = 18, B = 24, H = height;
   if (points.length < 2) return html`<div ref=${ref} class="chart-empty">${points.length ? 'One session in this period. The line starts with the second.' : 'No sessions in this period. Try a longer one.'}</div>`;
   const x0 = toDay(points[0].date), x1 = Math.max(toDay(points.at(-1).date), x0 + 1), vs = points.map(p => p.v);
@@ -22,7 +22,7 @@ export function LineChart({ points: raw, unit = '', height = 210, best, goal, la
   const px = X(peak.date), anchor = px > W - 60 ? 'end' : px < L + 40 ? 'start' : 'middle';
   const last = points.at(-1);
   return html`<div class="chart" ref=${ref}>
-    <div class="readout" aria-live="off">${sel ? html`<b>${compact(Math.round(sel.v * 10) / 10)}${unit}</b> ${fFull(sel.date)}${sel.tip ? html`<span> ${sel.tip}</span>` : ''}` : html`<span>${label}${monthly ? ', best of each month' : ''}. Drag to read it.</span>`}</div>
+    <div class="readout" aria-live="off">${sel ? html`<b>${compact(Math.round(sel.v * 10) / 10)}${unit}</b> ${fFull(sel.date)}${sel.tip ? html`<span> ${sel.tip}</span>` : ''}` : html`<span>${label}${monthly ? mean ? ', average of each month' : ', best of each month' : ''}. Drag to read it.</span>`}</div>
     <svg width=${W} height=${H} tabindex="0" role="img" aria-label=${`${label}. ${raw.length} sessions from ${fFull(points[0].date)} to ${fFull(last.date)}. Highest ${Math.round(peak.v * 10) / 10}${unit}, latest ${Math.round(last.v * 10) / 10}${unit}.`}
       onPointerDown=${near} onPointerMove=${e => (e.pointerType === 'mouse' || e.buttons) && near(e)} onPointerLeave=${() => setAt(null)} onBlur=${() => setAt(null)}
       onKeyDown=${e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); setAt(a => Math.max(0, Math.min(points.length - 1, (a ?? points.length) + d))); } }}>

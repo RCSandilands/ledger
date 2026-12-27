@@ -47,7 +47,7 @@ function Calendar() {
   return html`<${Sec} title=${String(y)}><${Chips} label="Year" value=${y} onChange=${setY} options=${years.map(v => [v, String(v)])} /><div class="pad-x"><${YearGrid} year=${y} counts=${counts} onPick=${d => go('workout/' + W.find(w => w.date === d).id)} /></div></${Sec}>
     <dl class="facts wide"><div><dd>${thousands(counts.size)}</dd><dt>training days</dt></div><div><dd>${tonnes(life)}</dd><dt>lifted in total</dt></div><div><dd>${streak}</dd><dt>${streak === 1 ? 'week' : 'weeks'} in a row</dt></div></dl>
     <${Sec} title="Workouts per week"><div class="pad-x"><${Bars} rows=${wk.map(w => ({ v: w.workouts, label: `week of ${fDayMonth(w.week)}`, x: fDayMonth(w.week) }))} avg=${avg} avgLabel=${`Average ${kg1(avg)}`} label="Last 26 weeks" height=${130} /></div></${Sec}>
-    <${Sec} title="Month by month"><div class="chips" role="group" aria-label="Months">${[...new Set(W.map(w => w.date.slice(0, 7)))].slice(0, 12).map(m => html`<button onClick=${() => go('month/' + m)}>${fMonth(m + '-01')}</button>`)}</div></${Sec}>
+    <${Sec} title=${`${y}, month by month`}><div class="chips" role="group" aria-label="Months">${[...new Set(W.filter(w => w.date.startsWith(String(y))).map(w => w.date.slice(0, 7)))].sort().reverse().map(m => html`<button onClick=${() => go('month/' + m)}>${fMonth(m + '-01')}</button>`)}</div></${Sec}>
     <${Sec} title="Year by year">${by.map(b => html`<${Line} m=${b.v} onClick=${() => go('year/' + b.v)} right=${html`<${Icon} n="next" s="18" />`} title=${`${b.days} training days`} sub=${`${many(b.sets, 'set')}, ${tonnes(b.vol)}`} />`)}</${Sec}>`;
 }
 function Records() {

@@ -1,6 +1,7 @@
 // The version shown in Settings, and what changed. Keep it in step with versionName in android/app/build.gradle.kts.
-export const VERSION = '2.5';
+export const VERSION = '2.6';
 export const NEWS = [
+  ['2.6', ['See everything you have ever recorded. A new Years page under Wellbeing shows sleep, steps, heart rate, weight and more from the first day, year by year, down to a single day.', 'Long weight and heart charts now show the average of each month, not the highest.']],
   ['2.5', ['On Android, bring in your whole Samsung Health history by choosing its folder. No need to pick files or make a zip.']],
   ['2.4', ['Three simpler ways to lay out Today: one thing at a time, a checklist, or everything at a glance. Compare them on your own log and keep the one you like.', 'A weekly check-in, from Sunday to Tuesday: training, food, sleep and weight on one screen, and one small change to try. Today counts it for you.', 'A quick tour of five stops, and short tips the first time you open each page. The full tour is still there.']],
   ['2.3', ['Programmes opens much faster.', 'Adding food takes less scrolling: the foods you have eaten before sit near the top.', 'After months away from a lift, the first weight really is lighter than last time.', 'Recovery shows your usual ranges properly again.', 'History shows the distance or time for runs, rides and classes.', 'Anything that has been deleted now offers a way on.']],

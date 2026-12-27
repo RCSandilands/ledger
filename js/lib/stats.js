@@ -89,8 +89,10 @@ export function muscleStatus(workouts, exMap, now) {
   }).sort((a, b) => b.ratio - a.ratio);
 }
 /** Long ranges are unreadable session by session, so keep the best of each month. */
-export function thin(points, max = 80) {
+export function thin(points, max = 80, mean = false) {
   if (points.length <= max) return points;
+  // The best month suits a lift. Weight or heart rate has no best, so those are averaged.
+  if (mean) { const m = new Map(); for (const p of points) { const k = p.date.slice(0, 7), o = m.get(k); if (o) { o.a += p.v; o.n++; } else m.set(k, { p, a: p.v, n: 1 }); } return m.size < 3 ? points : [...m.values()].map(o => ({ ...o.p, v: Math.round(o.a / o.n * 10) / 10 })); }
   const m = new Map(); for (const p of points) { const k = p.date.slice(0, 7), o = m.get(k); if (!o || p.v > o.v) m.set(k, p); }
   return [...m.values()];
 }

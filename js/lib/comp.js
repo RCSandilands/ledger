@@ -14,7 +14,8 @@ export const MEASURES = [
   ['bmi', 'BMI', '', 1, 'Weight against height. For most adults 18.5 to 25 is the healthy range, or up to 23 with a South Asian, Chinese, Black African, African-Caribbean or Middle Eastern background. It cannot tell muscle from fat.'],
 ];
 export const TYPED = ['fat', 'smm', 'bw', 'bmr'];
-const near = (list, d, within = 7) => { let hit = null; for (const b of list) if (Math.abs(daysBetween(b.date, d)) <= within && (!hit || Math.abs(daysBetween(b.date, d)) < Math.abs(daysBetween(hit.date, d)))) hit = b; return hit?.v; };
+/** The reading closest to a day. The list is in date order, so years of it can be searched quickly. */
+const near = (list, d, within = 7) => { let a = 0, b = list.length; while (a < b) { const m = a + b >> 1; if (list[m].date < d) a = m + 1; else b = m; } let hit = null, best = within + 1; for (const x of [list[a - 1], list[a]]) if (x) { const n = Math.abs(daysBetween(x.date, d)); if (n < best) { hit = x; best = n; } } return hit?.v; };
 const r1 = v => Math.round(v * 10) / 10;
 /** Every reading of one measure, oldest first. */
 export function readings(S, k, from = '0', to = '9') {

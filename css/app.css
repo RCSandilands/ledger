@@ -535,3 +535,5 @@ a.btn { text-decoration: none; }
 .tour.first { border-top: 3px solid var(--hot); }
 /* With a simple Today, only the next thing is allowed to shout. */
 main:is(.day-now, .day-list, .day-tiles) .linkcard.lead { background: var(--s1); color: var(--ink); padding: 10px 16px; } main:is(.day-now, .day-list, .day-tiles) .linkcard.lead h2 { font-size: calc(17px * var(--fs)); } main:is(.day-now, .day-list, .day-tiles) .linkcard.lead .mut { color: var(--mut); font-size: calc(14.5px * var(--fs)); }
+/* Over the years */
+.yrs { margin-top: 14px; } .yrs .cols { margin-top: 14px; } .yrs-go { min-height: 48px; margin-top: 12px; display: flex; align-items: center; } .yrs-s { display: block; margin-top: 8px; color: var(--mut); font-size: calc(14px * var(--fs)); } .yrs .cols-x small { white-space: nowrap; }
