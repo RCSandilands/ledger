@@ -14,7 +14,7 @@ const REST = { base: 120, build: 150, peak: 150, taper: 120 };
 const at = (l, i) => l[i < l.length ? i : l.length - 1 - (i - l.length) % Math.min(2, l.length)];
 /* Slots: the main lift | one on its own | a superset | another superset. */
 const PLAN = {
-  lower: ['squat | lunge | hinge2 thrust', 'hinge | lunge | squat2 hams'], upper: ['press | ohp row2 | push pullsled', 'ohp | pull2 press2 | row2 core'], full: ['hinge | press2 row2', 'squat | ohp pull2'],
+  lower: ['squat | lunge | hinge2 thrust', 'hinge | lunge | squat2 hams'], upper: ['press | ohp row2 | push pullsled', 'ohp | pull2 press2 | row2 core'], full: ['hinge | press2 row2 | lunge core', 'squat | ohp pull2 | hams core2'],
   legs: ['squat | lunge | hinge2 calves | core', 'hinge | lunge | thrust calves | core2'], body: ['squat2 | press row | hams core', 'hinge | ohp pull | lunge core2'],
 };
 /* Circuits. A number is a Hyrox station at that share of its race distance; run is in km. */
@@ -23,6 +23,8 @@ const LOOP = {
   upper: [[[0, .3], ['plank', 0, 40], [4, .3], [5, .2]], [[4, .25], ['mountain climber', 24], [0, .25], [5, .25]]],
   full: [[['run', .4], [1, .5], [7, .25], [5, .3]], [[0, .4], [3, .3], [4, .4], [6, .4]]],
 };
+/* The short extra session. */
+const CORE = [[['dead bug', 12], ['side plank', 0, 25], ['glute bridge', 15], ['thread the needle', 10], ['hip flexor stretch', 0, 30]], [['bird dog', 12], ['hollow hold', 0, 20], ['cobra', 8], ['open book', 10], ['figure four stretch', 0, 30]]];
 const GROW = { base: [.6, .7, .8, .9], build: [1, 1, 1.15, 1.15], peak: [1, 1.15, 1.15], taper: [.75] }, ROUNDS = { base: [3, 3, 3, 4], build: [3, 4, 4, 4], peak: [4, 4, 4], taper: [2] };
 const SPARE = [['stationary bike', { d: .5 }], ['mountain climber', { lo: 24, hi: 24 }], ['bodyweight squat', { lo: 20, hi: 20 }], ['skipping rope', { secs: 45 }], ['jumping jack', { secs: 40 }]];
 
@@ -33,6 +35,7 @@ export function strength(weeks, o, ctx, station) {
   const choices = slot => memo[slot] ||= options(slot, { ...ctx, kit, level: o.level, easyOn: easy, never }), ok = (id, used) => by.has(id) && !used.has(id) && !never.includes(id) && spares(by.get(id), easy), seen = {};
   const byWeek = weeks.map(({ ph, i, kind }) => {
     if (!kind) return []; const turn = (seen[kind] = (seen[kind] ?? -1) + 1) % 2, used = new Set(), shift = ph === 'build' ? 1 : 0;
+    if (kind === 'core') { const l = CORE[turn].filter(([id]) => ok(id, used)); return l.map(([ex, r, secs], j) => ({ ex, slot: 'fin', sets: 2, rest: 30, fin: true, ...(secs ? { lo: 1, hi: 1, secs: secs + (/plank|hold/.test(ex) ? Math.min(i, 3) * 5 : 0) } : { lo: r, hi: r }), ...(j < l.length - 1 && { pair: true }) })); }
     const take = (slot, main) => { const l = choices(slot).filter(x => !used.has(x.id)), x = l[main ? 0 : (shift + (kind === 'full' ? 1 : 0)) % Math.min(3, l.length || 1)]; if (x) used.add(x.id); return x; };
     const st = (k, share, load = 1) => { const s = station(k, o, share, fresh ? .7 : load); if (!ok(s.ex, used)) return null; used.add(s.ex); return { ex: s.ex, slot: 'fin', ...(s.d ? { lo: 1, hi: 1, d: s.d >= .1 ? Math.max(.05, Math.round(s.d * 20) / 20) : Math.max(.01, Math.round(s.d * 200) / 200) } : { lo: s.r, hi: s.r }), ...(s.w && { w: s.w }) }; };
     const [head, ...rest] = PLAN[kind][turn].split(' | '), m = take(head, true), scheme = at(fresh ? MAIN.new[ph] : MAIN[ph], i), [n, lo, hi] = at(SIDE[ph], i), out = [];

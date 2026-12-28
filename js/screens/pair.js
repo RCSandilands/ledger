@@ -19,7 +19,9 @@ export const setPair = (p, pair) => savePlan({ ...clone(p), pair });
 export const sendInvite = p => passOn('joint', p);
 export const sendProgress = p => passOn('progress', p);
 /** The steps of a session, with stations divided when it is done as a pair. */
-export const stepsFor = (p, steps, both) => both && p.pair && P.doubles(p) ? P.shareSteps(steps, p.pair) : steps;
+export const stepsFor = (p, steps, both) => both && (p.pair ? P.doubles(p) : p.prog === 'hyrox') ? P.shareSteps(steps, p.pair || SOLO) : steps;
+/** Training with someone who does not have the plan: an even share of everything. */
+const SOLO = { split: {}, seat: 'a' };
 const heardOn = p => { const t = p.pair.theirs; return !t ? 'Nothing from them yet' : `Heard ${ago(t.on)}`; };
 
 /* ---------- setting it up ---------- */
@@ -76,7 +78,7 @@ export function PairDone({ w }) {
   return html`<section class="card pairc"><h2>${w.with ? `Done with ${n}` : `Let ${n} know`}</h2><p class="mut">${g.both > 1 && w.with ? `That is ${g.both} side by side on this plan. ` : ''}Your update holds the dates, times and distances from this plan only.</p><button class="btn" onClick=${() => sendProgress(p)}><${Icon} n="share" s="20" />Send my update</button><${Toggle} label=${`${n} was there too`} on=${!!w.with} onChange=${tick} /></section>`;
 }
 /** Choosing whether a session is shared. */
-export const Both = ({ p, on, set }) => html`<${Seg} label="Who is doing this?" value=${on} options=${[[true, `With ${p.pair.name}`], [false, 'On my own']]} onChange=${set} />`;
+export const Both = ({ p, on, set }) => html`<${Seg} label="Who is doing this?" value=${on} options=${[[false, 'On my own'], [true, p.pair ? `With ${p.pair.name}` : 'With a partner']]} onChange=${set} />`;
 
 /* ---------- the page ---------- */
 const Missing = () => html`<main><${Head} back="together" title="Not a shared plan" /><p class="pad mut">Open the plan and press “Doing this with someone?” to share it.</p></main>`;
