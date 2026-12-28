@@ -1,7 +1,8 @@
 // Plans that count back from a date in the diary. Every session has its own day, so a missed one is simply let go.
 import { build, options, spares, nameAt, estimate, inWeek, itemAt } from './plan.js';
 import { arrange, layer, canLadder } from './blocks.js';
-import { parts, total, PACES } from './programmes.js';
+import { parts, total, phrase, PACES } from './programmes.js';
+import { farParts, farWords, metresOf } from './far.js';
 import { addDays, daysBetween, weekStart } from './dates.js';
 
 const T = (a, b, c) => ({ new: a, some: b, lots: c });
@@ -130,7 +131,7 @@ export function makeEvent(o, ctx) {
   const lift = k => build({ aim: 'fit', days: 1, level: o.level, mins: 45, weeks, kit: kit.filter(x => x !== 'cardio'), split: [L[k]], easyOn: o.easyOn, never: o.never, lay: (l, q, c) => arrange(l, { ...q, finish: false }, c) }, ctx).days[0];
   const spans = {}; for (let w = 0; w < weeks; w++) { const ph = phaseOf({ prog: e.id, weeks }, w); (spans[ph] ||= { from: w, to: w }).to = w; } const hx = u => ({ name: u ? 'Upper body' : 'Lower body', items: hyroxLift(u, o, spans, weeks, ctx) });
   const days = keys.map(k => k === 'liftA' ? e.id === 'hyrox' ? hx(false) : lift(0) : k === 'liftB' ? e.id === 'hyrox' ? hx(true) : lift(1) : { name: k, items: [] });
-  return { kind: 'event', prog: e.id, name: o.name || e.name, date: o.date, start: o.start, weeks, on7, keys, days, ...(e.id === 'hyrox' && { num: true }), skip: [], level: o.level, kit, mins: 45, aim: 'fit', focus: [], easy, opts: { last: o.last, goal: o.goal, run: o.run, div: o.div, gear: o.gear, t5: o.t5 } };
+  return { kind: 'event', prog: e.id, name: o.name || e.name, date: o.date, start: o.start, weeks, on7, keys, days, ...(e.id === 'hyrox' && { num: true }), skip: [], level: o.level, kit, mins: 45, aim: 'fit', focus: [], easy, opts: { last: o.last, goal: o.goal, run: o.run, div: o.div, gear: o.gear, t5: o.t5, by: o.by } };
 }
 export const dateOf = (p, w, d) => d >= p.keys.length ? p.date : addDays(weekStart(p.start), w * 7 + p.on7[d]);
 /** Everything about one session. */
@@ -138,7 +139,8 @@ export function sess(p, w, d) {
   const e = eventOf(p); if (d >= p.keys.length) return { key: 'race', name: p.name, kind: 'race', mins: 0 };
   const ph = phaseOf(p, w), final = w === p.weeks - 1, ez = p.easy.includes(w); let i = 0; for (let k = 0; k < w; k++) if (phaseOf(p, k) === ph && !p.easy.includes(k)) i++; let key = p.keys[d]; const away = daysBetween(dateOf(p, w, d), p.date);
   if (final && (key === 'long' || key === 'mix' && e.id !== 'hyrox')) key = 'easy'; if (final && key === 'quality' && away < 3) key = 'easy';
-  const nm = NAME[e.sport], run = (name, s, note, sport = e.sport) => ({ key, name, kind: sport, run: s, note, mins: Math.round(total(parts(s)) / 60) });
+  // Hill repeats stay in minutes, as nobody knows how long the hill is.
+  const nm = NAME[e.sport], run = (name, s, note, sport = e.sport) => { const P = sport === 'run' && p.opts?.by === 'km' && name !== 'Hill repeats' && pacesFrom(p.opts.t5 || 1680), segs = P ? farParts(s, P) : parts(s); return { key, name, kind: sport, run: s, segs, say: f => P ? farWords(s, P, f) : phrase(s, f), note, mins: Math.round(total(segs) / 60), ...(P && { km: Math.round(metresOf(segs) / 100) / 10, paces: P }) }; };
   if (/lift/.test(key)) return { key, name: nameAt(p, w, d), kind: 'lift', mins: estimate({ items: p.days[d].items.filter(i => inWeek(i, w)).map(i => itemAt(i, w)) }), note: '' };
   if (key === 'long') { const m = longs(e, p.weeks, p.level, p.opts.last)[w], pick = p.prog === 'marathon' && ph === 'peak' && i % 2 && m > 100; return run(nm[0], pick ? `E${m - 50} S40 E10` : `E${m}`, e.id === 'hike' ? 'Wear the boots and carry the pack you will use on the day. Find hills if you can.' : e.id === 'sportive' || e.id === 'tri' ? 'Easy enough to talk. Practise eating and drinking as you go.' : pick ? 'The steady part is the pace you hope to hold on the day.' : m > 75 ? 'Slow enough to talk. Practise with the food and drink you will use on the day.' : 'Slow enough to talk in sentences.'); }
   if (key === 'quality') { const s = ez ? e.id === 'hike' ? 'W5 (S5 W2)x2 W5' : e.id === 'sportive' ? 'E45' : 'E25' : QUAL[e.id][ph][(w === p.weeks - 1 ? QUAL[e.id][ph].length - 1 : i) % QUAL[e.id][ph].length], sp = e.id === 'tri' ? 'run' : e.sport, hill = e.id === 'ocr' && /W/.test(s); return run(ez && e.id !== 'hike' ? NAME[sp][1] : hill ? 'Hill repeats' : NAME[sp][2], s, hill ? 'Find a hill that takes about as long as the fast part. Run up, walk down.' : e.id === 'hike' ? 'Stairs, a step machine, a steep treadmill or a real hill. Coming down slowly counts too.' : '', sp); }
