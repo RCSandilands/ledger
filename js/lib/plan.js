@@ -98,6 +98,10 @@ export function planSets(p, exMap, w = 0) { const m = {}; for (const d of p.days
 export const setSecs = i => i.d ? i.d * 300 : i.secs || 40;
 export const estimate = d => Math.round(d.items.reduce((a, i) => a + (i.mins || i.sets * (setSecs(i) + (i.pair ? 15 : i.rest || 90)) / 60) + (i.fin ? .3 : 1), 3) / 5) * 5;
 
+/** Sets for the week it is: fewer in an easier one, unless someone chose the number themselves. */
+export const setsIn = (it, easy) => easy && !it.own && !it.mins && !it.wk && !it.role ? Math.max(Math.min(2, it.sets), Math.ceil(it.sets * .6)) : it.sets;
+/** Minutes a session takes in a given week. */
+export const minsIn = (p, w, items) => estimate({ items: items.map(i => ({ ...i, sets: setsIn(i, easyWeek(p, w)) })) });
 /** Easier weeks come every fourth week, or at the end of a shorter plan. */
 export const easyWeek = (p, w) => p.calm?.includes(w) ? true : p.easy ? p.easy.includes(w) || w >= p.weeks - 1 : p.weeks >= 4 && ((w + 1) % 4 === 0 || w + 1 === p.weeks && p.weeks % 4 > 1);
 export const inReserve = (p, w) => easyWeek(p, w) ? 4 : Math.max(1, (p.level === 'new' ? 3 : 3 - (w % 4)));
@@ -111,7 +115,7 @@ export function prescribe(x, it, p, w, sessions = [], mine = new Map(), now) {
   const raw = sessions; sessions = sessions.filter(s => s.sets.length && (it.mins || s.sets.some(q => q.r > 0)));
   if (it.wk) { const v = weekly(it, w); return { sets: v ? Array.from({ length: v[0] }, () => ({ w: 0, r: v[1] })) : [], why: v?.[2] || '' }; }
   if (it.mins) return { sets: [{ w: 0, r: 0, t: it.mins * 60, d: 0 }], why: '' };
-  const easy = easyWeek(p, w), n = easy ? Math.max(Math.min(2, it.sets), Math.ceil(it.sets * .6)) : it.sets;
+  const easy = easyWeek(p, w), n = setsIn(it, easy);
   // Circuits go by distance, time or a set number of reps. The weight is whatever was used last.
   if (it.fin || it.d || it.secs) { const top = it.w ?? (raw.filter(s => s.sets.length && s.top > 0).at(-1)?.top || 0); return { sets: Array.from({ length: n }, () => ({ w: noLoad(x) ? 0 : top, r: it.d || it.secs ? 0 : it.lo, ...(it.d && { d: it.d }), ...(it.secs && { t: it.secs }) })), why: '' }; }
   const step = STEP[x.equip] || 2.5, big = /barbell|machine/.test(x.equip) && /squat|hinge|thrust/.test(it.slot || '') ? step * 2 : step, all = (wt, r) => Array.from({ length: n }, () => ({ w: wt, r }));

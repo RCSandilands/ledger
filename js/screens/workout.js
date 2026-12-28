@@ -103,10 +103,15 @@ const Details = ({ w, live }) => html`<div class="pad"><h2>Workout details</h2>
   <label class="field"><span>Note</span><textarea rows="3" onInput=${e => { w.note = e.target.value; save(live); }}>${w.note || ''}</textarea></label><button class="btn primary" onClick=${() => closeSheet()}>Done</button></div>`;
 
 const none = html`<div class="empty"><h2>No exercises yet</h2><p>Add your first one. Your last session's sets will be filled in, ready to tick.</p></div>`;
+/** One more round of a circuit or superset, or one fewer. A round with a set already ticked stays. */
+function MoreRounds({ w, b, n }) {
+  const lists = b.l.flatMap(e => [e.sets, ...(w.duo && e.mate?.sets.length ? [e.mate.sets] : [])]), what = b.kind === 'circuit' ? 'round' : 'set', can = n > 1 && lists.every(l => l.length < 2 || !l.at(-1).done), add = () => { lists.forEach(l => { if (!l.length) return; const { left, ...q } = l.at(-1); l.push({ ...q, warm: false, done: false }); }); save(true); }, cut = () => { lists.forEach(l => { if (l.length > 1) l.pop(); }); save(true); };
+  return html`<div class="fitrow live"><b class="grow">${many(n, what)}</b><button class="btn sm" disabled=${!can} aria-label=${`One ${what} fewer`} onClick=${cut}>One fewer</button><button class="btn sm" aria-label=${`One more ${what}`} onClick=${add}>One more</button></div>`;
+}
 /** The exercises, under a heading for each block when the workout has blocks. */
 const Entries = ({ w, live }) => {
   if (!w.entries.length) return none; const B = bandsOf(w.entries, e => e.main), show = live && B.some(b => b.kind !== 'single'), seen = inView(w, !live || w.duo || S.profile.wkAll), one = e => html`<${seen.has(e.id) ? Entry : Folded} key=${e.id} w=${w} e=${e} n=${w.entries.indexOf(e)} live=${live} banded=${show} />`;
-  return show ? B.map(b => { const open = b.l[0].sets.filter(s => !s.warm), [t, s] = sayBlock(b, open.length), n = Math.min(...b.l.map(e => e.sets.filter(q => q.done && !q.warm).length)); return html`<section class=${'wblk k-' + b.kind} key=${b.l[0].id}><${Band} kind=${b.kind} t=${t} s=${s} right=${b.kind === 'circuit' && open.length > 1 && (n < open.length ? `Round ${n + 1}` : 'Done')} />${b.l.map(one)}</section>`; }) : w.entries.map(one);
+  return show ? B.map(b => { const open = b.l[0].sets.filter(s => !s.warm), [t, s] = sayBlock(b, open.length), n = Math.min(...b.l.map(e => e.sets.filter(q => q.done && !q.warm).length)); return html`<section class=${'wblk k-' + b.kind} key=${b.l[0].id}><${Band} kind=${b.kind} t=${t} s=${s} right=${b.kind === 'circuit' && open.length > 1 && (n < open.length ? `Round ${n + 1}` : 'Done')} />${b.l.map(one)}${b.l.length > 1 && html`<${MoreRounds} w=${w} b=${b} n=${open.length} />`}</section>`; }) : w.entries.map(one);
 };
 /** Swaps one exercise for another mid-workout. Sets already done stay with the one they were done on. */
 function swapEntry(w, e, id, live) {

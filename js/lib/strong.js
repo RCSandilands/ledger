@@ -2,6 +2,7 @@
 // Two versions of each session take turns, and the exercises change from phase to phase.
 import { options, spares, canDo, estimate } from './plan.js';
 import { canLadder } from './blocks.js';
+import { fitItems } from './fit.js';
 
 /* Main lifts through each phase, one entry a week. A list of reps climbs in weight; [sets, reps] stays the same throughout. */
 const MAIN = {
@@ -33,6 +34,8 @@ const SPARE = [['stationary bike', { d: .5 }], ['mountain climber', { lo: 24, hi
 export function strength(weeks, o, ctx, station) {
   const kit = [...new Set([...o.kit, 'cardio'])], by = new Map(ctx.exercises.map(x => [x.id, x])), fresh = o.level === 'new', easy = o.easyOn || [], never = o.never || [], memo = {};
   const choices = slot => memo[slot] ||= options(slot, { ...ctx, kit, level: o.level, easyOn: easy, never }), ok = (id, used) => by.has(id) && !used.has(id) && !never.includes(id) && spares(by.get(id), easy), seen = {};
+  // A length or a number of rounds chosen for every strength day. The last weeks are only ever made shorter.
+  const suit = (l, ph) => { if (!o.len && !o.rounds) return l; const was = estimate({ items: l }), end = ph === 'taper'; return fitItems(l, { mins: o.len && (!end || o.len < was) ? o.len : 0, rounds: end ? 0 : o.rounds }, { drop: true }).filter(Boolean); };
   const byWeek = weeks.map(({ ph, i, kind }) => {
     if (!kind) return []; const turn = (seen[kind] = (seen[kind] ?? -1) + 1) % 2, used = new Set(), shift = ph === 'build' ? 1 : 0;
     if (kind === 'core') { const l = CORE[turn].filter(([id]) => ok(id, used)); return l.map(([ex, r, secs], j) => ({ ex, slot: 'fin', sets: 2, rest: 30, fin: true, ...(secs ? { lo: 1, hi: 1, secs: secs + (/plank|hold/.test(ex) ? Math.min(i, 3) * 5 : 0) } : { lo: r, hi: r }), ...(j < l.length - 1 && { pair: true }) })); }
@@ -52,9 +55,9 @@ export function strength(weeks, o, ctx, station) {
         let x = null; if (typeof what === 'number') x = st(what, v * k); else if (what === 'run') { const id = o.in ? 'running (treadmill)' : 'running (outdoor)'; if (ok(id, used)) { used.add(id); x = { ex: id, slot: 'fin', lo: 1, hi: 1, d: Math.max(.2, Math.round(v * k * 20) / 20) }; } } else if (ok(what, used) && canDo(by.get(what), kit)) { used.add(what); x = { ex: what, slot: 'fin', ...(secs ? { lo: 1, hi: 1, secs: Math.round((secs + i * 5) / 5) * 5 } : { lo: v, hi: v }) }; }
         if (!x) { const alt = SPARE.find(([id]) => ok(id, used) && canDo(by.get(id), kit)); if (alt) { used.add(alt[0]); x = { ex: alt[0], slot: 'fin', lo: 1, hi: 1, ...alt[1] }; } } if (x) parts.push(x);
       }
-      let n = rounds; const with_ = n => [...out, ...tie(parts.map(x => ({ ...x, sets: n, rest: 90, fin: true })))]; while (n > 2 && estimate({ items: with_(n) }) > 70) n--; return with_(n);
+      let n = rounds; const with_ = n => [...out, ...tie(parts.map(x => ({ ...x, sets: n, rest: 90, fin: true })))]; while (n > 2 && estimate({ items: with_(n) }) > 70) n--; return suit(with_(n), ph);
     }
-    return out;
+    return suit(out, ph);
   });
   const out = [], long = Math.max(0, ...byWeek.map(l => l.length));
   // g ties together the weeks that ask for the same reps, so a lift goes up from the last time it was done that way.
