@@ -11,7 +11,7 @@ import { doses, bedtime } from './caffeine.js';
 import { progress } from './plan.js';
 import { shopping } from './eat.js';
 import { weekSpend, pounds } from './cost.js';
-import { standing } from './guide.js';
+import { facing } from './guide.js';
 const r1 = v => Math.round(v * 10) / 10, some = o => { const q = Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length))); return Object.keys(q).length ? q : null; };
 const last = (l, n) => l.slice(-n).map(x => r1(x.v));
 /** Everything they need, as plain figures. o: { title, target, accent, light, muscles } */
@@ -46,11 +46,11 @@ export function more(S, now, o) {
     const people = e.opts?.people || 1, picks = (e.picks || []).filter(x => B?.map.has(x.r)), l = [...(e.extra || []).map(x => ({ k: '+' + x, name: x, amount: '' })), ...(B ? shopping([...(e.days || []), picks.map(x => ({ r: x.r, x: x.x / people }))], B.recipes, B.ing, B.aisles, { people }).groups.flatMap(q => q.rows) : [])].map(x => ({ k: x.k, name: x.name, amount: x.amount, got: !!e.ticks?.[x.k] }));
     if (l.length) out.shop = { n: l.length, got: l.filter(x => x.got).length, items: l.sort((a, z) => a.got - z.got).slice(0, 14) };
   }
-  const w = S.active; if (w && !w.duo && o.name) { const st = standing(w), n = st.now, s = n && (n.k === 'warm' ? n.p : n.e.sets[n.i]); if (st.list.length) out.live = { title: w.title || 'Workout', ex: n ? o.name(n.k === 'warm' ? n.p.ex : n.e.ex) : 'All done', set: n?.no || 1, of: n?.of || 1, what: n ? n.k === 'warm' ? 'Warm-up' : o.say(s) : '', next: st.next ? o.name(st.next.k === 'warm' ? st.next.p.ex : st.next.e.ex) : '', rest: S.rest && !S.rest.hold && S.rest.end > Date.now() ? S.rest.end : 0, done: !n }; }
+  const w = S.active; if (w && !w.duo && o.name) { const st = facing(w), n = st.now, s = n && (n.k === 'warm' ? n.p : n.e.sets[n.i]); if (st.list.length) out.live = { title: w.title || 'Workout', ex: n ? o.name(n.k === 'warm' ? n.p.ex : n.e.ex) : 'All done', set: n?.no || 1, of: n?.of || 1, what: n ? n.k === 'warm' ? 'Warm-up' : o.say(s) : '', next: st.next ? o.name(st.next.k === 'warm' ? st.next.p.ex : st.next.e.ex) : '', rest: S.rest && !S.rest.hold && S.rest.end > Date.now() ? S.rest.end : 0, done: !n }; }
   return out;
 }
 /** Works out what taps on widgets add up to. Anything odd is left out. Gives { water: Map(date, ml), ticks: [[date, id, on]], shop: [[key, on]], sets: how many were finished on the watch }. A set pressed before `since`, when this workout began, belongs to an older one. */
 export function taps(list, now, since = 0) {
-  const water = new Map(), ticks = [], shop = []; let sets = 0; for (const x of Array.isArray(list) ? list : []) { const d = String(x?.date || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > now || d < addDays(now, -14)) continue; if (x.k === 'water' && Number.isFinite(x.ml) && x.ml && Math.abs(x.ml) <= 2000) water.set(d, (water.get(d) || 0) + Math.round(x.ml)); else if (x.k === 'habit' && Object.hasOwn(DAILY, x.id)) ticks.push([d, x.id, !!x.on]); else if (x.k === 'shop' && typeof x.id === 'string' && x.id.length < 80) shop.push([x.id, !!x.on]); else if (x.k === 'set' && d === now && !(x.at < since)) sets++; }
-  return { water, ticks, shop, sets };
+  const water = new Map(), ticks = [], shop = [], moves = []; let sets = 0; for (const x of Array.isArray(list) ? list : []) { const d = String(x?.date || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > now || d < addDays(now, -14)) continue; if (x.k === 'water' && Number.isFinite(x.ml) && x.ml && Math.abs(x.ml) <= 2000) water.set(d, (water.get(d) || 0) + Math.round(x.ml)); else if (x.k === 'habit' && Object.hasOwn(DAILY, x.id)) ticks.push([d, x.id, !!x.on]); else if (x.k === 'shop' && typeof x.id === 'string' && x.id.length < 80) shop.push([x.id, !!x.on]); else if (x.k === 'set' && d === now && !(x.at < since)) { sets++; moves.push('set'); } else if (x.k === 'rest' && d === now && !(x.at < since)) moves.push(Math.max(0, Math.min(120, Math.round(+x.add || 0)))); }
+  return { water, ticks, shop, sets, moves };
 }

@@ -83,7 +83,6 @@ class MainActivity : ComponentActivity() {
     private var giving: String? = null
     private var saving: Pair<String, ByteArray>? = null
     private var voice: TextToSpeech? = null
-    @Volatile private var restEnd = 0L
     @Volatile private var arrived = ""
     /** What came through the Share button and has not been taken yet. */
     @Volatile private var sent = ""
@@ -248,8 +247,8 @@ class MainActivity : ComponentActivity() {
 
     /** Still listens when it is out of sight, as the phone is often in a pocket while the watch is used. */
     private val hear: () -> Unit = { runOnUiThread { js("globalThis.ledgerTapped&&ledgerTapped()") } }
-    override fun onStart() { super.onStart(); Alerts.restOff(this); if (gone) recreate() }
-    override fun onStop() { super.onStop(); cool(); if (restEnd > 0) Alerts.rest(this, restEnd) }
+    override fun onStart() { super.onStart(); Alerts.off(this); if (gone) recreate() }
+    override fun onStop() { super.onStop(); cool(); if (!isFinishing) Alerts.training(this) }
 
     override fun onDestroy() { if (Widgets.heard === hear) Widgets.heard = null; if (wearing) strap.stop(); voice?.shutdown(); if (!gone) web.destroy(); super.onDestroy() }
 
@@ -357,7 +356,9 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun watch(id: String) { answer(id, "Ledger could not check for a watch.") { Watch.state(applicationContext).toString() } }
         /** Asks the home screen to add a widget. False if it does not take them this way. */
         @JavascriptInterface fun pinWidget(kind: String): Boolean = runCatching { Widgets.pin(applicationContext, kind) }.getOrDefault(false)
-        @JavascriptInterface fun rest(end: String) { restEnd = end.toLongOrNull() ?: 0; runOnUiThread { if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) { Alerts.restOff(this@MainActivity); if (restEnd > 0) Alerts.rest(this@MainActivity, restEnd) } } }
+        /** The workout that is open, or nothing. It shows outside Ledger whenever the pages are out of sight. */
+        @JavascriptInterface fun work(json: String) = runOnUiThread { if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) Alerts.work(applicationContext, json) else Alerts.heard(applicationContext, json) }
+        @JavascriptInterface fun canNote(): Boolean = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
         /** Something sent with the phone's Share button, given once: {kind: 'image', type, b64} or {kind: 'text', text}. */
         @JavascriptInterface fun shared(): String = sent.also { sent = "" }
         /** One public web page, as {url, html}. Every address it is sent on to is checked first. */

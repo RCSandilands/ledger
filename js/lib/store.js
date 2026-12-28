@@ -3,7 +3,7 @@ import { trace, clear as clearBeat } from './beat.js';
 import { library, makeExercise, exerciseId, LIB_VERSION } from './muscles.js';
 import { buildIndex, working } from './stats.js';
 import { today } from './dates.js';
-import { native } from './native.js';
+
 import { dropAll } from './photos.js';
 import { demo } from './demo.js';
 
@@ -120,7 +120,7 @@ export async function applyMerge(from, to, res) {
 /* The workout being logged now */
 export const persistActive = () => { emit(); setKv('active', S.active); };
 /** Stops the clock on the open workout, or starts it again. Time stopped is not counted. */
-export function holdWorkout() { const a = S.active; if (!a) return; if (a.held) { a.start += Date.now() - a.held; delete a.held; } else { a.held = Date.now(); if (S.rest) setRest(null); } persistActive(); }
+export function holdWorkout() { const a = S.active; if (!a) return; if (a.held) { const by = Date.now() - a.held; a.start += by; a.entries.forEach(e => e.sets.forEach(s => { if (s.at) s.at += by; })); delete a.held; } else { a.held = Date.now(); if (S.rest) setRest(null); } persistActive(); }
 const timed = x => x?.category === 'Cardio' && !/burpee|climber|jumping jack/.test(x.id);
 /** Sets to show for an exercise before anything is logged: the same as last time. */
 export function planned(exId, count, reps) {
@@ -137,20 +137,20 @@ export function startWorkout(entries = [], name = '', extra = {}) {
   S.active = { id: uid(), date: today(), start: Date.now(), end: null, name, note: '', src: 'ledger', entries, ...extra }; persistActive();
 }
 export function finishWorkout() {
-  const w = clean({ ...S.active, end: S.active.held || Date.now() }); S.active = null; S.rest = null; native?.rest?.(0);
+  const w = clean({ ...S.active, end: S.active.held || Date.now() }); S.active = null; S.rest = null;
   setKv('active', null); setKv('rest', null);
   if (w.entries.length) { S.profile.sinceBackup = (S.profile.sinceBackup || 0) + 1; setKv('profile', S.profile); saveWorkout(w); return w; }
   emit(); return null;
 }
-export function discardActive() { S.active = null; S.rest = null; native?.rest?.(0); setKv('active', null); setKv('rest', null); emit(); }
+export function discardActive() { S.active = null; S.rest = null; setKv('active', null); setKv('rest', null); emit(); }
 /** Drops sets that were never ticked, and exercises left with none. */
 export function clean(w) {
-  const c = clone(w); if (c.duo?.name && c.entries.some(e => e.mate?.sets?.some(s => s.done))) c.with = c.duo.name; delete c.duo; delete c.prep; delete c.held; delete c.guide; delete c.passed;
-  c.entries = c.entries.map(({ goal, why, mate, main, fin, rest, each, rows, ...e }) => ({ ...e, sets: e.sets.filter(s => s.done).map(({ done, ...s }) => s) })).filter(e => e.sets.length);
+  const c = clone(w); if (c.duo?.name && c.entries.some(e => e.mate?.sets?.some(s => s.done))) c.with = c.duo.name; delete c.duo; delete c.prep; delete c.held; delete c.guide; delete c.passed; delete c.open; delete c.last;
+  c.entries = c.entries.map(({ goal, why, mate, main, fin, rest, each, rows, ...e }) => ({ ...e, sets: e.sets.filter(s => s.done).map(({ done, at, ...s }) => s) })).filter(e => e.sets.length);
   return c;
 }
 export const toDraft = w => { const c = clone(w); c.entries.forEach(e => { e.id ||= uid(); e.sets.forEach(s => s.done = true); }); return c; };
-export function setRest(r) { S.rest = r; native?.rest?.(r && !r.hold && S.profile?.remind?.rest ? r.end : 0); setKv('rest', r); emit(); }
+export function setRest(r) { S.rest = r; setKv('rest', r); emit(); }
 export const topSets = w => w.entries.map(e => ({ e, x: ex(e.ex), n: working(e).length }));
 
 /* Lists that save themselves: own foods, saved meals, training plans */

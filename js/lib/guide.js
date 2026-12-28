@@ -13,6 +13,11 @@ export function steps(w) {
 }
 /** What to do now, and what follows it. Both are null at the end. */
 export function standing(w) { const l = steps(w), open = l.filter(s => !s.done && !s.passed); return { list: l, now: open[0] || null, next: open[1] || null, n: l.filter(s => s.done || s.passed).length, passed: l.filter(s => s.passed).length }; }
+/** The same, but led by the exercise someone has open on the workout page, which need not be the first one left. */
+export function facing(w) {
+  const st = standing(w), e = !w.guide && w.open && w.entries.find(q => q.id === w.open); if (!e) return st; const run = chain(w.entries, w.entries.indexOf(e)), left = st.list.filter(s => !s.done), at = left.findIndex(s => s.k === 'set' && run.some(q => q.id === s.e.id));
+  return at < 0 ? st : { ...st, now: left[at], next: left[at + 1] || left.find(s => s.k === 'set' && s !== left[at]) || null };
+}
 /** The step before this one, to go back to. */
 export function before(w) { const { list, now } = standing(w), at = now ? list.findIndex(s => keyOf(s) === keyOf(now)) : list.length; for (let i = at - 1; i >= 0; i--) if (list[i].done || list[i].passed) return list[i]; return null; }
 export const placeText = s => s.k === 'warm' ? 'Warm-up' : `${s.warm ? 'Warm-up set' : s.run.length > 1 ? s.run.length > 2 ? 'Circuit, round' : 'Superset, round' : 'Set'} ${s.no} of ${s.of}`;

@@ -174,7 +174,7 @@ class Taps(raw: String?) {
     fun add(t: JSONObject): Boolean {
         val k = t.optString("k"); val u = t.optString("u"); if (u.isNotEmpty() && u in seen) return false
         if (u.isNotEmpty()) { seen += u; while (seen.size > 60) seen.removeAt(0) }
-        if (!(k == "water" && t.optInt("ml").let { it != 0 && it in -5000..5000 } || (k == "habit" || k == "shop") && t.optString("id").isNotEmpty() || k == "set") || t.optString("date").isEmpty()) return false
+        if (!(k == "water" && t.optInt("ml").let { it != 0 && it in -5000..5000 } || (k == "habit" || k == "shop") && t.optString("id").isNotEmpty() || k == "set" || k == "rest" && t.optInt("add") in 0..120) || t.optString("date").isEmpty()) return false
         wait += t; while (wait.size > 500) wait.removeAt(0)
         return true
     }
@@ -188,6 +188,8 @@ class Taps(raw: String?) {
         fun water(ml: Int, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "water").put("ml", ml).put("at", at).put("date", date.toString())
         fun habit(id: String, on: Boolean, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "habit").put("id", id).put("on", on).put("at", at).put("date", date.toString())
         fun shop(id: String, on: Boolean, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = habit(id, on, at, date).put("k", "shop")
+        /** The rest is over early, or lasts this many seconds longer. */
+        fun rest(add: Int, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "rest").put("add", add).put("at", at).put("date", date.toString())
         /** The set that is being done now is finished. */
         fun set(at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "set").put("at", at).put("date", date.toString())
     }

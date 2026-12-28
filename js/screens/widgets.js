@@ -6,9 +6,9 @@ import { today, addDays } from '../lib/dates.js';
 import { widgets, taps } from '../lib/widget.js';
 import { muscleSets, setText } from '../lib/stats.js';
 import { recipeBook } from '../lib/foods.js';
-import { standing } from '../lib/guide.js';
+import { facing } from '../lib/guide.js';
 import { tick } from './workout.js';
-import { persistActive } from '../lib/store.js';
+import { persistActive, setRest } from '../lib/store.js';
 import { WatchHelp } from './howto.js';
 import { MUSCLES } from '../lib/muscles.js';
 import { targetFor } from './daytarget.js';
@@ -26,10 +26,10 @@ export async function widgetText() {
 /** Brings in water and habits tapped while Ledger was closed. */
 export function takeTaps() {
   if (!native?.pending || !S.ready || !S.profile) return false; let l; try { l = JSON.parse(native.pending() || '[]'); } catch { return false; } if (!l.length) return false;
-  const { water, ticks, shop, sets } = taps(l, today(), S.active?.start); for (const [d, ml] of water) setDay(d, { water: Math.max(0, (S.days[d]?.water || 0) + ml) });
+  const { water, ticks, shop, moves } = taps(l, today(), S.active?.start); for (const [d, ml] of water) setDay(d, { water: Math.max(0, (S.days[d]?.water || 0) + ml) });
   if (shop.length && S.eat) { const t = { ...S.eat.ticks }; for (const [k, on] of shop) if (on) t[k] = 1; else delete t[k]; saveEat({ ...S.eat, ticks: t }); }
-  // Sets finished on the watch. Whatever is next in the workout on the phone is the one it was showing.
-  for (let i = 0; i < Math.min(sets, 6) && S.active && !S.active.duo; i++) { const n = standing(S.active).now; if (!n) break; if (n.k === 'warm') { n.p.done = true; persistActive(); } else tick(n.e, n.i, true); }
+  // Sets finished on the watch or the lock screen, and the rest between them, in the order they were tapped. Whatever is next in the workout is the one they were showing.
+  for (const m of moves.slice(0, 12)) { if (!S.active || S.active.duo) break; if (m !== 'set') { const r = S.rest; if (r) setRest(m && r.end > Date.now() ? { ...r, end: r.end + m * 1000, total: r.total + m } : null); continue; } const n = facing(S.active).now; if (!n) break; if (n.k === 'warm') { n.p.done = true; persistActive(); } else tick(n.e, n.i, true); }
   const r = S.profile.challenge; if (r && ticks.length) { const all = { ...r.ticks }; for (const [d, h, on] of ticks) all[d] = { ...all[d], [h]: on }; saveProfile({ challenge: { ...r, ticks: all } }); }
   return true;
 }

@@ -20,7 +20,7 @@ export function whose(w) {
 export const restLeft = (w, who, rest, now) => { const t = w.duo.last?.[who]; return t ? Math.max(0, Math.ceil(rest - (now - t) / 1000)) : 0; };
 /** Splits a finished session: the other person's workout, or null if they ticked nothing. */
 export function theirs(w, id, now) {
-  const entries = w.entries.map(e => ({ ex: e.ex, sets: (e.mate?.sets || []).filter(s => s.done).map(({ done, left, ...s }) => ({ ...s, ...(left != null && { left }) })) })).filter(e => e.sets.length);
+  const entries = w.entries.map(e => ({ ex: e.ex, sets: (e.mate?.sets || []).filter(s => s.done).map(({ done, left, at, ...s }) => ({ ...s, ...(left != null && { left }) })) })).filter(e => e.sets.length);
   return entries.length ? { id, date: w.date, start: w.start, end: now, name: w.name || '', entries } : null;
 }
 /** The person trained with, by name. Someone new starts with no weights; sessions still to be sent are never dropped. */

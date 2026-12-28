@@ -1,6 +1,7 @@
 package app.ledger.fitness
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -8,15 +9,20 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * Reminders and the rest countdown, and what the pages say for the widgets. The pages work out what to say and when, and leave it here.
+ * Reminders, the workout outside Ledger, and what the pages say for the widgets. The pages work out what to say and when, and leave it here.
  * Only the next reminder is ever set with the phone, and each one sets the one after it.
  */
 object Alerts {
     private const val REST = 1
+    private const val WORK = 4
     private const val NOTE = 2
     private fun store(c: Context) = c.getSharedPreferences("alerts", Context.MODE_PRIVATE)
     private fun manager(c: Context) = c.getSystemService(NotificationManager::class.java)
@@ -24,9 +30,10 @@ object Alerts {
     fun channels(c: Context) = manager(c).createNotificationChannels(listOf(
         NotificationChannel("remind", "Reminders", NotificationManager.IMPORTANCE_DEFAULT),
         NotificationChannel("track", "Recording a run or ride", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
-        NotificationChannel("rest", "Rest countdown", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
+        // Silent, but not marked as low, as many phones leave those off the lock screen.
+        NotificationChannel("workout", "Workout timer", NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false); setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC },
         NotificationChannel("restend", "Rest is over", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true); vibrationPattern = longArrayOf(0, 300, 150, 300); setShowBadge(false) },
-    ))
+    )).also { manager(c).deleteNotificationChannel("rest") }
 
     private fun open(c: Context, to: String, code: Int) = PendingIntent.getActivity(c, code, Intent(c, MainActivity::class.java).putExtra("to", to).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     private fun alarm(c: Context, what: String, code: Int) = PendingIntent.getBroadcast(c, code, Intent(c, AlertReceiver::class.java).setAction(what), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -54,14 +61,49 @@ object Alerts {
         store(c).edit().putLong("shown", now).apply(); next(c)
     }
 
-    /** The countdown while Ledger is in the background. The phone draws the seconds itself. */
-    fun rest(c: Context, end: Long) {
-        if (end <= System.currentTimeMillis() + 1000) return
-        show(c, REST, null, NotificationCompat.Builder(c, "rest").setContentTitle("Resting").setContentText("Next set when this reaches zero").setWhen(end).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setOngoing(true).setSilent(true).setContentIntent(open(c, "workout", REST)))
-        set(c, end, alarm(c, "rest", REST))
+    /** The workout that is open, as the pages last described it. Kept, so the alarm at the end of a rest can say what is next even if they have gone. */
+    fun work(c: Context, json: String) = store(c).edit().run { if (json.isEmpty()) remove("work") else putString("work", json) }.apply()
+    /** The pages have something new to say while they are out of sight. If a countdown has just reached nought they may notice before the alarm does, and it should still be announced. */
+    fun heard(c: Context, json: String) {
+        val was = work(c); val now = System.currentTimeMillis(); val end = maxOf(was?.optLong("rest") ?: 0, was?.optLong("hold") ?: 0); work(c, json)
+        if (end in 1..now && json.isNotEmpty()) over(c, was!!.optLong("hold") > 0, was.optString("what")); training(c)
     }
-    fun restOver(c: Context) { manager(c).cancel(REST); show(c, REST, null, NotificationCompat.Builder(c, "restend").setContentTitle("Rest is over").setContentText("Time for your next set").setCategory(NotificationCompat.CATEGORY_ALARM).setAutoCancel(true).setTimeoutAfter(120_000).setContentIntent(open(c, "workout", REST))) }
-    fun restOff(c: Context) { c.getSystemService(AlarmManager::class.java).cancel(alarm(c, "rest", REST)); manager(c).cancel(REST) }
+    private fun work(c: Context): JSONObject? = store(c).getString("work", null)?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { System.currentTimeMillis() - it.optLong("start") < 8 * 3_600_000L }
+
+    /** The workout outside Ledger: the clock or the rest countdown, the set that is next, and buttons for both. The phone moves the seconds by itself. */
+    fun training(c: Context, note: String = "") {
+        val w = work(c) ?: return off(c); val now = System.currentTimeMillis(); val rest = w.optLong("rest"); val hold = w.optLong("hold"); val held = w.optLong("held"); val resting = rest > now + 1000; val holding = hold > now + 1000
+        val name = w.optString("t"); val set = w.optString("s"); val n = w.optInt("n"); val of = w.optInt("of"); val done = w.optBoolean("done")
+        // Folded up there is room for two short lines, so they are the exercise and the set. How far along it is shows when opened.
+        val say = note.ifEmpty { when { holding -> "Hold until the time is up"; resting -> "Rest, then ${set.replaceFirstChar { it.lowercase() }}"; held > 0 -> "Paused. $set"; else -> set } }
+        val b = NotificationCompat.Builder(c, "workout").setContentTitle(if (holding) w.optString("what") else name).setContentText(say).setStyle(NotificationCompat.BigTextStyle().bigText("$say\n$n of $of sets done"))
+            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setCategory(NotificationCompat.CATEGORY_WORKOUT).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setPriority(NotificationCompat.PRIORITY_DEFAULT).setTimeoutAfter(4 * 3_600_000L)
+            .setContentIntent(open(c, w.optString("to").takeIf { Glimpse.ROUTE.matches(it) } ?: "workout", WORK)).addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+        when { resting || holding -> b.setWhen(if (holding) hold else rest).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true); held > 0 -> b.setShowWhen(false); else -> b.setWhen(w.optLong("start")).setShowWhen(true).setUsesChronometer(true) }
+        if (note.isEmpty() && !holding) { if (resting) b.addAction(0, "Skip rest", tap(c, "skip")).addAction(0, "+30 seconds", tap(c, "more")) else if (!done && held == 0L) b.addAction(0, "Set done", tap(c, "set")) }
+        show(c, WORK, null, b)
+        if (resting || holding) set(c, if (holding) hold else rest, alarm(c, "rest", REST)) else c.getSystemService(AlarmManager::class.java).cancel(alarm(c, "rest", REST))
+    }
+    private fun tap(c: Context, what: String) = PendingIntent.getBroadcast(c, 5, Intent(c, AlertReceiver::class.java).setAction("work.$what").addFlags(Intent.FLAG_RECEIVER_FOREGROUND), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    /** The rest has run out while Ledger was out of sight. */
+    fun restOver(c: Context) {
+        val w = work(c) ?: return; val held = w.optLong("hold") > 0
+        work(c, w.put("rest", 0).put("hold", 0).toString()); over(c, held, w.optString("what")); training(c)
+    }
+    private fun over(c: Context, held: Boolean, what: String) {
+        val w = work(c) ?: return
+        show(c, REST, null, NotificationCompat.Builder(c, "restend").setContentTitle(if (held) "Time" else "Rest is over").setContentText(if (held) "$what is done" else "${w.optString("t")}. ${w.optString("s")}").setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true).setTimeoutAfter(20_000).setContentIntent(open(c, "workout", REST)))
+    }
+    /** Ledger is on the screen again, or the workout has ended. */
+    fun off(c: Context) { c.getSystemService(AlarmManager::class.java).cancel(alarm(c, "rest", REST)); manager(c).cancel(REST); manager(c).cancel(WORK) }
+
+    /** A button on the workout notification. The pages do the logging, so they are asked first; the rest itself can be changed here and now. */
+    fun pressed(c: Context, what: String) {
+        val w = work(c) ?: return off(c)
+        when (what) { "skip" -> { Store.tap(c, Taps.rest(0)); work(c, w.put("rest", 0).toString()) }; "more" -> { Store.tap(c, Taps.rest(30)); work(c, w.put("rest", w.optLong("rest") + 30_000).toString()) }; "set" -> Store.tap(c, Taps.set()); else -> return }
+        manager(c).cancel(REST); val pages = Widgets.heard
+        training(c, if (what == "set" && pages == null) "Set noted. Open Ledger for the next one" else ""); pages?.invoke()
+    }
 
     fun glance(c: Context, json: String) { Store.said(c, json); Widgets.redraw(c); Watch.send(c) }
 }
@@ -69,6 +111,9 @@ object Alerts {
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         Alerts.channels(c)
+        val a = i.action.orEmpty()
+        // The pages answer in a moment, so stay up until they have.
+        if (a.startsWith("work.")) { Alerts.pressed(c, a.removePrefix("work.")); val p = goAsync(); Handler(Looper.getMainLooper()).postDelayed({ p.finish() }, 3000); return }
         when (i.action) { "remind" -> Alerts.due(c); "rest" -> Alerts.restOver(c); Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> { Alerts.next(c); Widgets.redraw(c) } }
     }
 }

@@ -46,7 +46,9 @@ export const native = N && !demo ? {
   askNotify: () => call('askNotify').then(v => v === 'true'),
   remind: N.remind ? l => N.remind(l) : null, glance: l => N.glance?.(l),
   /** Widgets and the watch. */
-  pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null, rest: N.rest ? end => N.rest(String(end)) : null,
+  pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null, 
+  /** The open workout, for the lock screen: what is next and when the rest ends. null takes it away. */
+  work: N.work ? o => N.work(o ? JSON.stringify(o) : '') : null, canNote: N.canNote ? () => N.canNote() : null,
 } : null;
 // A web view has no screen lock or speech of its own, so the app stands in for both.
 if (N) {

@@ -14,7 +14,7 @@ export const FULL = [
   ['Today', 'today', '.gobar', 'One bar for everything', 'Type “bench” or “dark mode” and it finds the page. It takes whole sentences too, so press the microphone on your keyboard and just talk.'],
   ['Today', 'search', '.trys', 'Say it, or ask it', '“Slept 7 hours and ran 5k” saves both. “How far did I run last month?” gets a figure, a chart and what to ask next. Tap an example to try it.'],
   ['Train', 'train', '.evnext, .card', 'Your next session', 'Whatever plan you follow, the next session waits here with the weights worked out. This one is for a Hyrox race.'],
-  ['Train', 'workout', '.ent', 'Logging a workout', 'Tap a set when you finish it. Your rest counts down by itself, and the arrows swap an exercise if the kit is taken. Prefer to be led? Choose Guide me through it.', 'lift'],
+  ['Train', 'workout', '.ent', 'Logging a workout', 'Set the weight and reps, then log it with one tap. Your rest counts down by itself and the next exercise opens when you finish. Add, reorder, or see how it is going from the bar at the bottom.', 'lift'],
   ['Train', 'exercise/barbell%20squat', '.demo', 'See how each move is done', 'More than 300 exercises move like this, with pointers on form. Drag the figure to turn it.'],
   ['Train', 'quick', null, 'No plan today?', 'Say how long you have and what kit is around. Ledger builds a session from whatever is rested.'],
   ['Train', 'programmes', null, 'Programmes and events', 'Strength, muscle, running, kettlebells and more, plus countdown plans for races and big days out.'],
@@ -46,7 +46,7 @@ export const FULL = [
 export const SHORT = [
   ['Today', 'today', null, 'Have a look round', 'This is the real app with a made-up log. Tap, scroll and try whatever you like. None of it is saved, and nothing of yours is touched.'],
   ['Train', 'train', '.evnext, .card', 'Your next session', 'Whatever plan you follow, the next session waits here with the weights worked out.'],
-  ['Train', 'workout', '.ent', 'Logging a workout', 'Tap a set when you finish it. Your rest counts down by itself, and you can swap an exercise if the kit is taken.', 'lift'],
+  ['Train', 'workout', '.ent', 'Logging a workout', 'Set the weight and reps, then log it with one tap. Your rest counts down by itself, and you can add or swap exercises from the bar at the bottom.', 'lift'],
   ['Food', 'food', '.logbar', 'Your food diary', 'Type what you ate, scan a barcode or search. If numbers do not suit you, calories can be switched off.'],
   ['Today', 'today', '.gobar', 'Find, log or ask from here', 'Type or say “slept 7 hours”, “bench 80 for 5” or “how far did I run last month?”. The rest of Ledger explains itself the first time you open each page.'],
 ];
