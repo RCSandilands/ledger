@@ -1,6 +1,7 @@
-import { html, render, useStore, useRoute, useEffect, SheetHost, ToastHost, Icon, toast, go } from './ui/kit.js';
-import { follow as watchNew, useUpdate } from './lib/fresh.js';
-import { S, init, subscribe } from './lib/store.js';
+import { html, render, useStore, useRoute, useState, useEffect, SheetHost, ToastHost, Icon, toast, go } from './ui/kit.js';
+import { follow as watchNew, useUpdate, canUpdate } from './lib/fresh.js';
+import { VERSION } from './lib/news.js';
+import { S, init, subscribe, saveProfile } from './lib/store.js';
 import { accentIs } from './ui/tint.js';
 import { Today } from './screens/today.js';
 import { demo } from './lib/demo.js';
@@ -86,13 +87,17 @@ function App() {
   if (!p || p.setup != null) return html`<${Welcome} /><${SheetHost} /><${ToastHost} />`;
   const live = a === 'workout' && !rest[0], solo = live || a === 'guided' || a === 'edit' || a === 'done' || a === 'year' || a === 'month' || a === 'calm' || a === 'cook' || a === 'running' || (a === 'record' && S.gps && !S.gps.guide) || a === 'racing' || a === 'recovering' || a === 'live', view = (PAGES[a] || PAGES.today)(...rest);
   const on = OWN[a] || a;
-  return html`<${Watch} /><${RunWatch} /><${ClassWatch} /><${BeatWatch} /><${GpsWatch} /><${GoalWatch} />${view}${!solo && html`<div class="dock"><${MiniBar} /><${RunBar} /><${RecBar} /><${RaceBar} /><${ClassBar} />${demo ? html`<${TourCard} key="tour" r=${r} />` : html`<${FirstTime} key=${'first-' + a} a=${a} />`}<nav aria-label="Main">${TABS.map(([k, t, i]) => html`<a href=${'#/' + k} aria-current=${on === k ? 'page' : undefined} onClick=${e => { if (r === k) { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } }}><${Icon} n=${i} /><span>${t}</span></a>`)}</nav></div>`}${solo && demo && html`<div class="dock"><${TourCard} key="tour" r=${r} /></div>`}<${SheetHost} /><${ToastHost} />`;
+  return html`<${Watch} /><${RunWatch} /><${ClassWatch} /><${BeatWatch} /><${GpsWatch} /><${GoalWatch} />${view}${!solo && html`<div class="dock">${(a === 'today' || a === 'settings' || !PAGES[a]) && html`<${UpdateBar} />`}<${MiniBar} /><${RunBar} /><${RecBar} /><${RaceBar} /><${ClassBar} />${demo ? html`<${TourCard} key="tour" r=${r} />` : html`<${FirstTime} key=${'first-' + a} a=${a} />`}<nav aria-label="Main">${TABS.map(([k, t, i]) => html`<a href=${'#/' + k} aria-current=${on === k ? 'page' : undefined} onClick=${e => { if (r === k) { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } }}><${Icon} n=${i} /><span>${t}</span></a>`)}</nav></div>`}${solo && demo && html`<div class="dock"><${TourCard} key="tour" r=${r} /></div>`}<${SheetHost} /><${ToastHost} />`;
 }
-init().then(() => { const o = S.profile?.open; if (!location.hash && o && TABS.some(t => t[0] === o)) history.replaceState(history.state, '', '#/' + o); render(html`<${App} />`, document.getElementById('app')); }).then(() => { subscribe(syncPhone); drain(); syncPhone(); takeShared(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { drain(); syncPhone(); takeShared(); } }); listen(); follow(); keepCopies(); return autoSync(); }).catch(e => { console.error(e); document.getElementById('app').innerHTML = '<div class="empty"><h2>Ledger could not open its storage</h2><p>Private browsing blocks it. Open Ledger in a normal window, or restart your phone if it is low on space.</p></div>'; });
+/** Stays put until it is pressed, so nobody has to catch a message as it goes by. */
+function UpdateBar() { const [on, set] = useState(canUpdate()); useEffect(() => { const f = () => set(true); addEventListener('ledger-new', f); return () => removeEventListener('ledger-new', f); }, []); return on ? html`<button class="minibar upbar" onClick=${useUpdate}><${Icon} n="repeat" /><span class="grow">A new version is ready</span><b>Update</b></button>` : null; }
+/** The first time a new version opens, say so. */
+function welcomeBack() { const was = S.profile?.ver; if (!S.profile || S.profile.setup != null || was === VERSION) return; saveProfile({ ver: VERSION }); if (was || S.workouts.length) toast(`Ledger is now version ${VERSION}.`, { action: 'What’s new', run: () => go('settings/about/new'), ms: 9000 }); }
+init().then(() => { const o = S.profile?.open; if (!location.hash && o && TABS.some(t => t[0] === o)) history.replaceState(history.state, '', '#/' + o); render(html`<${App} />`, document.getElementById('app')); }).then(() => { subscribe(syncPhone); drain(); syncPhone(); takeShared(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { drain(); syncPhone(); takeShared(); } }); listen(); follow(); keepCopies(); welcomeBack(); return autoSync(); }).catch(e => { console.error(e); document.getElementById('app').innerHTML = '<div class="empty"><h2>Ledger could not open its storage</h2><p>Private browsing blocks it. Open Ledger in a normal window, or restart your phone if it is low on space.</p></div>'; });
 // Some hosts, claude.ai among them, run pages in a frame where this is refused. The app works without it.
 if (!globalThis.claude && !globalThis.LedgerNative) try { if ('serviceWorker' in navigator) offline(); } catch {}
 function offline() {
-  watchNew(() => toast('A new version is ready.', { action: 'Update', run: useUpdate, ms: 20000 })).catch(() => {});
+  watchNew(() => {}).catch(() => {});
   // Once the app is up, fetch the big files (diagrams, food lists, scanner) so they work with no signal.
   navigator.serviceWorker.ready.then(reg => setTimeout(() => { if (!navigator.connection?.saveData) reg.active?.postMessage('warm'); }, 4000));
 }

@@ -1,5 +1,5 @@
 // Two people on the same plan, each with their own phone. Each keeps their own log; what passes between them is a short list of what is done.
-import { STATIONS, isDouble, makeEvent, agenda, sess } from './events.js';
+import { STATIONS, isDouble, makeEvent, refit, agenda, sess } from './events.js';
 import { daysBetween, weekStart } from './dates.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), median = l => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 export const newPair = (name, id, seat = 'a') => ({ id, name: name.trim().slice(0, 30), seat, split: {}, splitAt: 0, theirs: null });
@@ -67,5 +67,5 @@ export const invite = (p, me) => ({ id: p.pair.id, from: me, seat: p.pair.seat =
 /** Lays the other person's event out on this phone. */
 export const joinEvent = (v, mine, ctx) => ({ ...makeEvent({ id: v.event.prog, name: v.event.name, start: v.event.start, date: v.event.date, on7: v.event.on7, goal: v.event.goal, run: v.event.run, div: v.event.div, ...mine }, ctx), pair: { ...newPair(v.from, v.id, v.seat), split: v.split, splitAt: v.splitAt } });
 /** Moves a plan already joined to new dates or days, keeping what is this person's own. */
-export function rejoin(p, v, ctx) { const n = joinEvent(v, { level: p.level, kit: p.kit, last: p.opts.last, gear: p.opts.gear, t5: p.opts.t5 }, ctx), days = n.keys.map((k, i) => p.days[p.keys.indexOf(k)] || n.days[i]), same = p.date === n.date && p.on7.join() === n.on7.join() && p.start === n.start; return { ...p, name: n.name, date: n.date, start: n.start, weeks: n.weeks, on7: n.on7, keys: n.keys, days, easy: n.easy, skip: same ? p.skip : [], opts: { ...p.opts, goal: n.opts.goal, run: n.opts.run, div: n.opts.div }, pair: (v.splitAt || 0) > (p.pair.splitAt || 0) ? { ...p.pair, split: v.split, splitAt: v.splitAt } : p.pair }; }
+export function rejoin(p, v, ctx) { const n = joinEvent(v, { level: p.level, kit: p.kit, last: p.opts.last, gear: p.opts.gear, t5: p.opts.t5 }, ctx), days = refit(p, n), same = p.date === n.date && p.on7.join() === n.on7.join() && p.start === n.start; return { ...p, name: n.name, date: n.date, start: n.start, weeks: n.weeks, on7: n.on7, keys: n.keys, days, v: n.v, easy: n.easy, skip: same ? p.skip : [], opts: { ...p.opts, goal: n.opts.goal, run: n.opts.run, div: n.opts.div }, pair: (v.splitAt || 0) > (p.pair.splitAt || 0) ? { ...p.pair, split: v.split, splitAt: v.splitAt } : p.pair }; }
 

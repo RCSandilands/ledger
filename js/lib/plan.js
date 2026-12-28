@@ -107,7 +107,7 @@ const roundTo = (v, s) => Math.round(v / s) * s, down = (v, s) => Math.floor(v /
 /** The sets to aim for today, and why. sessions: this exercise's history, oldest first, each with wid, date, sets.
  *  mine: this plan's finished workouts, as a Map from workout to week. */
 export function prescribe(x, it, p, w, sessions = [], mine = new Map(), now) {
-  const part = i => it.ph ? it.ph.indexOf(phaseAt(it, i)) : 0, here = part(w); if (it.ph) { mine = new Map([...mine].filter(([, i]) => part(i) === here)); it = itemAt(it, w); }
+  const part = i => it.ph ? (q => q?.g ?? it.ph.indexOf(q))(phaseAt(it, i)) : 0, here = part(w); if (it.ph) { mine = new Map([...mine].filter(([, i]) => part(i) === here)); it = itemAt(it, w); }
   const raw = sessions; sessions = sessions.filter(s => s.sets.length && (it.mins || s.sets.some(q => q.r > 0)));
   if (it.wk) { const v = weekly(it, w); return { sets: v ? Array.from({ length: v[0] }, () => ({ w: 0, r: v[1] })) : [], why: v?.[2] || '' }; }
   if (it.mins) return { sets: [{ w: 0, r: 0, t: it.mins * 60, d: 0 }], why: '' };
@@ -167,7 +167,7 @@ export function progress(p, workouts) {
   return { done, skip, next, total: p.weeks * p.days.length, passed, count: done.size };
 }
 /** A session's name. In a numbered plan it counts up: Lower body 1, Lower body 2. */
-export const nameAt = (p, w, d) => { const x = p.days[d]; return !x ? '' : p.num && x.items.length ? `${x.name} ${w + 1}` : x.name; };
+export const nameAt = (p, w, d) => { const x = p.days[d], n = x?.names?.[w]; if (n) return p.num ? `${n} ${x.names.slice(0, w + 1).filter(m => m === n).length}` : n; return !x ? '' : p.num && x.items.length ? `${x.name} ${w + 1}` : x.name; };
 /** The date the next session falls on, from the weekdays chosen (0 is Monday). */
 export function dueDate(p, workouts, now) {
   const trained = workouts.some(w => w.date === now && w.plan?.id === p.id), wd = d => (Math.floor(new Date(d + 'T00:00:00Z') / 864e5) + 3) % 7;

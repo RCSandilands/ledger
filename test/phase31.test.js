@@ -5,7 +5,7 @@ import { EVENTS, makeEvent, sess, agenda, pacesFrom, daysFor, weekLoad } from '.
 import { library } from '../js/lib/muscles.js'; import { buildIndex } from '../js/lib/stats.js';
 const exercises = library(), ctx = { exercises, index: buildIndex([]), now: '2026-12-28' }, P = pacesFrom(1500);
 const plan = (id, o = {}) => ({ id: 'p', ...makeEvent({ id, start: '2026-12-28', date: '2027-03-21', on7: daysFor(6), level: 'some', kit: ['barbell', 'dumbbell', 'cable', 'machine', 'bar', 'bench', 'cardio'], easyOn: [], gear: ['ski', 'sled', 'row', 'bag', 'ball'], div: 'men', goal: 5700, ...o }, ctx) });
-const runs = p => agenda(p).filter(a => a.d < p.keys.length).map(a => sess(p, a.w, a.d)).filter(s => s.kind === 'run');
+const runs = p => agenda(p).filter(a => a.d < p.keys.length).map(a => sess(p, a.w, a.d)).filter(s => s.kind === 'run' && s.run); // a test or a practice is a set distance either way
 test('minutes become distances people run, and walks stay in minutes', () => {
   const l = farParts('E10 (S5 W1)x4 E5', P); assert.deepEqual(l.map(x => x.k + (x.m || x.s + 's')), ['E1500', 'S1000', 'W60s', 'S1000', 'W60s', 'S1000', 'W60s', 'S1000', 'W60s', 'E1000']); assert.deepEqual(farWords('E10 (S5 W1)x4 E5', P), ['1.5 km easy run', '4 times: 1 km steady, then 1 min walk', '1 km easy run']); assert.equal(metresOf(l), 6500);
 });
