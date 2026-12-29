@@ -12,7 +12,7 @@ import { StoryCard } from './story.js';
 import { Columns, COL } from '../ui/viz.js';
 import * as Y from '../lib/years.js';
 import { MEASURES } from '../lib/comp.js';
-const MASS = new Set(['kg', 'fatkg', 'smm', 'lean', 'bw', 'bone']), ENERGY = new Set(['act', 'burn', 'bmr', 'kcal']), UNIT = { rhr: ' bpm', nhr: ' bpm', hrv: ' ms', spo2: '%', fat: '%', br: ' a minute' }, one = v => (Math.round(v * 10) / 10).toLocaleString('en-GB'), whole = v => Math.round(v).toLocaleString('en-GB');
+const MASS = new Set(['kg', 'fatkg', 'smm', 'lean', 'bw', 'bone']), ENERGY = new Set(['act', 'burn', 'bmr', 'kcal']), UNIT = { rhr: ' bpm', nhr: ' bpm', hrv: ' ms', spo2: '%', fat: '%', br: ' a minute', skin: ' °C', sys: ' mmHg', dia: ' mmHg' }, one = v => (Math.round(v * 10) / 10).toLocaleString('en-GB'), whole = v => Math.round(v).toLocaleString('en-GB');
 export function show(k, v) {
   if (k === 'sleep') return span(v * 60); if (MASS.has(k)) return weightText(v, S.profile.weightUnit); if (ENERGY.has(k)) { const u = eUnit(S.profile); return `${whole(u === 'kJ' ? v * KJ : v)} ${u}`; }
   if (k === 'prot') return `${whole(v)} g`; if (k === 'water') return `${one(v / 1000)} litres`; if (k === 'mood') return `${one(v)} of 5`; if (['steps', 'floors'].includes(k)) return whole(v); return one(v) + (UNIT[k] || '');

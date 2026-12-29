@@ -45,6 +45,8 @@ export const native = N && !demo ? {
   cal: N.calendar ? l => call('calendar', l ? JSON.stringify(l) : '') : null,
   askNotify: () => call('askNotify').then(v => v === 'true'),
   remind: N.remind ? l => N.remind(l) : null, glance: l => N.glance?.(l),
+  /** Samsung Health's own readings: none, away (it is not on this phone) or ready. ask and read answer {ok, why}. */
+  sam: N.samState && N.samState() !== 'none' ? { state: () => N.samState(), ask: () => call('samAsk').then(JSON.parse), read: from => call('samRead', String(from)).then(JSON.parse) } : null,
   /** Widgets and the watch. */
   pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null,
   /** What the watch recorded and sent over, until each is taken. */

@@ -1,19 +1,19 @@
 // Watches and health data: Samsung Health, Garmin, Google Health and Oura, through Health Connect in the Android app, or from files, which is also how Apple Health works.
-import { html, useState, useEffect, useStore, Icon, Head, Sec, Seg, Toggle, go, toast, pickFiles, confirmSheet } from '../ui/kit.js';
+import { html, useState, useEffect, useStore, Icon, Head, Sec, Seg, Toggle, Fold, go, toast, pickFiles, confirmSheet } from '../ui/kit.js';
 import { S, saveProfile, applyWatch } from '../lib/store.js';
 import { today, addDays, fFull, ago, iso } from '../lib/dates.js';
-import { readFiles, readBridge, plan, without, PARTS } from '../lib/watch.js';
+import { readFiles, readBridge, readSam, plan, without, PARTS } from '../lib/watch.js';
 import { GIVES } from '../lib/health.js';
 import { thousands } from '../lib/stats.js';
 import { native } from '../lib/native.js';
-import { want, pull, push, pulses, forget } from './sync.js';
+import { want, pull, push, pulses, forget, sam } from './sync.js';
 import { inbox, ACCEPT } from './bring.js';
 const BRANDS = [['samsung', 'Samsung'], ['garmin', 'Garmin'], ['google', 'Google'], ['apple', 'Apple'], ['oura', 'Oura'], ['strava', 'Strava'], ['polar', 'Polar']], IPHONE = /iPhone|iPad/.test(navigator.userAgent);
 /** live: how to switch on the link inside the maker's own app. file: how to save the older history. */
 const HOW = {
   samsung: { app: 'Samsung Health', for: 'Galaxy Watch, Galaxy Ring and Galaxy Fit, or just the phone.',
     live: ['Open Samsung Health and go to Settings, then Health Connect.', 'Go to App permissions, then Samsung Health, and allow everything.', 'Pull down on the Samsung Health home screen so your watch sends its latest.'],
-    know: 'It works both ways: Samsung Health can also read what you share from Ledger below. Samsung decides which kinds it shows. Skeletal muscle is one it keeps back: for that, open the scan in Samsung Health, take a screenshot and share it to Ledger.',
+    know: 'It works both ways: Samsung Health can also read what you share from Ledger below. Samsung decides which kinds it shows. It keeps some back, such as skeletal muscle and skin temperature. Those have a section of their own on this page, or for a body scan you can share a screenshot of it to Ledger.',
     file: ['Open Samsung Health and pull down on the home screen, so your watch sends its latest.', 'Tap the three dots at the top right, then Settings.', 'Scroll down to Download personal data and tap Download. It saves a folder to your phone, usually in Download, then Samsung Health.', 'Come back here, tap Choose files, open that folder, and select all the files. A zip of the folder works too.'],
     folder: 'Come back here and tap Choose folder. If it opens on Samsung Health, tap Use this folder, then Allow. If not, open Download, then Samsung Health first. Ledger finds the newest download by itself.' },
   garmin: { app: 'Garmin Connect', for: 'Any Garmin watch that syncs to Garmin Connect.',
@@ -47,8 +47,8 @@ async function save(p, src, once) {
 }
 function Preview({ r, done }) {
   const [w, setW] = useState(() => r.tracks ? { ...want(), workouts: true, walks: true } : want()), [over, setOver] = useState(false), [busy, setBusy] = useState(false), all = plan(S, r, Object.fromEntries(PARTS.map(([k]) => [k, true])), over), p = plan(S, r, w, over);
-  const run = async () => { setBusy(true); try { if (!r.tracks) saveProfile({ watch: { ...S.profile.watch, want: w } }); await save(p, r.src, r.tracks); if (r.src === 'Health Connect') pulses(r.from).catch(e => console.error('Health Connect', e)); done(); go(!r.tracks ? 'ready' : p.workouts.length === 1 ? 'workout/' + p.workouts[0].id : 'history'); } catch { setBusy(false); toast('Your phone refused to save it, often because it is out of space. Nothing was changed.', { ms: 7000 }); } };
-  return html`<${Sec} title=${r.src === 'Health Connect' ? 'Found in Health Connect' : 'Found in your files'} note=${`${r.src[0].toUpperCase()}${r.src.slice(1)}, ${fFull(r.from)}${r.to !== r.from ? ` to ${fFull(r.to)}` : ''}. Nothing is saved yet.`}>${PARTS.map(([k, name, unit]) => r.found[k] > 0 && html`<${Toggle} key=${k} label=${name} sub=${`${thousands(r.found[k])} ${r.found[k] === 1 ? unit.replace(/s$/, '') : unit}${all.n[k] < r.found[k] ? all.n[k] ? `, ${thousands(all.n[k])} new` : ', already in Ledger' : ''}`} on=${w[k]} onChange=${v => setW({ ...w, [k]: v })} />`)}
+  const run = async () => { setBusy(true); try { if (!r.tracks) saveProfile({ watch: { ...S.profile.watch, want: w } }); await save(p, r.src, r.tracks || r.direct); if (r.src === 'Health Connect') pulses(r.from).catch(e => console.error('Health Connect', e)); done(); go(!r.tracks ? 'ready' : p.workouts.length === 1 ? 'workout/' + p.workouts[0].id : 'history'); } catch { setBusy(false); toast('Your phone refused to save it, often because it is out of space. Nothing was changed.', { ms: 7000 }); } };
+  return html`<${Sec} title=${r.direct ? 'Found in Samsung Health' : r.src === 'Health Connect' ? 'Found in Health Connect' : 'Found in your files'} note=${`${r.src[0].toUpperCase()}${r.src.slice(1)}, ${fFull(r.from)}${r.to !== r.from ? ` to ${fFull(r.to)}` : ''}. Nothing is saved yet.`}>${PARTS.map(([k, name, unit]) => r.found[k] > 0 && html`<${Toggle} key=${k} label=${name} sub=${`${thousands(r.found[k])} ${r.found[k] === 1 ? unit.replace(/s$/, '') : unit}${all.n[k] < r.found[k] ? all.n[k] ? `, ${thousands(all.n[k])} new` : ', already in Ledger' : ''}`} on=${w[k]} onChange=${v => setW({ ...w, [k]: v })} />`)}
     ${all.kept > 0 || over ? html`<${Toggle} label="Replace what I typed in" sub=${over ? 'The watch’s figures are used for every day' : `Off keeps your own figures on ${thousands(all.kept)} ${all.kept === 1 ? 'day' : 'days'}`} on=${over} onChange=${setOver} />` : ''}
     <div class="pad stack"><button class="btn primary xl" disabled=${!p.total || busy} onClick=${run}>${busy ? 'Saving' : p.total ? `Add ${thousands(p.total)} ${p.total === 1 ? 'entry' : 'entries'}` : 'Nothing new to add'}</button><button class="btn ghost" onClick=${done}>Cancel</button></div>
     ${r.left > 0 && html`<p class="note pad-x">${`${thousands(r.left)} left out: shorter than five minutes, or a kind Ledger does not time, such as weights or skiing.`}</p>`}${!r.tracks && r.found.walks > 0 && html`<p class="note pad-x">Walks count as training days once added, so they start switched off.</p>`}</${Sec}>`;
@@ -75,6 +75,28 @@ function Live({ setR, setBad, setSay }) {
       <${Toggle} label="Update when Ledger opens" on=${!!w?.auto} onChange=${auto => saveProfile({ watch: { ...S.profile.watch, auto } })} />
       <div class="pad two-b"><button class="btn" onClick=${connect}>Read it all again</button>${native.open && html`<button class="btn" onClick=${() => native.open('hc') || toast('Health Connect could not be opened. Look for it in your phone’s Settings.')}>Health Connect</button>`}</div></${Sec}>`;
 }
+const WHY = {
+  closed: 'Samsung Health did not let Ledger in. Check that its developer mode is on, and that Developer Mode for Data Read is on inside it, then connect again.',
+  no: 'Samsung Health was not given permission, so nothing was read. Connect again and allow what you are happy to share.',
+  app: 'Samsung Health is not on this phone. Get it from the Play Store or Galaxy Store, set it up, then connect.',
+  old: 'Samsung Health needs an update first. Update it in the Play Store or Galaxy Store, then connect again.',
+  start: 'Open Samsung Health, finish setting it up and accept its terms, then connect again.',
+  child: 'Samsung does not share readings from a child’s account.',
+  busy: 'Samsung Health did not answer. Open it once, then try again in a minute.',
+};
+/** What Samsung Health does not pass to Health Connect, read from Samsung Health itself. */
+function Straight({ setR, setSay }) {
+  const on = !!S.profile.watch?.sam, [why, setWhy] = useState(on ? sam.why : ''), state = native.sam.state(), box = v => saveProfile({ watch: { ...S.profile.watch, sam: v } });
+  const connect = async () => {
+    setWhy(''); let j; try { j = await native.sam.ask(); if (j.ok) { setSay('Reading Samsung Health'); j = await native.sam.read(Date.parse(addDays(today(), -3650))); } } catch { j = { why: 'busy' }; }
+    setSay(''); sam.why = j.ok ? '' : WHY[j.why] ? j.why : 'busy'; if (!j.ok) return setWhy(sam.why); box(true); const r = readSam(j, S.profile.watch?.auto != null || S.profile.watch?.src === 'Health Connect' ? S : null); if (r.from) setR({ ...r, direct: true }); else toast('Connected. There is nothing new in Samsung Health yet.');
+  };
+  return html`<${Sec} title="Straight from Samsung Health"><div class="pad-x says"><p>${on ? 'Connected. Ledger reads these each time it opens.' : 'Some readings never reach Health Connect. Ledger can ask Samsung Health for them itself: skeletal muscle, skin temperature, blood pressure, Samsung’s energy and sleep scores, and what it has noticed about sleep apnoea or heart rhythm.'}</p>
+      ${!on && html`<p class="mut">Samsung only opens this to apps it has approved, or to someone testing their own app with developer mode on. It could change that at any time. The rest of Ledger does not depend on it.</p>`}</div>
+    ${(!on || why) && html`<${Fold} title="Turn on developer mode in Samsung Health" sub="Once, before you connect"><${Steps} l=${['Open Samsung Health, tap the three dots at the top right, then Settings.', 'Tap About Samsung Health, at the bottom.', 'Tap the version number quickly, ten times or more, until a developer mode button for the Samsung Health Data SDK appears.', 'Tap that button and agree to the notice.', 'Turn on Developer Mode for Data Read, then come back here.']} /></${Fold}>`}
+    ${why && html`<div class="pad-x mt"><p class="err" role="alert">${WHY[why] || WHY.busy}</p></div>`}
+    ${on ? html`<${Toggle} label="Read from Samsung Health" on=${on} onChange=${v => { sam.why = ''; setWhy(''); box(v); }} /><div class="pad"><button class="btn" onClick=${connect}>Read it all again</button></div>` : html`<div class="pad"><button class="btn primary" onClick=${connect}>${state === 'away' ? 'Get Samsung Health' : 'Connect Samsung Health'}</button></div>`}</${Sec}>`;
+}
 /** The other direction: each kind has its own switch and its own permission. */
 function Share({ setBad }) {
   const on = S.profile.give || {}, any = Object.values(on).some(Boolean), used = S.profile.gave, [key, setKey] = useState(0);
@@ -96,6 +118,7 @@ export function Devices() {
     ${native && html`<${Live} setR=${setR} setBad=${setBad} setSay=${setSay} />`}
     <${Sec} title=${native ? 'Set up your app or watch' : 'Bring your data in'}><div class="pad-x"><div class="chips flush" role="group" aria-label="Which app">${BRANDS.map(([v, t]) => html`<button key=${v} aria-pressed=${v === k} onClick=${() => brand(v)}>${t}</button>`)}</div><p class="note flush mt">${html`<b>${H.app}.</b> ${H.for}`}</p></div>
       ${native && H.live ? html`<div class="pad-x"><${Steps} l=${H.live} /><p class="note flush">${H.know}</p></div>${here && html`<div class="pad"><button class="btn" onClick=${open}>${`Open ${H.app}`}</button></div>`}<details class="older"><summary>Bring in older history from a file</summary>${files}</details>` : html`${H.know && !H.live && html`<div class="pad-x"><p class="note flush">${H.know}</p></div>`}${files}`}</${Sec}>
+    ${native?.sam && k === 'samsung' && html`<${Straight} setR=${setR} setSay=${setSay} />`}
     ${ready && native.askGive && html`<${Share} setBad=${setBad} />`}
     ${!native && html`<${Sec} title="Can it update by itself?"><p class="pad-x mut">In the Ledger app for Android, yes. It connects to Samsung Health, Garmin Connect, Google Health, Oura, Strava and Polar Flow through Health Connect, updates each time you open it, and can share your workouts and meals back. A web page is not allowed to, on Android or iPhone, so here it is a file every so often.</p></${Sec}>`}
     ${has && html`<div class="pad"><button class="btn ghost" onClick=${remove}>Remove watch data</button></div>`}`}</main>`;

@@ -4,12 +4,13 @@ import { S, ex, exMap, saveProfile, saveEat, setDay, saveWorkout, deleteWorkout 
 import { native } from '../lib/native.js';
 import { today, addDays } from '../lib/dates.js';
 import { widgets, taps } from '../lib/widget.js';
+import { measured, trim } from '../lib/spot.js';
 import { fromWatch, settle } from '../lib/wrist.js';
 import { muscleSets, setText } from '../lib/stats.js';
 import { recipeBook } from '../lib/foods.js';
 import { facing } from '../lib/guide.js';
 import { tick } from './workout.js';
-import { persistActive, setRest } from '../lib/store.js';
+import { persistActive, setRest, saveBodyweight, dayLog } from '../lib/store.js';
 import { WatchHelp } from './howto.js';
 import { MUSCLES } from '../lib/muscles.js';
 import { targetFor } from './daytarget.js';
@@ -24,10 +25,19 @@ export async function widgetText() {
   const book = S.eat?.days || S.eat?.picks?.length ? await recipeBook().catch(() => null) : null;
   return JSON.stringify({ ...widgets(S, now, { title: workoutTitle, target: targetFor(now), accent, light, muscles: top, book, goals: glance(), name: id => ex(id).name, say: setText }), pics: { map } });
 }
+/** Readings taken on the watch. A scan counts as typed in, so nothing that arrives by itself later writes over it. */
+function takeReadings(l) {
+  const { scans, spots, ecg } = measured(l, today()); if (!scans.length && !spots.length && !ecg.length) return;
+  for (const { date, kg, v } of scans) { if (kg) saveBodyweight([...S.bodyweight.filter(b => b.date !== date), { date, v: kg }]); setDay(date, { ...v, own: [...new Set([...(dayLog(date).own || []), ...Object.keys(v)])] }); }
+  for (const { date, ...x } of spots) setDay(date, { spot: [...(dayLog(date).spot || []).filter(o => o.at !== x.at), x].slice(-24) });
+  for (const { date, ...x } of ecg) setDay(date, { ecg: [...(dayLog(date).ecg || []).filter(o => o.at !== x.at), x] }); for (const [d, k] of trim(S.days)) setDay(d, { ecg: k });
+  if (!S.active && !S.run) toast(scans.length ? 'Your body scan is here from your watch' : ecg.length ? 'Your ECG trace is here from your watch' : 'Your reading is here from your watch', { action: 'See it', run: () => go(scans.length ? 'body' : 'ready'), ms: 8000 });
+}
 /** Brings in water and habits tapped while Ledger was closed. */
 export function takeTaps() {
   if (!native?.pending || !S.ready || !S.profile) return false; let l; try { l = JSON.parse(native.pending() || '[]'); } catch { return false; } if (!l.length) return false;
   const { water, ticks, shop, moves } = taps(l, today(), S.active?.start); for (const [d, ml] of water) setDay(d, { water: Math.max(0, (S.days[d]?.water || 0) + ml) });
+  takeReadings(l);
   if (shop.length && S.eat) { const t = { ...S.eat.ticks }; for (const [k, on] of shop) if (on) t[k] = 1; else delete t[k]; saveEat({ ...S.eat, ticks: t }); }
   // Sets finished on the watch or the lock screen, and the rest between them, in the order they were tapped. Whatever is next in the workout is the one they were showing.
   for (const m of moves.slice(0, 12)) { if (!S.active || S.active.duo) break; if (m !== 'set') { const r = S.rest; if (r) setRest(m && r.end > Date.now() ? { ...r, end: r.end + m * 1000, total: r.total + m } : null); continue; } const n = facing(S.active).now; if (!n) break; if (n.k === 'warm') { n.p.done = true; persistActive(); } else tick(n.e, n.i, true); }

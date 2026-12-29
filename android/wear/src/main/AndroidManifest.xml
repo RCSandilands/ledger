@@ -8,6 +8,10 @@
     <!-- Recording a run, ride or gym session with the watch's own sensors. Asked for the first time one is started. -->
     <uses-permission android:name="android.permission.BODY_SENSORS" android:maxSdkVersion="35" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <!-- The Measure page on Android 16: body composition and the ECG trace, blood oxygen, skin temperature. Each is asked for when it is first used. -->
+    <uses-permission android:name="com.samsung.android.hardware.sensormanager.permission.READ_ADDITIONAL_HEALTH_DATA" />
+    <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
+    <uses-permission android:name="android.permission.health.READ_SKIN_TEMPERATURE" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -33,6 +37,7 @@
             <intent-filter><action android:name="vnd.google.fitness.TRACK" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="vnd.google.fitness.activity/running" /></intent-filter>
         </activity>
         <activity android:name=".HeartPage" android:exported="false" android:taskAffinity="" android:label="Heart rate" />
+        <activity android:name=".MeasurePage" android:exported="false" android:taskAffinity="" android:label="Measure" />
         <!-- Says why Ledger asks for heart rate, from the watch's permission page. -->
         <activity-alias android:name=".Why" android:exported="true" android:targetActivity=".MainActivity" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
             <intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE" /><category android:name="android.intent.category.HEALTH_PERMISSIONS" /></intent-filter>

@@ -11,6 +11,9 @@ evaluationDependsOn(":app")
 val phone = project(":app").extensions.getByType<ApplicationExtension>().defaultConfig
 val key = Properties().apply { rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 
+// Samsung's own kit for the watch's sensors, if it is in wear/libs. It is not in the repository. Without it the Measure page is left out.
+val samsung = fileTree("libs") { include("samsung-health-sensor-api-*.aar") }
+
 android {
     namespace = "app.ledger.fitness.watch"
     compileSdk = 36
@@ -28,7 +31,7 @@ android {
         keyPassword = key.getProperty("password")
     }
     buildTypes { release { isMinifyEnabled = false; if (key.isNotEmpty()) signingConfig = signingConfigs.getByName("release") } }
-    sourceSets.getByName("main") { kotlin.srcDir("../shared/kotlin"); res.srcDir("../shared/res") }
+    sourceSets.getByName("main") { kotlin.srcDir("../shared/kotlin"); kotlin.srcDir(if (samsung.isEmpty) "src/plain/kotlin" else "src/samsung/kotlin"); res.srcDir("../shared/res") }
     testOptions { unitTests { isIncludeAndroidResources = true; all { it.jvmArgs("-Xmx2g"); System.getProperty("shots")?.let { d -> it.systemProperty("shots", d) } } } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
@@ -44,6 +47,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
     implementation("com.google.guava:guava:33.4.8-android")
+    if (!samsung.isEmpty) implementation(samsung)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core:1.7.0")

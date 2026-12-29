@@ -69,7 +69,7 @@ class Tally(val sort: Sort, val top: Int = 0, val aim: Aim? = null, val segs: Li
     var up = 0.0; private set
     var down = 0.0; private set
     var floors = 0.0; private set
-    var vo2 = 0.0; private set
+    var vo2 = 0.0; var sweat = 0.0; private set
     var high: Double? = null; private set
     val splits = mutableListOf<Split>()
     val laps = mutableListOf<Pair<Double, Double>>()
@@ -132,6 +132,7 @@ class Tally(val sort: Sort, val top: Int = 0, val aim: Aim? = null, val segs: Li
             "u" -> n(2)?.let { up = it }
             "w" -> n(2)?.let { down = abs(it) }
             "t" -> n(2)?.let { floors = it }
+            "z" -> n(2)?.takeIf { it in 50.0..6000.0 }?.let { sweat = it }
             "o" -> n(2)?.takeIf { it > 10 }?.let { vo2 = it }
             "l" -> if (start > 0) { val s = secs(t); laps += (s - lapAt) to (dist - lapFrom); lapAt = s; lapFrom = dist }
             "y" -> n(2)?.toInt()?.takeIf { it in 30..240 && end > 0 }?.let { rec += ((t - end) / 1000).toInt() to it }
@@ -189,7 +190,7 @@ class Tally(val sort: Sort, val top: Int = 0, val aim: Aim? = null, val segs: Li
             for (p in l) when (p[0]) { "p" -> if (from == null) from = at(p); "r" -> { br = true; from?.let { stops.put(JSONArray().put(it).put(at(p))) }; from = null }; "g" -> if (p.size > 5) { g.put(at(p)).put(num(p[2])).put(num(p[3])).put(num(p[4])).put(num(p[5])).put(if (br) 1 else 0); br = false } }
             val f = JSONObject(); listOf("ct", "vo", "vr", "sl").forEachIndexed { i, k -> val a = JSONArray(); l.forEach { if (it[0] == "f") it.getOrNull(i + 2)?.toDoubleOrNull()?.let { v -> a.put(at(it)).put(v) } }; if (a.length() > 0) f.put(k, a) }
             fun two(x: List<Pair<Double, Double>>) = JSONArray().apply { x.forEach { put(JSONArray().put(it.first.roundToInt()).put(it.second.roundToInt())) } }
-            return JSONObject().put("v", 1).put("id", id).put("kind", t.sort.id).put("start", t.start).put("end", t.end).put("secs", Math.round(t.secs())).put("m", Math.round(t.dist)).put("kcal", Math.round(t.kcal)).put("steps", t.steps).put("up", Math.round(t.up)).put("down", Math.round(t.down)).put("floors", Math.round(t.floors)).put("vo2", Math.round(t.vo2 * 10) / 10.0)
+            return JSONObject().put("v", 1).put("id", id).put("kind", t.sort.id).put("start", t.start).put("end", t.end).put("secs", Math.round(t.secs())).put("m", Math.round(t.dist)).put("kcal", Math.round(t.kcal)).put("steps", t.steps).put("up", Math.round(t.up)).put("down", Math.round(t.down)).put("floors", Math.round(t.floors)).put("vo2", Math.round(t.vo2 * 10) / 10.0).apply { if (t.sweat > 0) put("sweat", Math.round(t.sweat)) }
                 .put("hr", pairs("h")).put("d", pairs("d")).put("c", pairs("c")).put("e", pairs("e")).put("gps", g).put("f", f).put("stops", stops).put("laps", two(t.laps)).put("parts", two(t.parts)).put("rec", JSONArray().apply { t.rec.forEach { put(it.first).put(it.second) } }).apply { if (plan != null) put("plan", plan) }
         }
     }

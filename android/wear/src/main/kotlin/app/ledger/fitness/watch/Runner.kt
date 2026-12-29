@@ -145,6 +145,8 @@ class Runner : Service() {
     private var quick = emptySet<BatchingMode>()
     private var noted = 0L
     private val last = HashMap<String, Long>()
+    /** Samsung's own estimate of sweat, for a run, on a watch where its sensors are open to Ledger. The run never waits for it. */
+    private var sweat: Sweat? = null
 
     override fun onBind(i: Intent?): IBinder? = null
     private fun <T> ListenableFuture<T>.then(bad: (Throwable) -> Unit = {}, ok: (T) -> Unit = {}) = Futures.addCallback(this, object : FutureCallback<T> { override fun onSuccess(r: T) = ok(r); override fun onFailure(t: Throwable) = bad(t) }, ContextCompat.getMainExecutor(this@Runner))
@@ -192,6 +194,7 @@ class Runner : Service() {
     /** Finds the satellites and the heartbeat before the start, so that the first metres count. */
     private fun ready() {
         Go.tally = null; Go.beat = 0; Go.gps = if (!Go.sort.out) 1 else if (Go.place(this)) 0 else -2; Go.why = ""; Go.other = false; state("ready")
+        sweat?.close(); sweat = if (Go.sort == Sort.RUN && Sensors.IN && Go.moves(this) && What.BODY.may(this)) Hold.glimpse(this).who?.let { w -> runCatching { Sensors.sweat(this, w) { ml -> main.post { if (calming) { put("z", "$ml"); Go.tell() } } } }.getOrNull() } else null
         client.getCurrentExerciseInfoAsync().then { x -> Go.other = x.exerciseTrackedStatus == ExerciseTrackedStatus.OTHER_APP_IN_PROGRESS; Go.tell() }
         client.getCapabilitiesAsync().then({ bad("Your watch’s health service did not answer. Restart the watch and try again.") }) { all ->
             val x = runCatching { all.getExerciseTypeCapabilities(type()) }.getOrNull() ?: return@then bad("This watch cannot record that."); can = x; quick = all.supportedBatchingModeOverrides.filter { it == BatchingMode.HEART_RATE_5_SECONDS }.toSet(); client.setUpdateCallback(back)
@@ -208,7 +211,7 @@ class Runner : Service() {
         val head = JSONObject().put("kind", Go.sort.id).put("top", g.top).apply { Go.aim?.let { put("aim", JSONObject().put("k", it.k).put("v", it.v)) }; Go.plan?.let { put("plan", it) } }
         Kept.lines(this, id).writeText("$head\n"); Go.tally = Tally(Go.sort, g.top, Go.aim, segs); ending = false; last.clear(); out = Kept.lines(this, id).bufferedWriter(append = true)
         Go.open(this, id); keepAwake(); put("s"); state("on"); buzz(longArrayOf(0, 120, 80, 250)); segs.firstOrNull()?.let { say("${it.name}.") }
-        client.startExerciseAsync(ExerciseConfig(type(), want, Go.autoPause(this) && x.supportsAutoPauseAndResume, Go.sort.out && Go.place(this), batchingModeOverrides = quick)).then({ e -> drop(); bad(if (e is SecurityException) "Ledger is not allowed to use the sensors. Allow it in the watch’s settings, under Apps, Ledger, Permissions." else "Your watch would not start. Close any other workout on it and try again.") })
+        client.startExerciseAsync(ExerciseConfig(type(), want, Go.autoPause(this) && x.supportsAutoPauseAndResume, Go.sort.out && Go.place(this), batchingModeOverrides = quick)).then({ e -> drop(); bad(if (e is SecurityException) "Ledger is not allowed to use the sensors. Allow it in the watch’s settings, under Apps, Ledger, Permissions." else "Your watch would not start. Close any other workout on it and try again.") }) { runCatching { sweat?.start() } }
         main.removeCallbacks(beat); main.post(beat)
     }
     private fun File.bufferedWriter(append: Boolean) = java.io.FileOutputStream(this, append).bufferedWriter()
@@ -224,7 +227,7 @@ class Runner : Service() {
     }
     /** One reading in: kept first, then counted. */
     private fun put(k: String, v: String = "", t: Long = System.currentTimeMillis()) {
-        val y = Go.tally ?: return; val line = if (v.isEmpty()) "$k $t" else "$k $t $v"; runCatching { out?.write(line + "\n") }; if (k in "sprlx") runCatching { out?.flush() }; y.add(line).forEach(::cue)
+        val y = Go.tally ?: return; val line = if (v.isEmpty()) "$k $t" else "$k $t $v"; runCatching { out?.write(line + "\n") }; if (k in "sprlx") runCatching { out?.flush() }; when (k) { "p" -> runCatching { sweat?.pause(true) }; "r" -> runCatching { sweat?.pause(false) }; "x" -> runCatching { sweat?.stop() } }; y.add(line).forEach(::cue)
     }
     /** The slower figures do not need keeping every second. */
     private fun some(k: String, v: String, t: Long, every: Long = 3000) { if (t - (last[k] ?: 0) >= every) { last[k] = t; put(k, v, t) } }
@@ -257,6 +260,7 @@ class Runner : Service() {
         for (x in m.getData(DataType.LOCATION)) { val l = x.value; val ac = (x.accuracy as? LocationAccuracy)?.horizontalPositionErrorMeters ?: 10.0; val high = l.altitude.takeIf { it.isFinite() && it in -500.0..9000.0 }; put("g", "${f(l.latitude, 6)} ${f(l.longitude, 6)} ${high?.let { f(it, 1) } ?: "-"} ${ac.roundToInt()}", x.getTimeInstant(boot).toEpochMilli()) }
         m.getData(DataType.HEART_RATE_BPM).filter { it.value > 0 }.forEach { some("h", "${it.value.roundToInt()}", it.getTimeInstant(boot).toEpochMilli(), 950) }
         m.getData(DataType.DISTANCE_TOTAL)?.let { some("d", f(it.total, 1), it.end.toEpochMilli().coerceAtMost(now), 950) }
+        sweat?.let { w -> runCatching { w.steps(m.getData(DataType.STEPS_PER_MINUTE).map { it.getTimeInstant(boot).toEpochMilli() to it.value.toFloat() }) } }
         m.getData(DataType.STEPS_PER_MINUTE).lastOrNull()?.let { some("c", "${it.value}", it.getTimeInstant(boot).toEpochMilli()) }
         one("e", DataType.ABSOLUTE_ELEVATION); one("o", DataType.VO2_MAX)
         fun sum(k: String, d: AggregateDataType<Double, androidx.health.services.client.data.CumulativeDataPoint<Double>>) { m.getData(d)?.let { some(k, f(it.total, 1), now, 10_000) } }
@@ -289,8 +293,8 @@ class Runner : Service() {
     }
     /** Leaves before anything was started, or throws it away. */
     private fun quit() { main.removeCallbacks(beat); runCatching { client.clearUpdateCallbackAsync(back); client.endExerciseAsync().then() }; if (Go.tally?.end == 0L) drop(); state(""); leave() }
-    private fun leave() { runCatching { out?.close() }; out = null; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
-    override fun onDestroy() { main.removeCallbacks(beat); if (calming) close(); if (lock?.isHeld == true) lock?.release(); lock = null; talk?.shutdown(); talk = null; runCatching { client.clearUpdateCallbackAsync(back) }; if (Go.is_ == "ready") { runCatching { client.endExerciseAsync() }; Go.is_ = "" }; super.onDestroy() }
+    private fun leave() { runCatching { sweat?.close() }; sweat = null; runCatching { out?.close() }; out = null; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+    override fun onDestroy() { main.removeCallbacks(beat); if (calming) close(); runCatching { sweat?.close() }; sweat = null; if (lock?.isHeld == true) lock?.release(); lock = null; talk?.shutdown(); talk = null; runCatching { client.clearUpdateCallbackAsync(back) }; if (Go.is_ == "ready") { runCatching { client.endExerciseAsync() }; Go.is_ = "" }; super.onDestroy() }
 
     companion object { private const val NOTE = 12 }
 }

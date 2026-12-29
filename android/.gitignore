@@ -4,3 +4,6 @@ build
 local.properties
 *.jks
 key.properties
+# Samsung's kits. Their terms do not let them be passed on, so they stay out of the repository. The build works without them.
+libs/
+*.aar

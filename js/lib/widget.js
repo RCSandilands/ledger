@@ -59,6 +59,8 @@ export function more(S, now, o) {
   }
   // For recording on the watch: what heart rate zones are worked out from, and today's run in parts if one is planned.
   const top = topRate(p0), due = runToday(S, now); if (top || due) out.run = { top: top?.v || 0, ...(due && { plan: due }) };
+  // A body scan on the watch cannot be worked out without these.
+  const b0 = p0.body, kg0 = S.bodyweight?.at(-1)?.v || p0.target?.kg; if (b0?.cm && b0.born && b0.sex) out.me = { cm: b0.cm, sex: b0.sex, age: +now.slice(0, 4) - b0.born, ...(kg0 && { kg: r1(kg0) }) };
   const w = S.active; if (w && !w.duo && o.name) { const st = facing(w), n = st.now, s = n && (n.k === 'warm' ? n.p : n.e.sets[n.i]); if (st.list.length) out.live = { title: w.title || 'Workout', ex: n ? o.name(n.k === 'warm' ? n.p.ex : n.e.ex) : 'All done', set: n?.no || 1, of: n?.of || 1, what: n ? n.k === 'warm' ? 'Warm-up' : o.say(s) : '', next: st.next ? o.name(st.next.k === 'warm' ? st.next.p.ex : st.next.e.ex) : '', rest: S.rest && !S.rest.hold && S.rest.end > Date.now() ? S.rest.end : 0, done: !n }; }
   return out;
 }

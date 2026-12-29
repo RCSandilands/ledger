@@ -14,6 +14,7 @@ import { Step } from './plan.js';
 import { energy, STATE } from '../lib/score.js';
 import { Factors, Dialet } from './factors.js';
 import { Strain } from './active.js';
+import { Taken, Notices } from './taken.js';
 const MARK = { go: ['check', 'Good to go'], mid: ['minus', 'Go by feel'], easy: ['down', 'Take it easier'], rest: ['', 'Nothing measured'] }, first = () => S.workouts.at(-1)?.date;
 const Dot = ({ is, s = 40 }) => html`<span class=${'rd rd-' + is} style=${`--d:${s}px`} aria-hidden="true">${MARK[is][0] && html`<svg viewBox="0 0 24 24" width=${s * .55} height=${s * .55} fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d=${{ check: 'M5 12.5l4.5 4.5L19 7.5', minus: 'M6 12h12', down: 'M12 5v14M6 13l6 6 6-6' }[MARK[is][0]]} /></svg>`}</span>`;
 const show = p => p.k === 'sleep' || p.k === 'load' ? v => span(p.k === 'sleep' ? v * 60 : v) : v => `${p.k === 'br' ? Math.round(v * 10) / 10 : Math.round(v)} ${p.unit}`;
@@ -27,12 +28,13 @@ export function Ready({ date }) {
   useStore(); const now = today(), day = date && date <= now ? date : now, m = R.loads(S.workouts), r = R.ready(S.days, m, day, first()), [open, setOpen] = useState(null), strip = Array.from({ length: 14 }, (_, i) => { const d = addDays(now, i - 13); return { d, is: R.ready(S.days, m, d, first()).is }; }), n = Object.values(S.days).filter(d => d.sleep || d.rhr || d.nhr || d.hrv).length, e = r.is === 'rest' ? null : energy(S, day), said = p => p.show.sleep ? span(p.show.sleep * 60) : p.show.mins != null ? `${Math.round(p.show.mins)} min` : p.show.bpm ? `${p.show.bpm} bpm` : p.show.ms ? `${p.show.ms} ms` : STATE[p.show.load][0], to = d => { setOpen(null); location.replace('#/ready' + (d === now ? '' : '/' + d)); };
   return html`<main><${Head} title="Recovery" sub=${day === now ? 'This morning' : fLong(day)} /><${WellTabs} at="ready" />
     <section class=${'readyh is-' + r.is}><${Dot} is=${r.is} s=${64} /><div><h2>${r.is === 'rest' ? n ? 'Nothing for this morning' : 'Needs a few nights' : R.SAYS[r.is][0]}</h2><p>${r.is === 'rest' ? n >= 7 ? 'Your watch has not sent last night yet. Open its app, let it sync, then come back.' : 'This compares your sleep, heart rate and training with your own usual, so it needs about a week of nights from a watch.' : R.because(r)}</p></div></section>
+    <${Notices} />
     ${r.is === 'rest' && html`<div class="pad"><button class="btn primary" onClick=${() => go('devices')}>${n ? 'Update from your watch' : 'Connect a watch'}</button></div>`}
     ${r.is === 'easy' && html`<div class="pad two-b"><button class="btn" onClick=${() => go('classes/move')}>Gentle classes</button><button class="btn" onClick=${() => go('calm')}>Breathe</button></div>`}
     ${n >= 7 && html`<div class="days14" role="group" aria-label="The last two weeks">${strip.map(x => html`<button key=${x.d} aria-pressed=${x.d === day} aria-label=${`${fDayMonth(x.d)}, ${MARK[x.is][1]}`} onClick=${() => to(x.d)}><${Dot} is=${x.is} s=${26} /><small>${+x.d.slice(8)}</small></button>`)}</div>`}
     ${e && html`<${Sec} title="Energy" note="A rough idea of how much you have in you today."><div class="pad-x"><${Dialet} v=${e.v} word=${e.word} say="Out of 100, from the parts below." /></div><${Factors} list=${e.list.map(p => ({ ...p, text: said(p), usual: p.show.usual && `Your usual is ${Math.round(p.show.usual)}.` }))} /></${Sec}>`}
     ${r.list.length > 0 && html`<${Sec} title="Against your usual" note="The shaded part is your own range over the last four weeks. Tap one to see it day by day."><div class="pad-x">${r.list.map(p => html`<div key=${p.k}><${Band} p=${p} on=${open === p.k} pick=${() => setOpen(open === p.k ? null : p.k)} />${open === p.k && html`<${History} p=${p} date=${day} />`}</div>`)}</div></${Sec}>`}
-    <${Strain} date=${day} /><${Signs} />
+    <${Strain} date=${day} /><${Signs} /><${Taken} />
     <p class="note pad-x mt">This is a guide for training and says nothing about illness. How you feel counts for more than any watch. If something worries you, speak to your GP.</p>
     <div class="pad"><button class="btn" onClick=${() => go('devices')}><${Icon} n="watch" />Watches and health data</button></div></main>`;
 }

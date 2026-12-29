@@ -101,7 +101,8 @@ export function session(o) {
   const said = [o.hr > 30 && `average heart rate ${Math.round(o.hr)}`, o.kcal > 0 && `${Math.round(o.kcal)} kcal`].filter(Boolean).join(', '), km = o.km > .05 ? Math.round(o.km * 100) / 100 : 0;
   return { id: `wt-${o.id || o.s}`, date, name: ex, note: `From ${o.src}${said ? `: ${said}` : ''}`, start: o.s, end: o.e || o.s + secs * 1000, watch: o.kind, entries: [{ id: 'e' + (o.id || o.s), ex: exerciseId(ex), note: '', sets: [{ w: 0, r: 0, t: secs, ...(km && { d: km }) }] }] };
 }
-const SIGN = ['spo2', 'br', 'vo2', 'fat', 'act', 'burn', 'floors', 'smm', 'lean', 'bw', 'bone', 'bmr'], RANGE = { smm: [5, 90, 1], lean: [18, 200, 1], bw: [10, 130, 1], bone: [.4, 9, 1], bmr: [600, 5000, 0], spo2: [60, 100.5, 0], br: [5, 50, 1], vo2: [10, 95, 1], fat: [2, 75, 1], act: [0, 12000, 0], burn: [500, 15000, 0], floors: [0, 1000, 0] };
+const SIGN = ['spo2', 'br', 'vo2', 'fat', 'act', 'burn', 'floors', 'smm', 'lean', 'bw', 'bone', 'bmr', 'skin', 'sys', 'dia', 'sen', 'sls', 'apnea', 'irr'];
+export const RANGE = { skin: [20, 42, 1], sys: [60, 260, 0], dia: [30, 160, 0], sen: [0, 101, 0], sls: [0, 101, 0], apnea: [0, 3, 0], irr: [0, 2, 0], smm: [5, 90, 1], lean: [18, 200, 1], bw: [10, 130, 1], bone: [.4, 9, 1], bmr: [600, 5000, 0], spo2: [60, 100.5, 0], br: [5, 50, 1], vo2: [10, 95, 1], fat: [2, 75, 1], act: [0, 12000, 0], burn: [500, 15000, 0], floors: [0, 1000, 0] };
 /** Keeps a reading if it is one a person could have. */
 export const sign = (r, d, k, v) => { const [lo, hi, n] = RANGE[k]; if (d && v > lo && v < hi && +v.toFixed(n)) put(r, d, { [k]: Math.min(k === 'spo2' ? 100 : hi, +v.toFixed(n)) }); };
 export const blank = src => ({ src, sleep: [], days: new Map(), weights: new Map(), workouts: [] }), put = (r, d, o) => { if (d) r.days.set(d, { ...r.days.get(d), ...o }); };
@@ -171,13 +172,24 @@ async function readGoogle(files, say) {
   return finish(r);
 }
 /* ---------- Health Connect, sent over by the Android app ---------- */
-export function readBridge(j) {
+/** Readings of the body by the day, which arrive the same way from Health Connect and from Samsung Health itself. */
+function bodily(r, j) {
+  for (const k of SIGN) for (const [d, v] of j[k] || []) if (okDate(d)) sign(r, d, k, v);
+  for (const [d, o] of j.comp || []) if (okDate(d) && o) { for (const [k, v] of [['fat', o.fat], ['lean', o.lean], ['smm', o.muscle], ['bw', o.water], ['bone', o.bone], ['bmr', o.bmr]]) if (num(v) > 0) sign(r, d, k, num(v)); if (o.kg > 25 && o.kg < 400 && !r.weights.has(d)) r.weights.set(d, Math.round(o.kg * 100) / 100); }
+  return r;
+}
+/** What Samsung Health gave Ledger directly. With `state`, days that already have a figure from somewhere else keep it, so the two never take turns to overwrite each other. */
+export function readSam(j, state) {
+  const r = bodily(blank('Samsung Health'), { ...j, sls: j.score }); if (state) { for (const [d, x] of r.days) { const was = state.days[d] || {}, o = Object.fromEntries(Object.entries(x).filter(([k]) => !(was[k] > 0))); if (Object.keys(o).length) r.days.set(d, o); else r.days.delete(d); } for (const b of state.bodyweight) r.weights.delete(b.date); }
+  return finish(r);
+}
+/** `sam` fills in what Samsung Health keeps back from Health Connect. Where both have a figure, Health Connect's stands. */
+export function readBridge(j, sam) {
   const r = blank('Health Connect'), T = (t, off) => t + (off ?? here(t)) * MIN;
   for (const x of j.sleep || []) r.sleep.push({ s: T(x.s, x.off), e: T(x.e, x.off), st: (x.st || []).map(([k, a, b]) => [k, T(a, x.off), T(b, x.off)]), hr: num(x.hr) });
   for (const [k, lo, hi] of [['steps', 0, 2e5], ['rhr', 25, 150], ['hrv', 3, 300]]) for (const [d, v] of j[k] || []) if (okDate(d) && v > lo && v < hi) put(r, d, { [k]: Math.round(v) });
   for (const [d, v] of j.weight || []) if (okDate(d) && v > 25 && v < 400) r.weights.set(d, Math.round(v * 100) / 100);
-  for (const k of SIGN) for (const [d, v] of j[k] || []) if (okDate(d)) sign(r, d, k, v);
-  for (const [d, o] of j.comp || []) if (okDate(d) && o) { for (const [k, v] of [['fat', o.fat], ['lean', o.lean], ['smm', o.muscle], ['bw', o.water], ['bone', o.bone], ['bmr', o.bmr]]) if (num(v) > 0) sign(r, d, k, num(v)); if (o.kg > 25 && o.kg < 400 && !r.weights.has(d)) r.weights.set(d, Math.round(o.kg * 100) / 100); }
+  bodily(r, j); if (sam) { const s = readSam(sam); for (const [d, x] of s.days) r.days.set(d, { ...x, ...r.days.get(d) }); for (const [d, v] of s.weights) if (!r.weights.has(d)) r.weights.set(d, v); }
   for (const x of j.ex || []) { const w = session({ ...x, id: 'h' + x.id, kind: kindFrom(x.type), off: x.off ?? here(x.s), src: x.app || 'Health Connect' }); if (w) r.workouts.push(w); }
   return finish(r);
 }

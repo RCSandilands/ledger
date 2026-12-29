@@ -287,6 +287,10 @@ class MainActivity : ComponentActivity() {
         /** Opens Health Connect, or one of the apps Ledger knows. False if it is not on this phone. */
         @JavascriptInterface fun open(what: String): Boolean = runCatching { startActivity(if (what == "hc") HealthConnectClient.getHealthConnectManageDataIntent(this@MainActivity) else packageManager.getLaunchIntentForPackage(Health.APPS.getValue(what))!!) }.isSuccess
         @JavascriptInterface fun readHealth(id: String, from: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.read(from.toLong()).toString() } }
+        /** Samsung Health's own readings, straight from it: none, away (Samsung Health is not here) or ready. Both calls say {ok:false, why} in place of failing. */
+        @JavascriptInterface fun samState(): String = runCatching { Samsung.state(applicationContext) }.getOrDefault("none")
+        @JavascriptInterface fun samAsk(id: String) { lifecycleScope.launch { reply(id, true, try { Samsung.ask(this@MainActivity).toString() } catch (e: CancellationException) { throw e } catch (e: Throwable) { Sam.bad("busy").toString() }) } }
+        @JavascriptInterface fun samRead(id: String, from: String) { answer(id, "Samsung Health did not answer. Try again in a minute.") { Samsung.read(applicationContext, from.toLong()).toString() } }
         @JavascriptInterface fun awake(on: Boolean) = runOnUiThread { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         @JavascriptInterface fun say(text: String) = runOnUiThread {
             if (voice == null) voice = TextToSpeech(this@MainActivity) { if (it == TextToSpeech.SUCCESS) { voice?.language = Locale.UK; if (text.isNotEmpty()) voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "l") } }
