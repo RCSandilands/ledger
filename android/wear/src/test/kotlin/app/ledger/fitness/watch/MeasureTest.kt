@@ -106,3 +106,17 @@ class MeasureTest {
     @Test fun big() = look("measure-44")
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun small() { RuntimeEnvironment.setFontScale(1.24f); look("measure-192") }
 }
+
+/** The watch file opened on a phone, by mistake. */
+@RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w384dp-h854dp-xhdpi")
+class PhoneTest {
+    @Test fun says() {
+        org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature("android.hardware.type.watch", false)
+        val a = org.robolectric.Robolectric.buildActivity(MainActivity::class.java).setup().get(); val l = ArrayList<String>()
+        fun walk(v: android.view.View) { if (v is android.widget.TextView) { l += v.text.toString(); assertTrue("cut off: ${v.text}", (0 until v.lineCount).all { v.layout.getEllipsisCount(it) == 0 }) }; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
+        val v = a.window.decorView; walk(v); assertTrue(l.toString(), l.any { it.contains("watch app") } && l.any { it.contains("Do not uninstall") })
+        System.getProperty("shots")?.let { val b = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888); v.draw(android.graphics.Canvas(b)); java.io.File(it, "phone.png").outputStream().use { o -> b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o) } }
+    }
+}

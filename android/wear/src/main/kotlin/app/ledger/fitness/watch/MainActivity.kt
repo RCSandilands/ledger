@@ -83,15 +83,19 @@ abstract class Page(private val what: String) : Kit() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); page = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }; setContentView(page)
+        if (!onWatch()) return
         if (b == null) { begin(intent); if (what == "all" && intent?.action == Intent.ACTION_MAIN && Hold.glimpse(this).live?.done == false) go(LivePage::class.java) }; at = b?.getInt("at") ?: 0
     }
+    /** This file opens on a phone too, where it stands in Ledger's place. */
+    private fun onWatch() = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH) || resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_WATCH
+    private fun wrong() { page.removeAllViews(); page.addView(col(text("This is the watch app", 24f, Color.WHITE, true), text("It only works on a Galaxy Watch. On this phone it has taken the place of Ledger.", 17f, Color.LTGRAY, lines = 9).top(16f), text("To put that right, open the file called Ledger-Phone.apk and choose Update. Do not uninstall this first, because that would delete what you have logged.", 17f, Color.WHITE, lines = 12).top(16f)), FrameLayout.LayoutParams(px(minOf(w - 48, 420f)), -2, android.view.Gravity.CENTER)) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); begin(i) }
     private fun begin(i: Intent?) { val s = i?.getIntExtra("rest", 0) ?: 0; if (s in 10..900) Rest.start(this, s) }
     private fun go(to: Class<out Page>) = startActivity(Intent(this, to))
     private val changed: () -> Unit = { runOnUiThread { draw() } }
     private val ended: () -> Unit = { runOnUiThread { done() } }
     /** The countdown while there is one, or the page itself. */
-    private fun draw() { if (Rest.left(this) == null || what == "shop") show() else if (ringView == null || !Rest.live(this)) timer() }
+    private fun draw() { if (!onWatch()) wrong() else if (Rest.left(this) == null || what == "shop") show() else if (ringView == null || !Rest.live(this)) timer() }
     override fun onStart() { super.onStart(); Hold.changed = changed; over = ended; if (what == "live") Hold.join(this); Hold.catchUp(this) }
     override fun onResume() { super.onResume(); ringView = null; draw() }
     override fun onPause() { super.onPause(); page.removeCallbacks(tick) }

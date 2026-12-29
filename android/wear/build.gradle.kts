@@ -21,7 +21,7 @@ android {
         applicationId = phone.applicationId
         minSdk = 30
         targetSdk = 36
-        versionCode = 1000 + phone.versionCode!!
+        versionCode = phone.versionCode!! - 1000
         versionName = phone.versionName
     }
     if (key.isNotEmpty()) signingConfigs.create("release") {
