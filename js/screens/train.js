@@ -5,6 +5,7 @@ import { today, fDayMonth, ago } from '../lib/dates.js';
 import { muscleStatus, thousands } from '../lib/stats.js';
 import { MUSCLES, MAIN_MUSCLES } from '../lib/muscles.js';
 import { workoutTitle, exNames, repeatWorkout, startRoutine, begin, reopen } from './common.js';
+import { Stopped } from './resume.js';
 import { NextUp, plural } from './plan.js';
 import { CoachCard } from './weekly.js';
 import { RecoverCard } from './recover.js';
@@ -18,7 +19,7 @@ const QuickCard = ({ first }) => html`<button class=${'card linkcard' + (first ?
 export function Train() {
   useStore(); const now = today(), p = activePlan(), last = S.workouts[0], due = muscleStatus(S.workouts, exMap(), now).filter(s => MAIN_MUSCLES.includes(s.muscle) && s.due && s.since <= 90), r = activeRun(), ev = activeEvent(), rest = S.plans.filter(x => x !== p && x !== r && x !== ev);
   return html`<main><${Head} title="Train" sub=${last ? `Last trained ${ago(last.date, now)}` : ''} /><${TrainTabs} at="train" />
-    ${S.active ? html`<div class="pad"><button class="btn primary xl" onClick=${() => reopen()}>Continue workout</button></div>` : ''}
+    ${S.active ? html`<div class="pad"><button class="btn primary xl" onClick=${() => reopen()}>Continue workout</button></div>` : ''}<${Stopped} />
     <${CoachCard} /><${RecoverCard} />${ev ? html`<${NextEvent} p=${ev} /><div class="pad-x two-a"><button class="btn" onClick=${() => go('plan/' + ev.id)}><${Icon} n="cal" s="20" />See the plan</button><button class="btn" onClick=${() => begin([], '')}><${Icon} n="plus" s="20" />Workout</button></div><${QuickCard} />` : p ? html`<${NextUp} p=${p} /><div class="pad-x two-a"><button class="btn" onClick=${() => go('plan/' + p.id)}><${Icon} n="cal" s="20" />See the plan</button><button class="btn" onClick=${() => begin([], '')}><${Icon} n="plus" s="20" />Workout</button></div><${QuickCard} />`
     : html`<${QuickCard} />
       <div class="card"><h2>Follow a programme</h2><p class="mut">Women’s and men’s splits, big lifts, phased programmes and classes, or have one built around you.</p><div class="thumbs">${['barbell squat', 'pull up', 'flat barbell bench press', 'running (outdoor)', 'deadlift'].map(x => html`<${Thumb} x=${ex(x)} s="60" />`)}</div><div class="two-a"><button class="btn primary" onClick=${() => go('find')}>Find my plan</button><button class="btn" onClick=${() => go('programmes')}>See them all</button></div></div><div class="pad-x"><button class="btn" onClick=${() => begin([], '')}><${Icon} n="plus" s="20" />Start an empty workout</button></div>`}

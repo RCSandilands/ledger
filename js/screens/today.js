@@ -1,3 +1,4 @@
+import { Stopped } from './resume.js';
 import { html, useState, useStore, Icon, Mark, Sec, Seg, go } from '../ui/kit.js';
 import { S, exMap, eaten, activePlan, activeRun, activeEvent, saveProfile, leftOpen } from '../lib/store.js';
 import { today, fLong, ago, addDays, daysBetween } from '../lib/dates.js';
@@ -57,7 +58,7 @@ export function Today() {
   }, { order, off } = homeOf(p), l0 = order.filter(k => !off.includes(k)), due = weekOf(S, now, now, workoutTitle)[0].due.map(x => x.pid), runFirst = !p.home && run && due.includes(run.id) && !(plan && due.includes(plan.id)) && !(ev && due.includes(ev.id)), l = runFirst ? ['run', ...l0.filter(k => k !== 'run')] : l0, at = layoutOf(p), at1 = Math.max(0, ...['train', 'run'].map(k => l.indexOf(k)).filter(i => i >= 0 && i < 2)), Lay = { now: NowLayout, list: ListLayout, tiles: TilesLayout }[at];
   return html`<main class=${'day-' + at}><${Trying} /><header class="top"><${Mark} s="30" /><div class="grow"><h1>${fLong(now)}</h1><p>${last ? `Last trained ${ago(last.date, now)}` : `Welcome, ${p.name}`}</p></div><button class="plate" aria-label="Your profile and settings" onClick=${() => go('settings')}>${(p.name || '?')[0].toUpperCase()}</button></header>
     <button class="gobar" onClick=${() => go('search')}><${Icon} n="search" s="20" />Search, log or ask anything</button>
-    ${S.active && (leftOpen() ? html`<${LeftOpen} />` : html`<div class="pad"><button class="btn primary xl" onClick=${() => reopen()}>Continue workout</button></div>`)}
+    ${S.active && (leftOpen() ? html`<${LeftOpen} />` : html`<div class="pad"><button class="btn primary xl" onClick=${() => reopen()}>Continue workout</button></div>`)}<${Stopped} />
     ${S.saveError && html`<div class="banner bad"><span>Your phone refused the last save, often because it is out of space. Free some up, then save a backup.</span><button onClick=${backupNow}>Back up</button></div>`}
     ${S.days[now]?.todo && html`<section class="card todos"><h2>Also today</h2><${Todos} d=${now} /></section>`}<${RecoverCard} />
     ${Lay ? html`<${Lay} />${ask}<${ChallengeCard} />${PARTS.year()}` : l.map((k, i) => html`<${Part} key=${k}>${PARTS[k]()}</${Part}>${i === at1 && ask}`)}${!Lay && !l.length && ask}${!Lay && !l.length && html`<p class="note pad">Everything on Today is hidden. You can bring parts back in Settings, under Today screen.</p>`}

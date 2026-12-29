@@ -1,5 +1,5 @@
 import { html, useState, useEffect, Icon, useStore, go, useRoute } from '../ui/kit.js';
-import { S, setRest, leftOpen, carryOn, finishWorkout, discardActive } from '../lib/store.js';
+import { S, ex, setRest, leftOpen, carryOn, finishWorkout, discardActive } from '../lib/store.js';
 import { clock, iso, ago } from '../lib/dates.js';
 import { reopen } from './common.js';
 import { armSound, play } from '../ui/feel.js';
@@ -35,5 +35,16 @@ export function LeftOpen() {
 }
 export function MiniBar() {
   useTick(500, !!S.active); if (!S.active) return null; if (leftOpen()) return html`<button class="minibar" onClick=${() => reopen()}><${Icon} n="timer" /><span class="grow">A workout is still open</span><b>Look</b></button>`; const left = S.rest ? (S.rest.end - Date.now()) / 1000 : 0;
-  return html`<button class="minibar" onClick=${() => reopen()}><${Icon} n="timer" /><span class="grow">${S.active.held ? 'Workout paused' : 'Workout in progress'}</span><b class="num">${left > 0 ? `${S.rest.hold ? 'Hold' : 'Rest'} ${clock(Math.ceil(left))}` : clock(((S.active.held || Date.now()) - S.active.start) / 1000)}</b><${Icon} n="up" s="18" /></button>`;
+  const e = nowOn(S.active), k = e ? e.sets.findIndex(s => !s.done) : -1;
+  return html`<button class="minibar" aria-label="Back to your workout" onClick=${() => reopen()}><${Icon} n=${S.active.held ? 'pause' : 'timer'} /><span class="grow mini-w"><b>${e ? ex(e.ex).name : S.active.entries.length ? 'Every set is done' : 'Workout in progress'}</b>${e && html`<small>${S.active.held ? 'Paused at ' : ''}${e.sets[k].warm ? S.active.held ? 'a warm-up set' : 'Warm-up set' : `${S.active.held ? 'set' : 'Set'} ${e.sets.slice(0, k + 1).filter(s => !s.warm).length} of ${e.sets.filter(s => !s.warm).length}`}</small>`}</span><b class="num">${left > 0 ? `${S.rest.hold ? 'Hold' : 'Rest'} ${clock(Math.ceil(left))}` : clock(((S.active.held || Date.now()) - S.active.start) / 1000)}</b><${Icon} n="up" s="18" /></button>`;
+}
+/** The exercise being done: the one that is open, or the first with sets left. */
+const nowOn = w => { const left = e => e.sets.some(s => !s.done); return w.entries.find(e => e.id === w.open && left(e)) || w.entries.find(left); };
+/** Whether the bar at the bottom has a tab for the workout: while one is open, and for a day after one is stopped. */
+export const hasWorkout = () => !!S.active || (S.profile?.parked || []).some(w => Date.now() - w.held < 18 * 36e5);
+/** The tab itself. It counts the rest down, so that can be seen from any page. */
+export function WorkTab({ on }) {
+  useTick(500, !!S.rest); const left = S.rest ? (S.rest.end - Date.now()) / 1000 : 0;
+  const tap = e => { e.preventDefault(); if (!on) return S.active ? reopen() : go('workout'); (document.querySelector('.wk .ent:not(.foldw)') || document.body).scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  return html`<a href="#/workout" class=${'wtab' + (S.active ? ' going' : '')} aria-label=${S.active ? 'Workout, open now' : 'Workout, stopped'} aria-current=${on ? 'page' : undefined} onClick=${tap}><${Icon} n=${S.active && !S.active.held ? 'timer' : 'pause'} /><span class="num">${left > 0 ? clock(Math.ceil(left)) : 'Workout'}</span></a>`;
 }

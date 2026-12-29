@@ -68,3 +68,15 @@ export function onLock(w, rest, name, say, now = Date.now()) {
   if (!w || w.duo || !w.entries.length) return null; const st = facing(w), s = st.now, set = q => q.k === 'warm' ? 'Warm-up' : `${placeText(q)}${say(q.e.sets[q.i]) ? `, ${say(q.e.sets[q.i])}` : ''}`, ex = q => name(q.k === 'warm' ? q.p.ex : q.e.ex), on = rest && rest.end > now;
   return { to: w.guide ? 'guided' : 'workout', start: w.start, held: w.held || 0, n: st.n, of: st.list.length, t: s ? ex(s) : 'All your sets are done', s: s ? set(s) : 'Open Ledger to finish the workout', done: !s, rest: on && !rest.hold ? rest.end : 0, hold: on && rest.hold ? rest.end : 0, what: on && rest.hold ? rest.hold.name : '' };
 }
+
+/* Stopping part way, and picking up again */
+export const counts = w => { const l = w.entries.flatMap(e => [...e.sets, ...(w.duo ? e.mate?.sets || [] : [])]); return { all: l.length, done: l.filter(s => s.done).length }; };
+/** A stopped workout, running again from now. The time it was stopped is not counted, and it belongs to the day it is finished. */
+export function woken(w, now, day) { const a = structuredClone(w), by = now - (a.held || now); a.start += by; for (const e of a.entries) for (const s of [...e.sets, ...(e.mate?.sets || [])]) if (s.at) s.at += by; delete a.held; a.date = day; return a; }
+/** Lifting logged here today or yesterday can be opened again. Runs, classes and shared workouts cannot. */
+export const canReopen = (w, day) => { const d = (Date.parse(day) - Date.parse(w.date)) / 864e5; return d >= 0 && d <= 1 && w.src === 'ledger' && !w.cls && !w.track && !w.watch && !w.run && !w.with && !w.pair && w.start > 0 && w.end > w.start && w.entries.length > 0; };
+/** A finished workout as it was before it was finished. `full` is what was open then, if it is still kept. */
+export function unfinished(w, full) {
+  const src = full?.id === w.id ? full : { ...w, entries: w.entries.map(e => ({ ...e, sets: e.sets.map(s => ({ ...s, done: true })) })) }, a = structuredClone(src);
+  a.entries.forEach((e, i) => { e.id ||= `${w.id}-${i}`; e.sets.forEach(s => { if (s.done) s.at ||= w.end; }); }); Object.assign(a, { start: w.start, end: null, held: w.end, name: w.name, note: w.note, again: true }); delete a.open; return a;
+}

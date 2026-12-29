@@ -1,4 +1,5 @@
 // All state lives in memory and every change is written straight to IndexedDB on this device.
+import { woken, unfinished } from './session.js';
 import { trace, clear as clearBeat } from './beat.js';
 import { library, makeExercise, exerciseId, LIB_VERSION } from './muscles.js';
 import { buildIndex, working } from './stats.js';
@@ -114,6 +115,7 @@ export async function applyMerge(from, to, res) {
   S.plans = S.plans.map(p => plans.find(q => q.id === p.id) || p); S.workouts = S.workouts.map(w => W.get(w.id) || w); S.routines = S.routines.map(r => R.get(r.id) || r);
   S.exercises = S.exercises.filter(e => e.id !== from.id).map(e => e.id === to.id ? target : e);
   if (S.active) { S.active.entries.forEach(e => { if (e.ex === from.id) e.ex = to.id; }); setKv('active', S.active); }
+  if (S.profile.parked?.length || S.profile.undone) { [...(S.profile.parked || []), S.profile.undone].forEach(w => w?.entries.forEach(e => { if (e.ex === from.id) e.ex = to.id; })); setKv('profile', S.profile); }
   emit(true);
 }
 
@@ -143,15 +145,34 @@ export function leftOpen(a = S.active, now = Date.now()) {
 /** Picks a workout up again after hours away, without counting the hours. */
 export function carryOn() { const a = S.active, l = leftOpen(); if (!l) return; a.held ||= l.at; holdWorkout(); }
 export function finishWorkout() {
+  const was = S.active;
   const w = clean({ ...S.active, end: leftOpen()?.at || S.active.held || Date.now() }); S.active = null; S.rest = null;
   setKv('active', null); setKv('rest', null);
-  if (w.entries.length) { S.profile.sinceBackup = (S.profile.sinceBackup || 0) + 1; setKv('profile', S.profile); saveWorkout(w); return w; }
+  if (w.entries.length) { keepRest(was, w); S.profile.sinceBackup = (S.profile.sinceBackup || 0) + 1; setKv('profile', S.profile); saveWorkout(w); return w; }
   emit(); return null;
 }
+/** What a workout still had to do when it was finished, so that the last one can be opened again. */
+const keepRest = (a, w) => { const more = a.entries.some(e => e.sets.some(s => !s.done)); if (more && !a.duo) S.profile.undone = clone({ ...a, id: w.id }); else delete S.profile.undone; };
+const parkedNow = () => S.profile.parked || [];
+/** Puts the open workout aside with everything ticked so far. Gives it back, or nothing if it was empty. */
+export function shelve() {
+  const a = S.active; if (!a) return null; if (a.entries.length) { a.held ||= leftOpen()?.at || Date.now(); saveProfile({ parked: [a, ...parkedNow().filter(p => p.id !== a.id)] }); }
+  S.active = null; S.rest = null; setKv('active', null); setKv('rest', null); emit(); return a.entries.length ? a : null;
+}
+/** Opens a workout, putting aside any other that is open. */
+const openIt = a => { if (S.active && S.active.id !== a.id) shelve(); S.rest = null; setKv('rest', null); S.active = a; persistActive(); };
+export function resume(id) { const w = parkedNow().find(p => p.id === id); if (!w) return; openIt(woken(w, Date.now(), today())); dropParked(id); }
+export const dropParked = id => saveProfile({ parked: parkedNow().filter(p => p.id !== id) });
+/** Undoes a discard. */
+export function bringBack(a, aside) { if (aside) saveProfile({ parked: [a, ...parkedNow().filter(p => p.id !== a.id)] }); else openIt(a); }
+/** Opens a finished workout again. The saved one stays in the log until this one is finished in its place. */
+export function reopenWorkout(w) { openIt(woken(unfinished(w, S.profile.undone), Date.now(), w.date)); }
+/** Saves a stopped workout as it is, without opening it. */
+export function saveParked(id) { const w = parkedNow().find(p => p.id === id); if (!w) return null; const a = S.active, r = S.rest; S.active = w; const f = finishWorkout(); S.active = a; S.rest = r; if (a) setKv('active', a); if (r) setKv('rest', r); dropParked(id); return f; }
 export function discardActive() { S.active = null; S.rest = null; setKv('active', null); setKv('rest', null); emit(); }
 /** Drops sets that were never ticked, and exercises left with none. */
 export function clean(w) {
-  const c = clone(w); if (c.duo?.name && c.entries.some(e => e.mate?.sets?.some(s => s.done))) c.with = c.duo.name; delete c.duo; delete c.prep; delete c.held; delete c.guide; delete c.passed; delete c.open; delete c.last;
+  const c = clone(w); if (c.duo?.name && c.entries.some(e => e.mate?.sets?.some(s => s.done))) c.with = c.duo.name; delete c.duo; delete c.prep; delete c.held; delete c.again; delete c.guide; delete c.passed; delete c.open; delete c.last;
   c.entries = c.entries.map(({ goal, why, mate, main, fin, rest, each, rows, ...e }) => ({ ...e, sets: e.sets.filter(s => s.done).map(({ done, at, ...s }) => s) })).filter(e => e.sets.length);
   return c;
 }

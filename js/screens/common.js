@@ -1,4 +1,4 @@
-import { S, ex, index, exMap, startWorkout, newEntry, uid, setRest, persistActive, emit } from '../lib/store.js';
+import { S, ex, index, exMap, startWorkout, newEntry, uid, setRest, persistActive, shelve, emit } from '../lib/store.js';
 import { achievements, records, kindOf, kg, kg1, setText, working, workoutVolume, setCount, tonnes, many } from '../lib/stats.js';
 import { fMonthShort, today } from '../lib/dates.js';
 import { go, toast, confirmSheet, html, openSheet, closeSheet, useStore, Icon } from '../ui/kit.js';
@@ -35,10 +35,10 @@ export const bestText = (x, sessions) => {
 };
 /** Back to the open workout, the way it was being followed. */
 export const reopen = () => go(S.active?.guide && !S.active.duo ? 'guided' : 'workout');
-/** Starting while another workout is open would lose it, so check first. */
+/** Only one workout is open at a time. Starting another puts this one aside. */
 export function begin(entries, name, extra) {
   const run = () => { startWorkout(entries, name, extra); if (S.profile.guide && entries.length) { S.active.guide = true; persistActive(); } reopen(); };
-  if (S.active && S.active.entries.some(e => e.sets.some(s => s.done))) confirmSheet({ title: 'A workout is already open', body: 'Starting another one discards the sets you have ticked in it. To keep them, go back and finish it first.', yes: 'Discard and start new', run });
+  if (S.active && S.active.entries.some(e => e.sets.some(s => s.done))) confirmSheet({ title: 'A workout is already open', body: 'It will be stopped, with your ticked sets kept. You can resume it from Train.', yes: 'Stop it and start this one', danger: false, run: () => { shelve(); run(); } });
   else run();
 }
 export const repeatWorkout = w => begin(w.entries.map(e => ({ id: uid(), ex: e.ex, note: '', ...(e.pair && { pair: true }), sets: e.sets.map(s => ({ ...s, done: false })) })), w.name || '');
