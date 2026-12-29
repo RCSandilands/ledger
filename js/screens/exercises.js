@@ -1,6 +1,6 @@
 import { TrainTabs } from '../ui/areas.js';
 import { familyOf } from '../lib/programmes.js';
-import { html, useState, useStore, Head, Seg, Chips, Sec, Line, go, Icon, openSheet, closeSheet, toast, confirmSheet, Gone } from '../ui/kit.js';
+import { html, useState, useEffect, useRef, useStore, Head, Seg, Chips, Sec, Line, go, Icon, openSheet, closeSheet, toast, confirmSheet, Gone } from '../ui/kit.js';
 import { S, ex, exMap, index, saveExercise, saveProfile, applyMerge, newEntry, persistActive } from '../lib/store.js';
 import { today, addDays, fFull, fMonth, ago } from '../lib/dates.js';
 import { records, kindOf, kg, kg1, setText, e1rm, thousands } from '../lib/stats.js';
@@ -18,12 +18,13 @@ import { RestPick } from './workout.js';
 const url = id => 'exercise/' + encodeURIComponent(id);
 let keep = { q: '', cat: null };
 export function Exercises() {
-  useStore(); const [q, setQ] = useState(keep.q), [cat, setCat] = useState(keep.cat); keep = { q, cat };
-  const all = searchExercises(q, cat), done = all.filter(a => a.ss), rest = all.filter(a => !a.ss);
+  useStore(); const [q, setQ0] = useState(keep.q), [cat, setCat0] = useState(keep.cat), setQ = v => { setQ0(v); setN(40); }, setCat = v => { setCat0(v); setN(40); }; keep = { ...keep, q, cat };
+  const all = searchExercises(q, cat), done = all.filter(a => a.ss), rest = all.filter(a => !a.ss), [n, setN] = useState(keep.q === q && keep.cat === cat && keep.n || 40), end = useRef(), more = n < all.length; keep.n = n;
+  useEffect(() => { if (!more) return; const o = new IntersectionObserver(([x]) => x.isIntersecting && setN(k => k + 60), { rootMargin: '1200px' }); o.observe(end.current); return () => o.disconnect(); }, [more, n]);
   const row = ({ e, ss }) => html`<button class="pick" key=${e.id} onClick=${() => go(url(e.id))}><${Thumb} x=${e} /><span class="grow"><span>${e.name}</span><small>${ss ? `${ss.length} ${ss.length === 1 ? 'session' : 'sessions'}, ${ago(ss.at(-1).date)}` : e.category}</small></span><span class="num mut">${ss ? bestText(e, ss) : ''}</span></button>`;
   return html`<main><${Head} title="Exercises" right=${html`<button class="iconbtn" aria-label="New exercise" onClick=${() => openSheet(() => html`<${NewExercise} cat=${cat} done=${id => go(url(id))} />`, { label: 'New exercise' })}><${Icon} n="plus" /></button>`} /><${TrainTabs} at="exercises" />
     <div class="pad-x"><${SearchBox} q=${q} set=${setQ} /></div><${Chips} label="Category" value=${cat} onChange=${setCat} options=${[[null, 'All'], ...CATEGORIES.map(c => [c, c])]} />
-    ${done.map(row)}${rest.length > 0 && html`<h2 class="month">${done.length ? 'Not tried yet' : 'Exercise library'}</h2>${rest.map(row)}`}${!all.length && html`<p class="note pad">Nothing matches. Use the plus button to create it.</p>`}</main>`;
+    ${done.slice(0, n).map(row)}${rest.length > 0 && n > done.length && html`<h2 class="month">${done.length ? 'Not tried yet' : 'Exercise library'}</h2>${rest.slice(0, n - done.length).map(row)}`}${more && html`<div ref=${end} class="note pad">Loading more</div>`}${!all.length && html`<p class="note pad">Nothing matches. Use the plus button to create it.</p>`}</main>`;
 }
 export function ExercisePage({ id }) {
   useStore(); const x = exMap().get(id), [metric, setMetric] = useState(null), [range, setRange] = useState(() => (index().get(id) || []).filter(s => s.date >= addDays(today(), -365)).length >= 6 ? 365 : 0), [n, setN] = useState(12);

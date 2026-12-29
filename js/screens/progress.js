@@ -1,3 +1,4 @@
+import { Areas } from '../ui/areas.js';
 import { html, useState, useStore, Head, Seg, Chips, Sec, Line, go, Empty, Icon } from '../ui/kit.js';
 import { S, exMap, index } from '../lib/store.js';
 import { today, addDays, fDayMonth, fMonth, fFull, fMonthShort, daysBetween, ago } from '../lib/dates.js';
@@ -12,7 +13,7 @@ import { levelsFor } from './today.js';
 const TABS = [['overview', 'Overview'], ['strength', 'Strength'], ['muscles', 'Muscles'], ['calendar', 'Calendar'], ['records', 'Records']];
 export function Progress({ tab = 'overview', arg }) {
   useStore();
-  return html`<main><${Head} title="Progress" /><${Chips} label="View" value=${tab} options=${TABS} onChange=${t => location.replace('#/progress/' + t)} />
+  return html`<main><${Head} title="Progress" /><${Areas} of=${TABS.map(([k, t]) => ['progress/' + k, t])} at=${'progress/' + tab} label="Progress" />
     ${!S.workouts.length ? html`<${Empty} title="No workouts to chart yet" body="Finish a workout, or bring your history from another app, and your progress appears here." action="Go to Train" run=${() => go('train')} />` : tab === 'muscles' ? html`<${Muscles} m=${arg} />` : tab === 'calendar' ? html`<${Calendar} />` : tab === 'records' ? html`<${Records} />` : tab === 'strength' ? html`<${Strength} />` : html`<${Overview} />`}</main>`;
 }
 export const RANGES = [[90, '3 months'], [365, '1 year'], [1095, '3 years'], [0, 'All']];

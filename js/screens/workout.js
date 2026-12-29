@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useStore, Icon, Mark, openSheet, closeSheet, go, goBack, toast, confirmSheet, Toggle, Seg } from '../ui/kit.js';
-import { S, ex, index, holdWorkout, setRest, persistActive, newEntry, finishWorkout, discardActive, saveWorkout, clean, emit, saveExercise, uid } from '../lib/store.js';
+import { S, ex, index, holdWorkout, setRest, persistActive, newEntry, finishWorkout, discardActive, leftOpen, saveWorkout, clean, emit, saveExercise, uid } from '../lib/store.js';
 import { achievements, kindOf, setText, leftText, many, kg, kg1, records, platesFor, e1rm } from '../lib/stats.js';
 import { nextUp, warmups, chain, turn } from '../lib/coach.js';
 import { allDone, inView, after, takeOut, moveTo, putIn, planText } from '../lib/session.js';
@@ -14,7 +14,7 @@ import { BodyPair, exerciseLevels } from '../ui/bodymap.js';
 import { Demo, Cues, Thumb } from '../ui/demo.js';
 import { pickExercise } from './picker.js';
 import { awardText, muscleWords } from './common.js';
-import { startRest, RestBar, Elapsed, armSound } from './timer.js';
+import { LeftOpen, startRest, RestBar, Elapsed, armSound } from './timer.js';
 import { bandsOf, sayBlock, SAY, warmText, warmMins } from '../lib/blocks.js';
 import { KIT, options, slotOf } from '../lib/plan.js';
 import { Band } from '../ui/cover.js';
@@ -57,7 +57,7 @@ export function tick(e, i, live) {
 export function finishNow(w) {
   const sets = w.entries.flatMap(e => [...e.sets, ...(w.duo ? e.mate.sets : [])]), done = sets.filter(s => s.done).length;
   if (!done) return confirmSheet({ title: 'Nothing ticked yet', body: 'A workout needs at least one ticked set to be saved. Discard this one?', yes: 'Discard workout', run: () => { discardActive(); go('today'); } });
-  const end = () => { const t = keepTheirs(w), f = finishWorkout(); location.replace(f ? '#/done/' + f.id : '#/together'); if (!f && t) toast(`${t && S.profile.mate.name}’s sets are saved. You ticked none of your own.`, { ms: 6000 }); };
+  const old = leftOpen(), end = () => { const t = keepTheirs(w), f = finishWorkout(); location.replace(f ? '#/done/' + f.id : '#/together'); if (!f && t) toast(`${t && S.profile.mate.name}’s sets are saved. You ticked none of your own.`, { ms: 6000 }); };
   if (done < sets.length) confirmSheet({ title: 'Finish workout?', body: `${sets.length - done} of ${sets.length} sets are not ticked. They will be left out.`, yes: 'Finish workout', danger: false, run: end }); else end();
 }
 export function Workout() {
@@ -68,7 +68,7 @@ export function Workout() {
   return html`<main class=${'wk' + (w.held ? ' held' : '') + (w.entries.length ? ' barred' : '')}><header class="wk-head live"><button class="iconbtn" aria-label="Leave open and go back" onClick=${() => go('train')}><${Icon} n="down" /></button>
       <h1 class="wk-h1"><button class="wk-title" onClick=${() => openSheet(() => html`<${Details} w=${w} live />`, { label: 'Workout details' })}><b>${w.name || 'Workout'}</b><span>${sets.length ? `${done} of ${many(sets.length, 'set')}` : 'No sets yet'}</span></button></h1><${BeatChip} /><button class="btn sm primary" onClick=${finish}>Finish</button>
       <div class="wk-clock"><b><${Elapsed} from=${w.start} held=${w.held} /></b><button class="iconbtn" aria-label=${w.held ? 'Carry on' : 'Pause the clock'} onClick=${holdWorkout}><${Icon} n=${w.held ? 'play' : 'pause'} s="22" /></button>${sets.length > 0 && html`<span class="wk-bars" role="img" aria-label=${`${done} of ${sets.length} sets done`}>${B.map(b => { const q = b.l.flatMap(e => e.sets), n = q.filter(x => x.done).length; return q.length > 0 && html`<i style=${`flex:${q.length}`}><u style=${`width:${n / q.length * 100}%`}></u></i>`; })}</span>`}${w.held && html`<span class="wk-held">Paused</span>`}</div></header>
-    ${w.entries.length > 0 && html`<${LockCard} />`}
+    <${LeftOpen} />${w.entries.length > 0 && html`<${LockCard} />`}
     ${w.prep?.length > 0 && html`<${Prep} w=${w} />`}
     ${w.duo && w.entries.length > 0 && html`<${DuoCard} w=${w} onDone=${n => tick(n.who === 'mate' ? half(n.e) : n.e, n.i, true)} onEdit=${n => openSheet(() => html`<${SetPad} w=${w} e=${n.who === 'mate' ? half(n.e) : n.e} i=${n.i} live />`, { label: 'Edit set', cls: 'padsheet' })} />`}
     ${w.entries.length ? html`<${Entries} w=${w} live />` : html`<div class="pad startw"><h2>What are you training?</h2><p class="mut">Your last weights and reps are filled in for you, ready to log.</p><button class="btn primary xl" onClick=${() => addTo(w)}><${Icon} n="plus" />Choose exercises</button></div><${Usual} w=${w} />`}
@@ -100,6 +100,7 @@ export function EditWorkout() {
 const Details = ({ w, live }) => html`<div class="pad"><h2>Workout details</h2>
   <label class="field"><span>Name</span><input value=${w.name || ''} placeholder="Named after its muscles if left blank" maxlength="60" onInput=${e => { w.name = e.target.value; save(live); }} /></label>
   <label class="field"><span>Date</span><input type="date" value=${w.date} max=${today()} onChange=${e => { if (e.target.value && e.target.value <= today()) { w.date = e.target.value; save(live); } }} /></label>
+  ${!live && w.start && w.end && !w.track && !w.pulse && !w.run && html`<label class="field"><span>Length in minutes</span><input inputmode="numeric" value=${Math.max(1, Math.round((w.end - w.start) / 6e4))} onInput=${e => { const m = parseInt(e.target.value, 10); if (m > 0 && m < 1440) { w.end = w.start + m * 6e4; save(live); } }} /></label>`}
   <label class="field"><span>Note</span><textarea rows="3" onInput=${e => { w.note = e.target.value; save(live); }}>${w.note || ''}</textarea></label><button class="btn primary" onClick=${() => closeSheet()}>Done</button></div>`;
 
 const none = html`<div class="empty"><h2>No exercises yet</h2><p>Add your first one. Your last session's sets will be filled in, ready to tick.</p></div>`;

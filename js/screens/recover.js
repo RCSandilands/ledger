@@ -17,13 +17,13 @@ const Call = ({ who }) => { const [t, b, n] = R.WHO[who]; return html`<div class
 /* ---------- choosing ---------- */
 export function RecoverCard() {
   const r = S.profile.recov, now = today(); if (!r) return null; const P = R.pathOf(r.id), a = R.advice(r, now), ask = R.owed(r, now);
-  return html`<button class="card linkcard rcard" style=${`--c:${COL[P.col]}`} onClick=${() => go(r.run ? 'recovering' : 'recovery')}><${Thumb} x=${ex(R.todays(r, now)[0].ex)} s="60" /><span class="grow"><h2>${P.name}</h2><span class="mut">${r.run ? 'Carry on with your session' : ask ? 'How was it the next day?' : a.k === 'rest' ? 'Done for today' : a.k === 'help' ? a.title : `Stage ${r.stage + 1}, ${R.minsOf(R.todays(r, now, a.k === 'ease'))} minutes`}</span></span><${Icon} n="next" /></button>`;
+  return html`<button class="card linkcard recc" style=${`--c:${COL[P.col]}`} onClick=${() => go(r.run ? 'recovering' : 'recovery')}><${Thumb} x=${ex(R.todays(r, now)[0].ex)} s="60" /><span class="grow"><h2>${P.name}</h2><span class="mut">${r.run ? 'Carry on with your session' : ask ? 'How was it the next day?' : a.k === 'rest' ? 'Done for today' : a.k === 'help' ? a.title : `Stage ${r.stage + 1}, ${R.minsOf(R.todays(r, now, a.k === 'ease'))} minutes`}</span></span><${Icon} n="next" /></button>`;
 }
 export function Recover({ id }) {
   useStore(); const P = id && R.pathOf(id); if (P) return html`<${Setup} P=${P} key=${id} />`; const r = S.profile.recov, past = S.profile.recovered || [];
   return html`<main><${Head} back="train" title="Recover" sub="Come back a step at a time" />${r && html`<${RecoverCard} />`}
     <p class="pad-x lede rlede">Short sessions that build up in stages. Ledger asks how each one felt, eases off when it was too much, and tells you when to get it seen.</p>
-    <${Sec} title="After having a baby"><button class="card linkcard rcard" style=${`--c:${COL.pink}`} onClick=${() => go('recover/birth')}><${Thumb} x=${ex(R.BIRTH.x)} s="72" /><span class="grow"><h2>After having a baby</h2><span class="mut">${R.BIRTH.sub}. Vaginal birth or caesarean</span></span><${Icon} n="next" /></button></${Sec}>
+    <${Sec} title="After having a baby"><button class="card linkcard recc" style=${`--c:${COL.pink}`} onClick=${() => go('recover/birth')}><${Thumb} x=${ex(R.BIRTH.x)} s="72" /><span class="grow"><h2>${R.BIRTH.sub}</h2><span class="mut">After a vaginal birth or a caesarean</span></span><${Icon} n="next" /></button></${Sec}>
     <${Sec} title="After an injury"><div class="evgrid pad-x">${R.INJURIES.map(p => html`<button class="evcard" key=${p.id} style=${`--c:${COL[p.col]}`} onClick=${() => go('recover/' + p.id)}><${Thumb} x=${ex(p.x)} s="84" /><b>${p.name}</b><small>${p.sub}</small></button>`)}</div></${Sec}>
     ${past.length > 0 && html`<${Sec} title="Finished">${past.map(d => html`<div class="line two" key=${d.from + d.id}><span class="line-main"><span class="margin"><b>${d.n}</b><small>${d.n === 1 ? 'session' : 'sessions'}</small></span><span class="entry"><span class="t">${R.pathOf(d.id).name}</span><span class="s">${fDayMonth(d.from)} to ${fDayMonth(d.to)}</span></span></span></div>`)}</${Sec}>`}
     <${Note} /></main>`;

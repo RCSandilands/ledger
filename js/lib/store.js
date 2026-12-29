@@ -136,8 +136,14 @@ export const newEntry = (exId, count, reps) => ({ id: uid(), ex: exId, note: '',
 export function startWorkout(entries = [], name = '', extra = {}) {
   S.active = { id: uid(), date: today(), start: Date.now(), end: null, name, note: '', src: 'ledger', entries, ...extra }; persistActive();
 }
+/** A workout nobody came back to: three hours with no set ticked. Gives when it really stopped, and how many sets were done. */
+export function leftOpen(a = S.active, now = Date.now()) {
+  if (!a) return null; const ats = a.entries.flatMap(e => [...e.sets, ...(e.mate?.sets || [])]).filter(s => s.done).map(s => s.at || a.start), at = Math.max(a.start, ...ats); return now - Math.max(at, a.held || 0) < 3 * 36e5 ? null : { at: ats.length ? Math.max(at, a.start + 6e4) : a.start, n: ats.length };
+}
+/** Picks a workout up again after hours away, without counting the hours. */
+export function carryOn() { const a = S.active, l = leftOpen(); if (!l) return; a.held ||= l.at; holdWorkout(); }
 export function finishWorkout() {
-  const w = clean({ ...S.active, end: S.active.held || Date.now() }); S.active = null; S.rest = null;
+  const w = clean({ ...S.active, end: leftOpen()?.at || S.active.held || Date.now() }); S.active = null; S.rest = null;
   setKv('active', null); setKv('rest', null);
   if (w.entries.length) { S.profile.sinceBackup = (S.profile.sinceBackup || 0) + 1; setKv('profile', S.profile); saveWorkout(w); return w; }
   emit(); return null;

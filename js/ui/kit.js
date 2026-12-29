@@ -82,8 +82,8 @@ export function SheetHost() {
   useEffect(() => { document.documentElement.classList.toggle('locked', sheets.length > 0); });
   return sheets.map((s, i) => html`<${Sheet} key=${s.key} s=${s} top=${i === sheets.length - 1} />`);
 }
-export function toast(text, { action, run, big, ms = action ? 7000 : 2800 } = {}) {
-  const t = { text, action, run, big, key: Math.random() }; toasts = [...toasts.filter(x => x.text !== text && x.big).slice(-1), t]; redrawToasts();
+export function toast(text, { action, run, big, up, ms = action ? 7000 : 2800 } = {}) {
+  const t = { text, action, run, big, up, key: Math.random() }; toasts = [...toasts.filter(x => x.text !== text && x.big).slice(-1), t]; redrawToasts();
   setTimeout(() => { toasts = toasts.filter(x => x !== t); redrawToasts(); }, ms);
 }
 export function ToastHost() {

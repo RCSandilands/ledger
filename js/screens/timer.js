@@ -1,6 +1,6 @@
 import { html, useState, useEffect, Icon, useStore, go, useRoute } from '../ui/kit.js';
-import { S, setRest } from '../lib/store.js';
-import { clock } from '../lib/dates.js';
+import { S, setRest, leftOpen, carryOn, finishWorkout, discardActive } from '../lib/store.js';
+import { clock, iso, ago } from '../lib/dates.js';
 import { reopen } from './common.js';
 import { armSound, play } from '../ui/feel.js';
 export { armSound };
@@ -28,7 +28,12 @@ export function RestBar() {
     <button onClick=${() => add(-15)} aria-label="15 seconds less">−15</button><b>${clock(Math.ceil(left))}${r.hold && html`<small>${r.hold.name}</small>`}</b><button onClick=${() => add(15)} aria-label="15 seconds more">+15</button><button onClick=${() => { if (!r.hold) return setRest(null); const t = Math.max(1, Math.round(r.total - left)); setRest(null); import('./workout.js').then(m => m.holdDone(r.hold, t)); }}>${r.hold ? 'Done' : 'Skip'}</button></div>`;
 }
 export const Elapsed = ({ from, held }) => { useTick(1000, !held); return html`<span class="num">${clock(((held || Date.now()) - from) / 1000)}</span>`; };
+/** Asks about a workout nobody has touched for hours. Its real end is the last set that was ticked. */
+export function LeftOpen() {
+  useStore(); useTick(6e4, !!S.active); const l = leftOpen(); if (!l) return null; const at = new Date(l.at), time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), day = ago(iso(at));
+  return html`<section class="card leftop" role="status"><h2>${S.active.name || 'Your workout'} is still open</h2><p class="mut">${l.n ? `You ticked your last set ${day} at ${time}. Finish it there, and the hours since will not count.` : `You opened it ${day} at ${time} and have not ticked anything yet.`}</p><div class="two-a">${l.n ? html`<button class="btn primary" onClick=${() => { const f = finishWorkout(); if (f) go('done/' + f.id); }}>Finish at ${time}</button>` : html`<button class="btn primary" onClick=${() => { discardActive(); go('today'); }}>Close it</button>`}<button class="btn" onClick=${() => { carryOn(); reopen(); }}>Carry on now</button></div></section>`;
+}
 export function MiniBar() {
-  useTick(500, !!S.active); if (!S.active) return null; const left = S.rest ? (S.rest.end - Date.now()) / 1000 : 0;
+  useTick(500, !!S.active); if (!S.active) return null; if (leftOpen()) return html`<button class="minibar" onClick=${() => reopen()}><${Icon} n="timer" /><span class="grow">A workout is still open</span><b>Look</b></button>`; const left = S.rest ? (S.rest.end - Date.now()) / 1000 : 0;
   return html`<button class="minibar" onClick=${() => reopen()}><${Icon} n="timer" /><span class="grow">${S.active.held ? 'Workout paused' : 'Workout in progress'}</span><b class="num">${left > 0 ? `${S.rest.hold ? 'Hold' : 'Rest'} ${clock(Math.ceil(left))}` : clock(((S.active.held || Date.now()) - S.active.start) / 1000)}</b><${Icon} n="up" s="18" /></button>`;
 }
