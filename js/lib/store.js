@@ -58,7 +58,7 @@ const sortW = () => S.workouts.sort((a, b) => a.date < b.date ? 1 : a.date > b.d
 let mapV = -1, map, ixV = -1, ix;
 export const exMap = () => { if (mapV !== S.hv) { map = new Map(S.exercises.map(e => [e.id, e])); mapV = S.hv; } return map; };
 export const index = () => { if (ixV !== S.hv) { ix = buildIndex(S.workouts); ixV = S.hv; } return ix; };
-export const ex = id => exMap().get(id) || makeExercise(id, 'Other');
+export const ex = id => exMap().get(id) || (id === 'gym session' ? makeExercise('Gym session', 'Cardio', { muscles: {} }) : makeExercise(id, 'Other'));
 
 export const DEFAULTS = { name: '', accent: 'yellow', figure: 'male', rest: 120, sound: true, awake: true, plates: [25, 20, 15, 10, 5, 2.5, 1.25], lastBackup: null, sinceBackup: 0, weightUnit: 'kg', heightUnit: 'cm', energy: 'kcal', shop: null, showEnergy: true, body: null, target: null, water: 2000, glass: 250, steps: 8000, sleep: 8 };
 export function saveProfile(p) { S.profile = { ...DEFAULTS, ...S.profile, ...p }; setKv('profile', S.profile); emit(); }

@@ -69,7 +69,7 @@ const TYPE = {
   long: ['Builds the top end, which makes your race pace feel easier.', '8', ['Even pace from start to finish of each repeat.', 'If the last two are much slower, the first two were too fast.']],
   race: ['The pace you want on the day, with short rests like the ones a station gives you.', '7', ['Every kilometre within five seconds of the last.', 'Practise setting off slowly out of the rest.']],
   sharp: ['Keeps your legs awake while the rest of you recovers.', '7, but short', ['Stop while it still feels easy.']],
-  test: ['Shows how far you have come and sets your paces for what is next.', '9', ['Run it as evenly as you can. The first kilometre should feel too easy.', 'Afterwards, put your time in under Set runs by, and your distances and paces will follow.']],
+  test: ['Shows how far you have come and sets your paces for what is next.', '9', ['Run it as evenly as you can. The first kilometre should feel too easy.', 'Afterwards, Ledger offers to set your paces from it.']],
   practice: ['A rehearsal at the pace of the day, a little short of the distance.', '7 or 8', ['Treat it like the real thing: same breakfast, same kit, same time of day.', 'Finish knowing you could have gone further.']],
   tune: ['A race on the way, to practise the morning, the nerves and the pacing.', '9', ['Pin your number on, start steady and enjoy it.', 'Take the next day easy. The plan has already made room.']],
   erg: ['Hard work for your heart and lungs with no pounding on your legs.', '6 or 7', ['Rower: push with your legs first, then lean, then pull.', 'SkiErg: hinge at the hips and pull down to your pockets.']],

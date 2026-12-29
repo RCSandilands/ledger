@@ -90,7 +90,7 @@ export function ToastHost() {
   const [, f] = useState(0); redrawToasts = () => f(n => n + 1); const ref = useRef();
   // A popover sits above open sheets, which a normal element cannot.
   useLayoutEffect(() => { const e = ref.current; if (!e.showPopover) return; try { if (e.matches(':popover-open')) e.hidePopover(); if (toasts.length) e.showPopover(); } catch {} });
-  return html`<div ref=${ref} class="toasts" popover="manual" role="status" aria-live="polite">${toasts.map(t => html`<div key=${t.key} class=${'toast' + (t.big ? ' big' : '')} onClick=${() => { toasts = toasts.filter(x => x !== t); redrawToasts(); }}>
+  return html`<div ref=${ref} class=${'toasts' + (toasts.at(-1)?.up ? ' up' : '')} popover="manual" role="status" aria-live="polite">${toasts.map(t => html`<div key=${t.key} class=${'toast' + (t.big ? ' big' : '')} onClick=${() => { toasts = toasts.filter(x => x !== t); redrawToasts(); }}>
     ${t.big && html`<${Icon} n="trophy" />`}<span>${t.text}</span>${t.action && html`<button onClick=${e => { e.stopPropagation(); toasts = toasts.filter(x => x !== t); redrawToasts(); t.run(); }}>${t.action}</button>`}</div>`)}</div>`;
 }
 /** Ask before anything that removes data. */

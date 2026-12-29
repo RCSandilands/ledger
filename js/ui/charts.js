@@ -2,7 +2,7 @@ import { html, useState, useRef, useLayoutEffect } from './kit.js';
 import { useGlide, useMorph } from './motion.js';
 import { thin } from '../lib/stats.js';
 import { toDay, fromDay, fFull, fMonthShort, addDays, weekStart, fDayMonth } from '../lib/dates.js';
-export function useWidth() { const r = useRef(), [w, set] = useState(340); useLayoutEffect(() => { const o = new ResizeObserver(e => set(Math.max(200, Math.floor(e[0].contentRect.width)))); o.observe(r.current); return () => o.disconnect(); }, []); return [r, w]; }
+export function useWidth() { const r = useRef(), [w, set] = useState(340); useLayoutEffect(() => { if (!r.current) return; const o = new ResizeObserver(e => set(Math.max(200, Math.floor(e[0].contentRect.width)))); o.observe(r.current); return () => o.disconnect(); }, []); return [r, w]; }
 export function niceTicks(lo, hi, n = 4) {
   if (hi <= lo) hi = lo + 1; const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].find(m => m * p >= raw) * p;
   const a = Math.floor(lo / s) * s, out = []; for (let v = a; v < hi + s - 1e-9; v += s) out.push(Math.round(v * 1000) / 1000); return out;

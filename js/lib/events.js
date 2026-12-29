@@ -6,6 +6,7 @@ import { fitDay, stretch, runKnob, lapsOf, lapKnob, lapWords } from './fit.js';
 import { quick, isRace, cardio, mixOf, guide } from './races.js';
 import { parts, total, phrase, PACES } from './programmes.js';
 import { farParts, farWords, farText, metresOf } from './far.js';
+import { quickest } from './route.js';
 import { addDays, daysBetween, weekStart } from './dates.js';
 
 const T = (a, b, c) => ({ new: a, some: b, lots: c });
@@ -88,7 +89,11 @@ const brick = (p, ph, easy) => { const [b, r] = easy || ph === 'taper' ? [20, 8]
 /* ---------- the calendar ---------- */
 export const weeksTo = (start, date) => Math.round(daysBetween(weekStart(start), weekStart(date)) / 7) + 1;
 const taperOf = (e, weeks) => weeks >= 8 ? e.taper : 1;
-export function phaseOf(p, w) { const e = eventOf(p), t = taperOf(e, p.weeks), B = p.weeks - t; if (w >= B) return 'taper'; const peak = Math.max(1, Math.round(B * .25)), build = Math.round(B * .4); return w >= B - peak ? 'peak' : w >= B - peak - build ? 'build' : 'base'; }
+/** Which week's work a week holds. After going back over a missed week, everything sits one later until the taper. */
+const heldBy = (p, w) => !p.back?.length || w >= p.weeks - taperOf(eventOf(p), p.weeks) ? w : Math.max(0, w - p.back.filter(b => b <= w).length);
+export const easyAt = (p, w) => !!(p.easy.includes(heldBy(p, w)) || p.ease?.includes(w));
+export const phaseOf = (p, w) => phase0(p, heldBy(p, w));
+function phase0(p, w) { const e = eventOf(p), t = taperOf(e, p.weeks), B = p.weeks - t; if (w >= B) return 'taper'; const peak = Math.max(1, Math.round(B * .25)), build = Math.round(B * .4); return w >= B - peak ? 'peak' : w >= B - peak - build ? 'build' : 'base'; }
 export const easyOf = (e, weeks) => { const B = weeks - taperOf(e, weeks); return Array.from({ length: weeks }, (_, w) => w).filter(w => w < B - 1 && (w + 1) % 4 === 0); };
 /** Minutes for each week's long one. Climbs no faster than about an eighth a week, eases every fourth, then tapers. */
 export function longs(e, weeks, level, from) {
@@ -114,8 +119,8 @@ const LIFTS = { ocr: [['Pull and grip', 'pull hinge row2 bi core'], ['Legs and p
 const CALLED = { lower: 'Lower body', upper: 'Upper body', full: 'Full body', legs: 'Strength for runners', body: 'Whole body', core: 'Core and mobility' };
 const kindOf = (id, key, n, w) => key === 'core' ? 'core' : id !== 'hyrox' ? key === 'liftA' ? 'legs' : 'body' : key === 'liftC' || key === 'combo' ? 'full' : key === 'liftB' ? n === 4 && w % 2 ? 'full' : 'upper' : 'lower';
 /** How far into its phase a week is: i counts from 0 and leaves out easier weeks, n is how many there are, last is the final one before the next phase. */
-export function turnOf(p, w) {
-  const ph = phaseOf(p, w), easy = p.easy.includes(w), all = Array.from({ length: p.weeks }, (_, k) => k).filter(k => phaseOf(p, k) === ph && !p.easy.includes(k)), before = all.filter(k => k < w).length; return { ph, i: easy ? Math.max(0, before - 1) : before, n: all.length, last: all.at(-1) === w };
+export function turnOf(p, w0) {
+  const w = heldBy(p, w0), ph = phase0(p, w), easy = p.easy.includes(w), all = Array.from({ length: p.weeks }, (_, k) => k).filter(k => phase0(p, k) === ph && !p.easy.includes(k)), before = all.filter(k => k < w).length; return { ph, i: easy ? Math.max(0, before - 1) : before, n: all.length, last: all.at(-1) === w };
 }
 export function makeEvent(o, ctx) {
   const e = EVENTS.find(x => x.id === o.id), weeks = weeksTo(o.start, o.date), on7 = [...o.on7].sort((a, b) => a - b), base = place((e.few?.[on7.length] || e.keys).split(' ').slice(0, on7.length), on7), more = (o.also || []).filter(k => extrasFor(e).some(x => x[0] === k)), rest = [2, 4, 1, 3, 0, 5, 6].filter(d => !on7.includes(d)), also = more.map(k => k === 'xrun' ? on7[base.indexOf('liftB')] ?? rest[0] ?? on7[0] : k === 'engine' ? on7[base.indexOf('liftA')] ?? rest[1] ?? rest[0] ?? on7[0] : rest[0] ?? on7[base.indexOf('quality')] ?? on7[0]), keys = [...base, ...more], L = LIFTS[e.id], kit = o.kit, easy = easyOf(e, weeks), stub = { prog: e.id, weeks, easy };
@@ -159,7 +164,7 @@ export const ALTS = [['engine', 'Cardio on the machines', 'Rower, SkiErg or bike
 /** Everything about one session. */
 export function sess(p, w, d) {
   const e = eventOf(p); if (d >= p.keys.length) return { key: 'race', name: p.name, kind: 'race', mins: 0 };
-  const T = turnOf(p, w), { ph, i } = T, final = w === p.weeks - 1, ez = p.easy.includes(w), races = isRace(e.id), side = sideOf(p); let key = p.keys[d]; const away = daysBetween(dateOf(p, w, d), p.date);
+  const T = turnOf(p, w), { ph, i } = T, final = w === p.weeks - 1, ez = easyAt(p, w), races = isRace(e.id), side = sideOf(p); let key = p.keys[d]; const away = daysBetween(dateOf(p, w, d), p.date);
   if (final && (key === 'long' || key === 'mix' && e.id !== 'hyrox')) key = 'easy'; if (final && key === 'quality' && away < 3) key = 'easy';
   // Hill repeats stay in minutes, as nobody knows how long the hill is.
   const own = p.fit?.[`${w}-${d}`], nm = NAME[e.sport], run = (name, s0, note, sport = e.sport, type = 'easy') => { const s = stretch(s0, own), knob = { ...runKnob(s0), was: runKnob(s0).v, v: runKnob(s).v }; const P = sport === 'run' && p.opts?.by === 'km' && name !== 'Hill repeats' && pacesFrom(p.opts.t5 || 1680), segs = P ? farParts(s, P) : parts(s); return { key, name, kind: sport, type, knob, run: s, segs, say: f => P ? farWords(s, P, f) : phrase(s, f), note, mins: Math.round(total(segs) / 60), ...(P && { km: Math.round(metresOf(segs) / 100) / 10, paces: P }) }; };
@@ -171,7 +176,7 @@ export function sess(p, w, d) {
   // With no day set aside for a long run, the running day takes turns between quick and long.
   const turns = e.id === 'hyrox' && key === 'quality' && !p.keys.includes('long'); if (turns && !ez && !T.last && ph !== 'taper' && i % 2) key = 'long';
   if (/lift|combo|core/.test(key)) { const l = p.days[d].items.filter(i => inWeek(i, w)).map(i => { const q = itemAt(i, w); return { ...q, sets: setsIn(q, ez) }; }); if (l.length || key !== 'combo') return { key, name: nameAt(p, w, d), kind: 'lift', type: 'lift', mins: estimate({ items: l }), note: '' }; key = 'engine'; }
-  if (key === 'long') { const m = longs(e, p.weeks, p.level, p.opts.last)[w], up = races && e.id !== 'marathon' && (ph === 'build' || ph === 'peak') && i % 2 && !ez && m >= 40, reh = ph === 'peak' && T.last && !ez && { e5k: 3, e10k: 8 }[e.id], pick = p.prog === 'marathon' && ph === 'peak' && i % 2 && m > 100; if (reh) return cover(`Practice run, ${reh} km`, reh, 'S', 'practice', 'Run the middle part as if it were the day.'); return run(up ? 'Long run, quicker finish' : nm[0], up ? `E${m - 15} S10 E5` : pick ? `E${m - 50} S40 E10` : `E${m}`, e.id === 'hike' ? 'Wear the boots and carry the pack you will use on the day. Find hills if you can.' : e.id === 'sportive' || e.id === 'tri' ? 'Easy enough to talk. Practise eating and drinking as you go.' : pick ? 'The steady part is the pace you hope to hold on the day.' : m > 75 ? 'Slow enough to talk. Practise with the food and drink you will use on the day.' : 'Slow enough to talk in sentences.', undefined, up || pick ? 'farfast' : 'far'); }
+  if (key === 'long') { const at = heldBy(p, w), m = five(longs(e, p.weeks, p.level, p.opts.last)[at] * (p.ease?.includes(w) && !p.easy.includes(at) ? .7 : 1)), up = races && e.id !== 'marathon' && (ph === 'build' || ph === 'peak') && i % 2 && !ez && m >= 40, reh = ph === 'peak' && T.last && !ez && { e5k: 3, e10k: 8 }[e.id], pick = p.prog === 'marathon' && ph === 'peak' && i % 2 && m > 100; if (reh) return cover(`Practice run, ${reh} km`, reh, 'S', 'practice', 'Run the middle part as if it were the day.'); return run(up ? 'Long run, quicker finish' : nm[0], up ? `E${m - 15} S10 E5` : pick ? `E${m - 50} S40 E10` : `E${m}`, e.id === 'hike' ? 'Wear the boots and carry the pack you will use on the day. Find hills if you can.' : e.id === 'sportive' || e.id === 'tri' ? 'Easy enough to talk. Practise eating and drinking as you go.' : pick ? 'The steady part is the pace you hope to hold on the day.' : m > 75 ? 'Slow enough to talk. Practise with the food and drink you will use on the day.' : 'Slow enough to talk in sentences.', undefined, up || pick ? 'farfast' : 'far'); }
   if (key === 'quality' && races) { if (ez) return run('Easy run with pick-ups', 'E15 (F0.5 E1)x4 E5', 'An easier week. The quick parts are smooth, not hard.', undefined, 'picks'); const q = quick(e.id, turns && !T.last ? { ...T, i: i >> 1 } : T, p.level, final); return q.km ? cover(q.name, q.km, 'F', 'test', 'Warm up well, then see what you can do.') : run(q.name, q.run, '', undefined, q.type); }
   if (key === 'quality') { const s = ez ? e.id === 'hike' ? 'W5 (S5 W2)x2 W5' : e.id === 'sportive' ? 'E45' : 'E25' : QUAL[e.id][ph][(w === p.weeks - 1 ? QUAL[e.id][ph].length - 1 : i) % QUAL[e.id][ph].length], sp = e.id === 'tri' ? 'run' : e.sport, hill = e.id === 'ocr' && /W/.test(s); return run(ez && e.id !== 'hike' ? NAME[sp][1] : hill ? 'Hill repeats' : NAME[sp][2], s, hill ? 'Find a hill that takes about as long as the fast part. Run up, walk down.' : e.id === 'hike' ? 'Stairs, a step machine, a steep treadmill or a real hill. Coming down slowly counts too.' : '', sp, ez ? 'easy' : /F/.test(s) ? 'long' : 'steady'); }
   if (key === 'swim' || key === 'swim2') return { key, ...swim(p, ph, i, key === 'swim2', ez) };
@@ -198,6 +203,23 @@ export function agenda(p) {
 export function standingOf(p, workouts, now) {
   const all = agenda(p), done = new Map(workouts.filter(w => w.plan?.id === p.id).map(w => [`${w.plan.w}-${w.plan.d}`, w])), skip = new Set(p.skip), k = a => `${a.w}-${a.d}`, next = all.find(a => a.date >= now && !done.has(k(a)) && !skip.has(k(a))) || null, w = Math.max(0, Math.min(p.weeks - 1, Math.floor(daysBetween(weekStart(p.start), now) / 7)));
   return { all, done, skip, next, w, days: daysBetween(now, p.date), past: now > p.date };
+}
+/** A week that did not happen: last week, or the last few, with most of the training missed and nothing done since. */
+export function missedWeek(p, workouts, now) {
+  const g = standingOf(p, workouts, now); if (!p.on || g.past || p.asked >= g.w || g.w < 1 || g.w >= p.weeks - taperOf(eventOf(p), p.weeks)) return null; const main = w => g.all.filter(a => a.w === w && a.d < p.on7.length), did = w => main(w).filter(a => g.done.has(`${a.w}-${a.d}`)).length;
+  if (did(g.w) || main(g.w - 1).length < 2 || did(g.w - 1) * 2 >= main(g.w - 1).length) return null; let n = 1; while (g.w - n - 1 >= 0 && main(g.w - n - 1).length > 1 && !did(g.w - n - 1)) n++; return { w: g.w, n, did: did(g.w - 1), of: main(g.w - 1).length };
+}
+/** Three ways on: go back over what was missed, take an easier week, or leave the plan as it is. */
+export const afterMiss = (p, m, how) => ({ ...p, asked: m.w, ...(how === 'back' && { back: [...(p.back || []), ...Array(Math.min(m.n, 4)).fill(m.w)] }), ...(how === 'ease' && { ease: [...new Set([...(p.ease || []), m.w])] }) });
+/** The latest 5 km test done for a plan that its paces do not know about yet. t is null when the time itself was not measured. */
+export function tested(p, workouts) {
+  if (!isRace(p.prog)) return null; const w = workouts.find(x => x.plan?.id === p.id && x.plan.d < p.keys.length && sess(p, x.plan.w, x.plan.d).type === 'test'); if (!w || p.opts.t5w === w.id) return null; return { w, t: testTime(w) };
+}
+const okTime = t => t >= 780 && t <= 3300 ? Math.round(t) : null;
+/** How long the 5 km itself took: marked as it was run, or the quickest 5 km of the route, or the whole run when that is all it was. */
+export function testTime(w) {
+  if (w.test) return okTime(w.test); const part = w.run?.parts?.find(x => x.k === 'F' && x.m >= 4900 && x.m <= 5100); if (part) return okTime(part.s / part.m * 5000); const q = w.track && quickest(w.track, 5); if (q) return okTime(q);
+  const s = w.entries.flatMap(e => e.sets), d = s.reduce((a, x) => a + (x.d || 0), 0), t = s.reduce((a, x) => a + (x.t || 0), 0); return d >= 4.8 && d <= 5.3 ? okTime(t / d * 5) : null;
 }
 export const weekLoad = (p, w) => agenda(p).filter(a => a.w === w && a.d < p.keys.length).reduce((a, x) => a + sess(p, x.w, x.d).mins, 0);
 export const daysFor = n => n >= 6 ? [0, 1, 2, 3, 5, 6] : n === 5 ? [0, 1, 3, 5, 6] : n === 4 ? [0, 2, 4, 6] : [1, 3, 6];
