@@ -1,4 +1,4 @@
-import { h, html, render, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../vendor/preact.js';
+import { h, html, render, useState, useEffect, useLayoutEffect, useRef, useMemo, useErrorBoundary } from '../vendor/preact.js';
 import { S, subscribe } from '../lib/store.js';
 export { h, html, render, useState, useEffect, useLayoutEffect, useRef, useMemo };
 
@@ -147,3 +147,8 @@ export const Fold = ({ title, sub, children }) => { const [on, set] = useState(f
 /** A page for something that is no longer here, with a way on. */
 const ALL = { programmes: 'See all programmes', train: 'Go to Train', challenges: 'See all challenges', classes: 'See all classes', recipes: 'See all recipes', exercises: 'See all exercises', history: 'See all workouts', batch: 'See what to cook' };
 export const Gone = ({ title, back }) => html`<main><${Head} title=${title} back=${back} /><${Empty} title="It is not on this phone" body="It may have been deleted, or the link came from another phone." action=${ALL[back] || 'Go back'} run=${() => go(back)} /></main>`;
+/** Keeps a fault in one part from locking everything around it. `at` clears it when it changes, and `or` is shown in its place. */
+export function Guard({ at, or, children }) {
+  const [e, clear] = useErrorBoundary(x => console.error('A part of the page stopped', x)); useEffect(() => { if (e) clear(); }, [at]);
+  return e ? or(clear) : children;
+}

@@ -1,5 +1,5 @@
 // Moving exercise diagrams. The 3D athlete is only loaded when one is opened; lists use a small picture sheet.
-import { html, useState, useEffect, useRef, Icon } from './kit.js';
+import { html, useState, useEffect, useRef, Icon, Guard } from './kit.js';
 import { MOVES, moveFor } from '../lib/moves.js';
 import { S } from '../lib/store.js';
 import { sheetUrl } from './tint.js';
@@ -10,7 +10,10 @@ export const Thumb = ({ x, s = 56, cls = '' }) => { const i = KEYS.indexOf(moveF
 export const small = x => { const i = KEYS.indexOf(moveFor(x)); return `background-image:url(${sheetUrl('moves')});background-size:${COLS * 100}% ${ROWS * 100}%;background-position:${i % COLS / (COLS - 1) * 100}% ${Math.floor(i / COLS) / (ROWS - 1) * 100}%`; };
 const VIEWS = [['Front', 0], ['Side', Math.PI / 2], ['Back', Math.PI]];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export function Demo({ x, compact }) {
+/** A new look means a new figure on a new canvas: one that has been shut down cannot be drawn on again. */
+export function Demo(o) { const p = S.profile, k = [moveFor(o.x), o.x.id, p?.figure, p?.look?.skin, p?.look?.hair, p?.accent].join('|'); return html`<${Guard} at=${k} or=${() => html`<${Flat} x=${o.x} />`}><${Moving} key=${k} ...${o} /></${Guard}>`; }
+const Flat = ({ x }) => html`<div class="demo flat"><${BodyPair} levels=${exerciseLevels(x)} /></div>`;
+function Moving({ x, compact }) {
   const id = moveFor(x), move = MOVES[id], box = useRef(), cv = useRef(), st = useRef({}), [play, setPlay] = useState(!calm()), [slow, setSlow] = useState(false), [state, setState] = useState('wait'), [full, setFull] = useState(false), [face, setFace] = useState(null), bar = useRef(); st.current.play = play; st.current.slow = slow;
   useEffect(() => {
     let off = false, raf = 0, stage, seen = true, t = 0, last = 0, drag = null, dirty = true, to = null; const c = cv.current, el = box.current, view = { az: 0, el: 0 };
@@ -24,10 +27,10 @@ export function Demo({ x, compact }) {
     c.addEventListener('webglcontextlost', () => { if (!off) setState('flat'); });
     import('./stage.js').then(async ({ Stage }) => { if (off) return; const s = await Stage.create(c, { sex: S.profile.figure, look: S.profile.look, accent: getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() }); if (off) return s.dispose(); stage = s; const r = el.getBoundingClientRect(); s.set(move); s.paint(exerciseLevels(x)); s.size(r.width, r.height, Math.min(2, devicePixelRatio || 1)); view.az0 = s.az; view.el0 = s.el; s.frame(0); setState('on'); io.observe(el); ro.observe(el); wake(); }).catch(e => { console.warn('No 3D here', e); if (!off) setState('flat'); });
     return () => { off = true; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); document.removeEventListener('visibilitychange', wake); stage?.dispose(); };
-  }, [id, x.id, S.profile?.figure, S.profile?.look?.skin, S.profile?.look?.hair, S.profile?.accent]);
+  }, []);
   useEffect(() => { st.current.wake?.(); }, [play, slow]);
   useEffect(() => { if (!full) return; const k = e => e.key === 'Escape' && setFull(false); addEventListener('keydown', k); document.documentElement.classList.add('locked'); return () => { removeEventListener('keydown', k); document.documentElement.classList.remove('locked'); }; }, [full]);
-  if (state === 'flat') return html`<div class="demo flat"><${BodyPair} levels=${exerciseLevels(x)} /></div>`;
+  if (state === 'flat') return html`<${Flat} x=${x} />`;
   return html`<div class=${'demo ' + state + (compact ? ' compact' : '') + (full ? ' whole' : '')} ref=${box}>
     <canvas ref=${cv} tabindex="0" role="img" aria-label=${`${move.n}, moving diagram. Arrow keys turn the figure.`} onKeyDown=${e => { const d = { ArrowLeft: .3, ArrowRight: -.3 }[e.key]; if (d) { e.preventDefault(); st.current.turn(d); } else if (e.key === ' ') { e.preventDefault(); setPlay(p => !p); } }}></canvas>
     ${state === 'wait' && html`<${Thumb} x=${x} s=${compact ? 180 : 230} cls="ghost" />`}
