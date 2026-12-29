@@ -48,7 +48,7 @@ import kotlin.math.abs
 import kotlin.math.min
 
 private const val QUARTER = 900_000L
-val TILES = listOf(NowTile::class.java, ReadyTile::class.java, MealsTile::class.java, ShopTile::class.java, MonthTile::class.java, TodayTile::class.java, NextTile::class.java, WaterTile::class.java, FoodTile::class.java, SleepTile::class.java, CafTile::class.java, BodyTile::class.java, WeekTile::class.java, RestTile::class.java)
+val TILES = listOf(RunTile::class.java, NowTile::class.java, ReadyTile::class.java, MealsTile::class.java, ShopTile::class.java, MonthTile::class.java, TodayTile::class.java, NextTile::class.java, WaterTile::class.java, FoodTile::class.java, SleepTile::class.java, CafTile::class.java, BodyTile::class.java, WeekTile::class.java, RestTile::class.java)
 
 abstract class LedgerTile(private val kind: String) : TileService() {
     override fun onTileRequest(r: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
@@ -62,6 +62,8 @@ abstract class LedgerTile(private val kind: String) : TileService() {
     }
     override fun onTileResourcesRequest(r: RequestBuilders.ResourcesRequest): ListenableFuture<Pic.Resources> = Futures.immediateFuture(Face(this, Hold.glimpse(this), r.deviceConfiguration).apply { timeline(kind) }.pictures(r.version))
 }
+/** Buttons that start recording, so it needs nothing from the phone. */
+class RunTile : LedgerTile("run")
 class NowTile : LedgerTile("now")
 class ReadyTile : LedgerTile("ready")
 class MealsTile : LedgerTile("meals")
@@ -124,7 +126,7 @@ class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, 
         return Timeline.Builder().addTimelineEntry(first).addTimelineEntry(after).build()
     }
     fun draw(kind: String, resting: Boolean = false): L.LayoutElement {
-        val inside = when (kind) { "rest" -> rest(); else -> if (g.empty) quiet(R.drawable.ic_rings, "Ledger", NONE) else when (kind) { "now" -> live(resting); "ready" -> ready(); "meals" -> meals(); "shop" -> shop(); "month" -> month(); "today" -> today(); "next" -> next(); "water" -> water(); "food" -> food(); "sleep" -> sleep(); "caf" -> caf(); "body" -> body(); else -> week() } }
+        val inside = when (kind) { "rest" -> rest(); "run" -> run(); else -> if (g.empty) quiet(R.drawable.ic_rings, "Ledger", NONE) else when (kind) { "now" -> live(resting); "ready" -> ready(); "meals" -> meals(); "shop" -> shop(); "month" -> month(); "today" -> today(); "next" -> next(); "water" -> water(); "food" -> food(); "sleep" -> sleep(); "caf" -> caf(); "body" -> body(); else -> week() } }
         val page = when (kind) { "now" -> if (g.live != null) LivePage::class.java else MainActivity::class.java; "shop" -> ShopPage::class.java; else -> MainActivity::class.java }
         return L.Box.Builder().setWidth(expand()).setHeight(expand()).setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER).setModifiers(M.Modifiers.Builder().setClickable(M.Clickable.Builder().setId("open").setOnClick(open(page = page)).build()).build()).addContent(inside).build()
     }
@@ -205,6 +207,13 @@ class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, 
     private fun rest(): L.LayoutElement {
         val s = min(56f, w * 0.245f); fun b(n: Int) = btn("$n", "rest-$n", open(n), "Rest for $n seconds", s, s, look.raised, look.ink, 19f)
         return col(icon(R.drawable.ic_rest, look.accent, 24f * k), gap(5f), text("Rest timer", 19f, look.ink, true), gap(12f * k), row(listOf(b(60), side(8f), b(90), side(8f), b(120))), gap(12f * k), text("Seconds, then a buzz", 14f, look.mut, false, 2), wide = w * 0.86f)
+    }
+    private fun go(id: String, plan: Boolean = false): ActionBuilders.Action = ActionBuilders.LaunchAction.Builder().setAndroidActivity(ActionBuilders.AndroidActivity.Builder().setPackageName(c.packageName).setClassName(RunPage::class.java.name).apply { if (id.isNotEmpty()) addKeyToExtraMapping("sort", ActionBuilders.stringExtra(id)); if (plan) addKeyToExtraMapping("plan", ActionBuilders.booleanExtra(true)) }.build()).build()
+    private fun run(): L.LayoutElement {
+        val s = min(54f, w * 0.238f); fun b(i: Int, id: String, name: String) = L.Box.Builder().setWidth(dp(s)).setHeight(dp(s)).setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER)
+            .setModifiers(M.Modifiers.Builder().setClickable(M.Clickable.Builder().setId("go-$id").setOnClick(go(id)).build()).setSemantics(M.Semantics.Builder().setContentDescription("Record a $name").setRole(M.SEMANTICS_ROLE_BUTTON).build()).build()).addContent(pic("go", art.pill(s, s, look.raised), s, s)).addContent(icon(i, look.accent, s * 0.48f)).build()
+        val x = g.runPlan; return col(text("Record", 19f, look.ink, true), gap(9f * k), row(listOf(b(R.drawable.ic_run, "run", "run"), side(8f), b(R.drawable.ic_ride, "bike", "ride"), side(8f), b(R.drawable.ic_steps, "walk", "walk"))), gap(9f * k),
+            if (x != null) btn("Today’s session", "go-plan", go(x.optString("sort", "run"), true), "Start today’s planned session", w * 0.66f, 44f, look.fill, look.onFill) else btn("More", "go-more", go(""), "More to record", w * 0.42f, 44f, look.fill, look.onFill), wide = w * 0.86f)
     }
     companion object { const val NONE = "Open Ledger on your phone once and this fills in." }
 }

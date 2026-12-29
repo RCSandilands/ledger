@@ -30,7 +30,7 @@ object Store {
     private fun raw(c: Context) = p(c).getString("now", null) ?: c.getSharedPreferences("alerts", Context.MODE_PRIVATE).getString("glance", null)
     private fun taps(c: Context) = Taps(p(c).getString("taps", null))
     @Synchronized fun glimpse(c: Context) = Glimpse(raw(c), taps(c).shown)
-    @Synchronized fun pack(c: Context) = Post.pack(raw(c), taps(c))
+    @Synchronized fun pack(c: Context) = Post.pack(raw(c), taps(c), Runs.had(c))
     @Synchronized fun said(c: Context, json: String) {
         Glimpse.map(json)?.let { b64 -> runCatching { if (b64.isEmpty()) map(c).delete() else { val part = File(c.filesDir, "map.part"); part.writeBytes(Base64.decode(b64.substringAfter(','), Base64.DEFAULT)); part.renameTo(map(c)) } } }
         p(c).edit().putString("now", Glimpse.plain(json)).putString("taps", taps(c).apply { settle() }.toString()).commit()

@@ -12,6 +12,9 @@ import { progress } from './plan.js';
 import { shopping } from './eat.js';
 import { weekSpend, pounds } from './cost.js';
 import { facing } from './guide.js';
+import { topRate } from './health.js';
+import { runParts, runOf, nounOf } from './programmes.js';
+import { sess } from './events.js';
 const r1 = v => Math.round(v * 10) / 10, some = o => { const q = Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length))); return Object.keys(q).length ? q : null; };
 const last = (l, n) => l.slice(-n).map(x => r1(x.v));
 /** Everything they need, as plain figures. o: { title, target, accent, light, muscles } */
@@ -32,8 +35,16 @@ export function widgets(S, now, o) {
     ...more(S, now, o),
   } };
 }
+/** Today's planned run or ride with its parts, in the shape the watch follows. */
+export function runToday(S, now) {
+  const day = weekOf(S, now, now)[0]; for (const x of day.due) { const p = S.plans.find(q => q.id === x.pid); if (!p) continue; let segs, sort = 'run';
+    if (p.kind === 'run') { const n = nounOf(p); if (n === 'swim') continue; segs = runParts(p, x.w, x.d); sort = n === 'ride' ? 'bike' : runOf(p).sport === 'hike' ? 'hike' : 'run'; } else if (p.kind === 'event') { const s = sess(p, x.w, x.d); if (!['run', 'ride', 'hike'].includes(s.kind) || !s.segs?.length) continue; segs = s.segs; sort = { ride: 'bike', hike: 'hike' }[s.kind] || 'run'; } else continue;
+    return { name: x.name, pid: x.pid, w: x.w, d: x.d, sort, segs: segs.slice(0, 60).map(({ k, s, m }) => ({ k, s: Math.round(s), ...(m > 0 && { m: Math.round(m) }) })) }; }
+  return null;
+}
 /** The parts that need recipes, a plan or a workout. Each is left out when there is nothing to say. */
 export function more(S, now, o) {
+  const p0 = S.profile;
   const e = S.eat, B = o.book, p = S.plans.find(x => x.on && !x.kind) || S.plans.find(x => x.on && x.weeks && x.days?.length), g = p && progress(p, S.workouts), b = S.profile.budget, out = {}, m0 = now.slice(0, 8) + '01', len = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7), 0)).getUTCDate(), sets = d => S.workouts.filter(w => w.date === d).reduce((a, w) => a + w.entries.reduce((n, x) => n + x.sets.length, 0), 0);
   out.month = { title: new Date(m0 + 'T12:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }), first: (new Date(m0 + 'T12:00Z').getUTCDay() + 6) % 7, days: Array.from({ length: len }, (_, i) => { const d = addDays(m0, i); return !S.workouts.some(w => w.date === d) ? 0 : sets(d) >= 16 ? 2 : 1; }), today: +now.slice(8) };
   // Caffeine goes as the drinks themselves, so a widget can work out the hour it is looked at in. Minutes count from midnight today, and are below nought for the days before.
@@ -46,6 +57,8 @@ export function more(S, now, o) {
     const people = e.opts?.people || 1, picks = (e.picks || []).filter(x => B?.map.has(x.r)), l = [...(e.extra || []).map(x => ({ k: '+' + x, name: x, amount: '' })), ...(B ? shopping([...(e.days || []), picks.map(x => ({ r: x.r, x: x.x / people }))], B.recipes, B.ing, B.aisles, { people }).groups.flatMap(q => q.rows) : [])].map(x => ({ k: x.k, name: x.name, amount: x.amount, got: !!e.ticks?.[x.k] }));
     if (l.length) out.shop = { n: l.length, got: l.filter(x => x.got).length, items: l.sort((a, z) => a.got - z.got).slice(0, 14) };
   }
+  // For recording on the watch: what heart rate zones are worked out from, and today's run in parts if one is planned.
+  const top = topRate(p0), due = runToday(S, now); if (top || due) out.run = { top: top?.v || 0, ...(due && { plan: due }) };
   const w = S.active; if (w && !w.duo && o.name) { const st = facing(w), n = st.now, s = n && (n.k === 'warm' ? n.p : n.e.sets[n.i]); if (st.list.length) out.live = { title: w.title || 'Workout', ex: n ? o.name(n.k === 'warm' ? n.p.ex : n.e.ex) : 'All done', set: n?.no || 1, of: n?.of || 1, what: n ? n.k === 'warm' ? 'Warm-up' : o.say(s) : '', next: st.next ? o.name(st.next.k === 'warm' ? st.next.p.ex : st.next.e.ex) : '', rest: S.rest && !S.rest.hold && S.rest.end > Date.now() ? S.rest.end : 0, done: !n }; }
   return out;
 }

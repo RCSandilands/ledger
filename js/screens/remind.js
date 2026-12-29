@@ -7,11 +7,11 @@ import { native } from '../lib/native.js';
 import { today } from '../lib/dates.js';
 import { reminders } from '../lib/week.js';
 import { auto, covered } from '../lib/safe.js';
-import { widgetText, takeTaps } from './widgets.js';
+import { widgetText, takeTaps, takeRuns } from './widgets.js';
 import { workoutTitle } from './common.js';
 import { sessions, timed, NOTE } from '../lib/calendar.js';
 /** Takes in what was tapped on widgets or the watch. They wait for an answer, so one is sent even if nothing changed. */
-export const drain = () => { if (takeTaps()) sentG = ''; };
+export const drain = () => { if (takeTaps()) sentG = ''; takeRuns(); };
 if (native) globalThis.ledgerTapped = () => { drain(); syncPhone(); };
 let sentW = '', sent = '', sentG = '', sentC = '', calT, timer;
 const calOf = p => ({ time: '18:00', remind: 30, weeks: 8, ...p?.cal });

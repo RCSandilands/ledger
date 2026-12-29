@@ -5,6 +5,18 @@
     <!-- The rest timer has to end on the second. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- Recording a run, ride or gym session with the watch's own sensors. Asked for the first time one is started. -->
+    <uses-permission android:name="android.permission.BODY_SENSORS" android:maxSdkVersion="35" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
     <application android:label="Ledger" android:icon="@mipmap/ic_launcher" android:theme="@style/Ledger" android:allowBackup="false">
         <!-- It shows what the phone sends, so it needs Ledger there too. -->
         <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
@@ -17,12 +29,25 @@
         <!-- Tiles open these, so the watch has to be able to. -->
         <activity android:name=".LivePage" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:label="Workout now" />
         <activity android:name=".ShopPage" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:label="Shopping" />
+        <activity android:name=".RunPage" android:exported="true" android:launchMode="singleTask" android:taskAffinity="app.ledger.fitness.run" android:label="Record" android:icon="@mipmap/ic_launcher">
+            <intent-filter><action android:name="vnd.google.fitness.TRACK" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="vnd.google.fitness.activity/running" /></intent-filter>
+        </activity>
+        <activity android:name=".HeartPage" android:exported="false" android:taskAffinity="" android:label="Heart rate" />
+        <!-- Says why Ledger asks for heart rate, from the watch's permission page. -->
+        <activity-alias android:name=".Why" android:exported="true" android:targetActivity=".MainActivity" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE" /><category android:name="android.intent.category.HEALTH_PERMISSIONS" /></intent-filter>
+        </activity-alias>
+        <service android:name=".Runner" android:exported="false" android:foregroundServiceType="health|location" />
         <receiver android:name=".RestOver" android:exported="false" />
         <service android:name=".Ear" android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:path="/glance" />
             </intent-filter>
+        </service>
+        <service android:name=".RunTile" android:exported="true" android:label="@string/t_run" android:description="@string/t_run_what" android:icon="@mipmap/ic_launcher" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/t_run" />
         </service>
         <service android:name=".NowTile" android:exported="true" android:label="@string/t_now" android:description="@string/t_now_what" android:icon="@mipmap/ic_launcher" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>

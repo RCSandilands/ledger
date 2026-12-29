@@ -353,6 +353,8 @@ class MainActivity : ComponentActivity() {
         /** What was tapped on widgets and the watch, given once. */
         @JavascriptInterface fun pending(): String = Store.take(applicationContext)
         /** Whether a watch is paired, and has Ledger on it. */
+        @JavascriptInterface fun watchRuns(id: String) { answer(id, "The recording from your watch could not be opened.") { Runs.waiting(applicationContext) } }
+        @JavascriptInterface fun ranTaken(id: String) = Runs.taken(applicationContext, id)
         @JavascriptInterface fun watch(id: String) { answer(id, "Ledger could not check for a watch.") { Watch.state(applicationContext).toString() } }
         /** Asks the home screen to add a widget. False if it does not take them this way. */
         @JavascriptInterface fun pinWidget(kind: String): Boolean = runCatching { Widgets.pin(applicationContext, kind) }.getOrDefault(false)

@@ -46,7 +46,9 @@ export const native = N && !demo ? {
   askNotify: () => call('askNotify').then(v => v === 'true'),
   remind: N.remind ? l => N.remind(l) : null, glance: l => N.glance?.(l),
   /** Widgets and the watch. */
-  pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null, 
+  pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null,
+  /** What the watch recorded and sent over, until each is taken. */
+  runs: N.watchRuns ? () => call('watchRuns').then(JSON.parse) : null, ran: id => N.ranTaken?.(id),
   /** The open workout, for the lock screen: what is next and when the rest ends. null takes it away. */
   work: N.work ? o => N.work(o ? JSON.stringify(o) : '') : null, canNote: N.canNote ? () => N.canNote() : null,
 } : null;

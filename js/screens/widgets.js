@@ -1,9 +1,10 @@
 // Widgets on the phone's home screen, and Ledger on a Galaxy Watch. Both belong to the Android app.
-import { html, useState, useEffect, Icon, Sec, toast } from '../ui/kit.js';
-import { S, ex, exMap, saveProfile, saveEat, setDay } from '../lib/store.js';
+import { html, useState, useEffect, Icon, Sec, toast, go } from '../ui/kit.js';
+import { S, ex, exMap, saveProfile, saveEat, setDay, saveWorkout, deleteWorkout } from '../lib/store.js';
 import { native } from '../lib/native.js';
 import { today, addDays } from '../lib/dates.js';
 import { widgets, taps } from '../lib/widget.js';
+import { fromWatch, settle } from '../lib/wrist.js';
 import { muscleSets, setText } from '../lib/stats.js';
 import { recipeBook } from '../lib/foods.js';
 import { facing } from '../lib/guide.js';
@@ -32,6 +33,18 @@ export function takeTaps() {
   for (const m of moves.slice(0, 12)) { if (!S.active || S.active.duo) break; if (m !== 'set') { const r = S.rest; if (r) setRest(m && r.end > Date.now() ? { ...r, end: r.end + m * 1000, total: r.total + m } : null); continue; } const n = facing(S.active).now; if (!n) break; if (n.k === 'warm') { n.p.done = true; persistActive(); } else tick(n.e, n.i, true); }
   const r = S.profile.challenge; if (r && ticks.length) { const all = { ...r.ticks }; for (const [d, h, on] of ticks) all[d] = { ...all[d], [h]: on }; saveProfile({ challenge: { ...r, ticks: all } }); }
   return true;
+}
+let taking = false;
+/** Brings in what the watch recorded. Each stays in the phone's keeping until it is safely in the log. */
+export async function takeRuns() {
+  if (!native?.runs || !S.ready || !S.profile || taking) return; taking = true;
+  try {
+    for (const j of await native.runs()) {
+      const w = fromWatch(j); if (!w) { native.ran(j.id); continue; } const t = settle(w, S); if (t.is === 'wait') continue; if (t.is === 'had') { native.ran(j.id); continue; }
+      await saveWorkout(t.w); for (const id of t.old || []) deleteWorkout(id); const day = S.days[w.date]; if (w.run.vo2 && !day?.own?.includes('vo2')) setDay(w.date, { vo2: w.run.vo2 }); native.ran(j.id); const at = t.w.id;
+      if (!S.active && !S.run) toast(t.is === 'join' ? 'Your heart rate from the watch is in this workout' : `${w.name} is here from your watch`, { action: 'See it', run: () => go('workout/' + at), ms: 8000 });
+    }
+  } catch (e) { console.error('Watch runs', e); } finally { taking = false; }
 }
 export const KINDS = [['dash', 'Dashboard', 'The whole day in one: session, food, water, steps and sleep', 'today'], ['today', 'Today', 'Your session, water and steps', 'today'], ['next', 'Next session', 'What it is and when, with a start button', 'dumbbell'], ['rings', 'Rings', 'Training, water, steps, protein and sleep', 'heart'], ['week', 'Your week', 'Which days you trained, and your streak', 'cal'], ['food', 'Food', 'What is left today, with protein, carbs and fat', 'food'], ['water', 'Water', 'Add a glass without opening Ledger', 'drop'], ['sleep', 'Sleep', 'Last night and its stages', 'moon'], ['body', 'Your body', 'Weight, fat and muscle from your last scan', 'scale'], ['steps', 'Steps', 'How far you are today', 'steps'], ['muscles', 'Muscles', 'A map of what you trained this week', 'user'], ['habits', 'Habits', 'Tick off your challenge habits', 'check'], ['quick', 'Quick buttons', 'Workout, scan, food and run', 'plus'], ['ready', 'Recovery', 'How rested you are, and what to do with it', 'heart'], ['meals', 'Meals', 'What you are eating today, from your plan', 'chef'], ['shop', 'Shopping list', 'Tick things off without opening Ledger', 'basket'], ['budget', 'Food budget', 'What is left to spend this week', 'basket'], ['caf', 'Caffeine', 'What is still in you, now and at bedtime', 'bolt'], ['goals', 'Your goals', 'How far along each one is', 'flag'], ['plan', 'Plan progress', 'Your week, and how far through you are', 'flag'], ['month', 'Your month', 'Every day you trained, on a calendar', 'cal']];
 const pin = (k, t) => { if (!native.pin(k)) toast('Your home screen does not take widgets this way. Hold a blank part of it and choose Widgets, then Ledger.', { ms: 8000 }); else toast(`Choose where to put ${t}`); };

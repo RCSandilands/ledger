@@ -4,6 +4,7 @@
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorAccent">#F4C02E</item>
     </style>
+    <string name="t_run">Record</string><string name="t_run_what">Start a run, a ride or a walk, or today’s planned session</string>
     <string name="t_now">Workout now</string><string name="t_now_what">The set you are on, a button for when it is done, and your rest</string>
     <string name="t_ready">Recovery</string><string name="t_ready_what">How ready you are today, in words</string>
     <string name="t_meals">Meals</string><string name="t_meals_what">What is planned next, and how long it takes to cook</string>

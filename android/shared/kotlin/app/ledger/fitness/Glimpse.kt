@@ -77,6 +77,9 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
     val empty = now == null && j.optJSONArray("days") == null
     val light = j.optBoolean("light", false)
     val accent = colour(j.word("accent"))
+    /** For recording on the watch: the highest heart rate the zones use, and a planned session with parts to follow if there is one today. */
+    val top = now?.optJSONObject("run")?.int("top") ?: 0
+    val runPlan: JSONObject? = if (fresh) now?.optJSONObject("run")?.optJSONObject("plan")?.takeIf { (it.optJSONArray("segs")?.length() ?: 0) > 0 } else null
     val days: List<Day> = j.optJSONArray("days").objects().mapNotNull { d -> d.day("date")?.let { Day(it, d.word("top"), d.word("big"), d.word("sub"), d.word("kind")) } }.filter { it.big.isNotEmpty() }.sortedBy { it.date }
     val day = days.firstOrNull { it.date == today }
     /** Today's session, or the next one there is. */
@@ -197,8 +200,12 @@ class Taps(raw: String?) {
 
 /** What goes to the watch, and what the watch makes of it with its own taps that have not arrived yet. */
 object Post {
-    const val GLANCE = "/glance"; const val TAP = "/tap"; const val CAN = "ledger_watch"
-    fun pack(plain: String?, taps: Taps): String = JSONObject().put("g", plain ?: "").put("taps", JSONArray(taps.shown)).put("seen", JSONArray(taps.seen)).toString()
+    const val GLANCE = "/glance"; const val TAP = "/tap"; const val RUN = "/run"; const val CAN = "ledger_watch"
+    /** `runs` are the watch recordings the phone has, so the watch can stop offering them. */
+    fun pack(plain: String?, taps: Taps, runs: List<String> = emptyList()): String = JSONObject().put("g", plain ?: "").put("taps", JSONArray(taps.shown)).put("seen", JSONArray(taps.seen)).apply { if (runs.isNotEmpty()) put("runs", JSONArray(runs)) }.toString()
+    fun runs(pack: String?): Set<String> = runCatching { JSONObject(pack ?: "{}").optJSONArray("runs").words() }.getOrDefault(emptyList()).toSet()
+    fun squeeze(b: ByteArray): ByteArray = java.io.ByteArrayOutputStream().also { o -> java.util.zip.GZIPOutputStream(o).use { it.write(b) } }.toByteArray()
+    fun loosen(b: ByteArray): ByteArray = java.util.zip.GZIPInputStream(b.inputStream()).use { it.readBytes() }
     fun open(pack: String?, own: List<JSONObject>, today: LocalDate = LocalDate.now()): Glimpse {
         val j = runCatching { JSONObject(pack ?: "{}") }.getOrDefault(JSONObject()); return Glimpse(j.word("g").ifEmpty { null }, j.optJSONArray("taps").objects() + unseen(pack, own), today)
     }

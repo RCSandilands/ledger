@@ -8,6 +8,8 @@ import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
+import com.google.android.gms.wearable.DataMapItem
+import java.io.File
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
@@ -28,10 +30,31 @@ object Watch {
     }
 }
 
+/** Recordings from the watch, kept as files until the pages have them in the log. */
+object Runs {
+    private fun dir(c: Context) = File(c.filesDir, "runs").apply { mkdirs() }
+    private fun p(c: Context) = c.getSharedPreferences("runs", Context.MODE_PRIVATE)
+    private val name = Regex("w\\d{10,16}")
+    @Synchronized fun keep(c: Context, id: String, text: String) {
+        if (!name.matches(id)) return; JSONObject(text); val f = File(dir(c), "$id.new"); f.writeText(text); f.renameTo(File(dir(c), "$id.json"))
+        p(c).edit().putString("had", (had(c).filter { it != id } + id).takeLast(60).joinToString(",")).commit()
+    }
+    /** The ones that have arrived, whether or not the pages have taken them, so the watch can stop offering them. */
+    fun had(c: Context): List<String> = p(c).getString("had", "").orEmpty().split(',').filter { it.isNotEmpty() }
+    @Synchronized fun waiting(c: Context): String = dir(c).listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }.take(5).joinToString(",", "[", "]") { it.readText() }
+    /** The pages have it in the log now. */
+    @Synchronized fun taken(c: Context, id: String) { if (name.matches(id)) File(dir(c), "$id.json").delete() }
+}
+
 /** Takes what was tapped on the watch. The watch leaves each tap where it can be found later, so one made out of reach still arrives, and it is only cleared once it is kept here. */
 class WatchPost : WearableListenerService() {
     override fun onDataChanged(l: DataEventBuffer) {
-        var any = false
+        var any = false; var ran = false
+        for (e in l) if (e.type == DataEvent.TYPE_CHANGED && e.dataItem.uri.path.orEmpty().startsWith(Post.RUN + "/")) runCatching {
+            val uri = e.dataItem.uri; val a = DataMapItem.fromDataItem(e.dataItem).dataMap.getAsset("run") ?: return@runCatching
+            val b = Tasks.await(Wearable.getDataClient(this).getFdForAsset(a), 40, TimeUnit.SECONDS).inputStream.use { it.readBytes() }; Runs.keep(this, uri.lastPathSegment!!, String(Post.loosen(b))); ran = true; Wearable.getDataClient(this).deleteDataItems(uri)
+        }
+        if (ran) { runCatching { Tasks.await(Wearable.getDataClient(this).putDataItem(PutDataRequest.create(Post.GLANCE).setData(Store.pack(this).toByteArray()).setUrgent()), 5, TimeUnit.SECONDS) }; Widgets.heard?.invoke() }
         for (e in l) if (e.type == DataEvent.TYPE_CHANGED && e.dataItem.uri.path.orEmpty().startsWith(Post.TAP + "/")) {
             val uri = e.dataItem.uri; val t = runCatching { JSONObject(String(e.dataItem.data!!)) }.getOrNull()
             if (t != null && Store.tap(this, t.put("u", uri.lastPathSegment))) any = true

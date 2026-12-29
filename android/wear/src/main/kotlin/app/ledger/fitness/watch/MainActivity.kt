@@ -1,6 +1,5 @@
 package app.ledger.fitness.watch
 
-import android.app.Activity
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -75,11 +74,7 @@ class LivePage : Page("live")
 class ShopPage : Page("shop")
 
 /** Any of the pages. Each can turn into the rest countdown. */
-abstract class Page(private val what: String) : Activity() {
-    private val d by lazy { resources.displayMetrics.density }
-    private val w by lazy { resources.displayMetrics.widthPixels / d }
-    private val art by lazy { Draw(d) }
-    private lateinit var look: Look
+abstract class Page(private val what: String) : Kit() {
     private lateinit var page: FrameLayout
     private var at = 0
     private var scroll: ScrollView? = null
@@ -102,22 +97,6 @@ abstract class Page(private val what: String) : Activity() {
     override fun onPause() { super.onPause(); page.removeCallbacks(tick) }
     override fun onStop() { super.onStop(); if (Hold.changed === changed) Hold.changed = null; if (over === ended) over = null }
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("at", scroll?.scrollY ?: at) }
-
-    private fun px(x: Float) = (x * d).toInt()
-    private fun text(t: String, size: Float, colour: Int = look.ink, bold: Boolean = false, lines: Int = 3) = TextView(this).apply { text = t; textSize = size; setTextColor(colour); if (bold) typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; includeFontPadding = false; maxLines = lines; fontFeatureSettings = "tnum" }
-    /** Smaller, as far as it needs to be, for all of it to fit in this much width and this many lines. */
-    private fun snug(t: String, size: Float, room: Float, lines: Int, colour: Int = look.ink, bold: Boolean = true) = text(t, size, colour, bold, lines).apply {
-        var s = size; while (s > 11f && (android.text.StaticLayout.Builder.obtain(t, 0, t.length, paint, px(room)).build().lineCount > lines || t.split(' ').any { paint.measureText(it) > px(room) })) { s -= 0.5f; textSize = s }
-    }
-    private fun pic(b: Bitmap, say: String? = null) = ImageView(this).apply { setImageBitmap(b); if (say == null) importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO else contentDescription = say }
-    private fun icon(i: Int, c: Int) = ImageView(this).apply { setImageResource(i); setColorFilter(c); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; layoutParams = LinearLayout.LayoutParams(px(18f), px(18f)) }
-    private fun press(v: View, c: Int, round: Float, f: () -> Unit) { v.background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), GradientDrawable().apply { setColor(c); cornerRadius = round * d }, null); v.setOnClickListener { f() } }
-    private fun btn(t: String, wide: Float, tall: Float, fill: Int, on: Int, say: String = t, size: Float = 16f, f: () -> Unit) = snug(t, size, wide - 16, 1, on).apply { contentDescription = say; layoutParams = LinearLayout.LayoutParams(px(wide), px(tall)); press(this, fill, tall / 2, f) }
-    private fun col(vararg l: View?) = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; l.filterNotNull().forEach { addView(it) } }
-    private fun row(l: List<View>, gap: Float = 0f, even: Boolean = false) = LinearLayout(this).apply { gravity = Gravity.CENTER; isBaselineAligned = false; l.forEachIndexed { i, v -> addView(v, if (even) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(v.layoutParams?.width ?: -2, v.layoutParams?.height ?: -2).apply { if (i > 0) leftMargin = px(gap) }) } }
-    private fun <T : View> T.top(x: Float) = apply { layoutParams = LinearLayout.LayoutParams(layoutParams?.width ?: -2, layoutParams?.height ?: -2).apply { topMargin = px(x) } }
-    /** A panel with its name at the top. */
-    private fun card(i: Int, c: Int, name: String, vararg l: View?) = col(row(listOf(icon(i, c), text(name, 14f, look.mut, lines = 1)), 6f), *l).apply { background = GradientDrawable().apply { setColor(look.surface); cornerRadius = 26 * d }; setPadding(px(14f), px(14f), px(14f), px(16f)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) } }
 
     private fun waiting(top: Float = 8f) = Hold.late(this).let { n -> if (n == 0) null else text("Kept on your watch. It goes to your phone when it is near.", 13f, look.mut, lines = 4).apply { layoutParams = LinearLayout.LayoutParams(-1, -2) }.top(top) }
     private fun ticks(name: String, right: String, on: Boolean, say: String, f: () -> Unit) = LinearLayout(this).apply {
@@ -160,10 +139,11 @@ abstract class Page(private val what: String) : Activity() {
     }
     private fun all() {
         val g = Hold.glimpse(this); look = Look(false, g.accent); val iw = w * 0.86f - 28; val all = col()
-        if (g.empty) all.addView(col(text("Ledger", 15f, look.accent), text(Face.NONE, 18f, look.ink, false, 6).top(8f)).apply { setPadding(px(6f), px(12f), px(6f), px(16f)) })
+        if (g.empty) all.addView(col(text("Ledger", 15f, look.accent), text(Face.NONE, 18f, look.ink, false, 6).top(8f), record().top(12f)).apply { setPadding(px(6f), px(12f), px(6f), px(16f)) })
         else {
             val l = g.rings; val size = w * 0.66f; val day = g.day; waiting(0f)?.let { all.addView(it.apply { setPadding(px(14f), 0, px(14f), px(8f)) }) }
             g.live?.takeIf { !it.done }?.let { x -> all.addView(card(R.drawable.ic_train, look.accent, "Workout now", text(x.ex, 19f, look.ink, true).top(6f), text(listOf(x.place, x.what).filter { it.isNotEmpty() }.joinToString(", "), 14f, look.mut).top(3f), btn("Go to it", iw, 48f, look.fill, look.onFill) { go(LivePage::class.java) }.top(10f)).apply { (layoutParams as LinearLayout.LayoutParams).bottomMargin = px(12f) }) }
+            all.addView(record())
             all.addView(text(if (day?.kind == "done") "Done today" else "Today", 15f, look.accent)); all.addView(text(day?.big ?: "Nothing planned", 21f, look.ink, true).top(3f)); if (!day?.sub.isNullOrEmpty()) all.addView(text(day.sub, 14f, look.mut).top(4f))
             all.addView(pic(art.rings(size, l.map { it.colour to it.part }), "Five rings").top(12f))
             all.addView(col(*l.map { r -> LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(pic(art.pill(9f, 9f, r.colour))); addView(text(r.name, 15f, look.mut).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = px(8f) }); addView(text(r.text, 15f, look.ink, true).apply { setPadding(px(6f), 0, 0, 0) }); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) } } }.toTypedArray()).apply { setPadding(px(12f), px(4f), px(14f), px(10f)); layoutParams = LinearLayout.LayoutParams(-1, -2) })
@@ -189,6 +169,8 @@ abstract class Page(private val what: String) : Activity() {
         g.month?.let { m -> all.addView(card(R.drawable.ic_plan, look.accent, m.title, pic(art.month(iw, iw * 0.8f, m, Glimpse.GOLD, look, 0.8f), "${m.title}, ${m.said}").top(8f), text(m.said, 15f, look.ink, true).top(6f), g.plan?.let { text("${it.name}, ${it.at.lowercase()}", 13f, look.mut).top(5f) })) }
         roll(all)
     }
+
+    private fun record() = row(listOf(btn(if (Go.tally != null && Go.is_ in listOf("on", "off")) "Go to your ${Go.sort.title.lowercase()}" else "Record", w * 0.5f, 48f, look.fill, look.onFill, if (Go.tally != null) "Go to your recording" else "Record a run, ride or other activity") { startActivity(Intent(this, RunPage::class.java)) }, FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(px(48f), px(48f)); addView(icon(R.drawable.ic_ready, look.ink), FrameLayout.LayoutParams(px(22f), px(22f), Gravity.CENTER)); contentDescription = "Heart rate now"; press(this, look.raised, 24f) { startActivity(Intent(this@Page, HeartPage::class.java)) } }), 8f).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(14f) } }
 
     /** The countdown. The turn of the watch's edge does nothing here. */
     private fun timer() {
