@@ -172,14 +172,23 @@ class Health(private val context: Context) {
     suspend fun hours(date: String): JSONObject {
         val may = client.permissionController.getGrantedPermissions(); val out = JSONObject(); val zone = ZoneId.systemDefault(); val day = LocalDate.parse(date)
         val steps = StepsRecord::class ok may; val beats = HeartRateRecord::class ok may; if (!steps && !beats) return out
-        val st = arrayOfNulls<Long>(48); val hr = arrayOfNulls<Long>(48)
-        val sums = setOfNotNull(StepsRecord.COUNT_TOTAL.takeIf { steps }, HeartRateRecord.BPM_AVG.takeIf { beats })
+        val st = arrayOfNulls<Long>(48); val hr = arrayOfNulls<Long>(48); val lo = arrayOfNulls<Long>(48); val hi = arrayOfNulls<Long>(48)
+        val sums = setOfNotNull(StepsRecord.COUNT_TOTAL.takeIf { steps }, HeartRateRecord.BPM_AVG.takeIf { beats }, HeartRateRecord.BPM_MIN.takeIf { beats }, HeartRateRecord.BPM_MAX.takeIf { beats })
         for (g in client.aggregateGroupByDuration(AggregateGroupByDurationRequest(sums, TimeRangeFilter.between(day.atStartOfDay(zone).toInstant(), day.plusDays(1).atStartOfDay(zone).toInstant()), Duration.ofMinutes(30)))) {
             val t = g.startTime.atZone(zone); val i = t.hour * 2 + t.minute / 30
-            if (steps) g.result[StepsRecord.COUNT_TOTAL]?.let { st[i] = (st[i] ?: 0) + it }; if (beats) g.result[HeartRateRecord.BPM_AVG]?.let { hr[i] = it }
+            if (steps) g.result[StepsRecord.COUNT_TOTAL]?.let { st[i] = (st[i] ?: 0) + it }; if (beats) { g.result[HeartRateRecord.BPM_AVG]?.let { hr[i] = it }; g.result[HeartRateRecord.BPM_MIN]?.let { lo[i] = it }; g.result[HeartRateRecord.BPM_MAX]?.let { hi[i] = it } }
         }
         fun row(l: Array<Long?>) = JSONArray().apply { l.forEach { put(it ?: JSONObject.NULL) } }
-        if (steps) out.put("st", row(st)); if (beats) out.put("hr", row(hr)); return out
+        if (steps) out.put("st", row(st)); if (beats) out.put("hr", row(hr)).put("lo", row(lo)).put("hi", row(hi)); return out
+    }
+    /** The lowest, highest and average heart rate of each day up to today: [[date, lowest, highest, average]]. */
+    suspend fun beats(days: Int): JSONArray {
+        val out = JSONArray(); if (!(HeartRateRecord::class ok client.permissionController.getGrantedPermissions())) return out
+        val first = LocalDate.now().minusDays(days.coerceIn(1, 400) - 1L).atStartOfDay(); val sums = setOf(HeartRateRecord.BPM_MIN, HeartRateRecord.BPM_MAX, HeartRateRecord.BPM_AVG)
+        for (g in client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(sums, TimeRangeFilter.between(first, LocalDate.now().plusDays(1).atStartOfDay()), Period.ofDays(1)))) {
+            val a = g.result[HeartRateRecord.BPM_MIN] ?: continue; out.put(JSONArray().put(g.startTime.toLocalDate().toString()).put(a).put(g.result[HeartRateRecord.BPM_MAX]).put(g.result[HeartRateRecord.BPM_AVG]))
+        }
+        return out
     }
     /** Which apps have put what in Health Connect over the last two weeks, what Ledger may do, and which of the apps are here. */
     suspend fun check(): JSONObject {

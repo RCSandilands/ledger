@@ -1,0 +1,8 @@
+// A score with its parts underneath, each of which opens to say what it means.
+import { html, useState } from '../ui/kit.js';
+import { rate } from '../lib/score.js';
+/** The score on a small dial with a word beside it. */
+export const Dialet = ({ v, word, say }) => { const r = 40, C = 2 * Math.PI * r * .75, col = v >= 65 ? 'var(--grn)' : v >= 40 ? '#BF9310' : '#D95926'; return html`<div class="dialet"><svg viewBox="0 0 96 96" width="96" height="96" role="img" aria-label=${`${v} out of 100`}><g fill="none" stroke-width="9" stroke-linecap="round" transform="rotate(135 48 48)"><circle cx="48" cy="48" r=${r} stroke="var(--s2)" stroke-dasharray=${`${C} 999`} /><circle cx="48" cy="48" r=${r} stroke=${col} stroke-dasharray=${`${C * Math.max(.02, v / 100)} 999`} /></g><text x="48" y="58" text-anchor="middle">${v}</text></svg><span><b>${word}</b><span>${say}</span></span></div>`; };
+export function Factors({ list }) {
+  const [open, set] = useState(null); return html`<div>${list.map(p => { const [, word, n] = rate(p.q), on = open === p.k, bar = p.hi > 0 && p.v != null, max = bar ? Math.max(p.hi, p.v) * 1.15 : 1; return html`<div class="fact" key=${p.k}><button aria-expanded=${on} onClick=${() => set(on ? null : p.k)}><b>${p.name}</b><span class="num">${p.text}</span><small class=${`rt r${n}`}><i aria-hidden="true">${[1, 2, 3].map(i => html`<u class=${n >= i || (!n && i === 1) ? 'on' : ''}></u>`)}</i>${word}</small></button>${on && html`<div class="fact-x">${bar && html`<div class="fact-b" aria-hidden="true"><i style=${`left:${p.lo / max * 100}%;width:${(p.hi - p.lo) / max * 100}%`}></i><u style=${`left:${p.v / max * 100}%`}></u></div>`}<p>${p.say}${p.usual ? ' ' + p.usual : ''}</p></div>`}</div>`; })}</div>`;
+}

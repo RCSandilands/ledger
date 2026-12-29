@@ -282,6 +282,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun takeBack(id: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.takeBack(); "true" } }
         @JavascriptInterface fun pulse(id: String, spans: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.pulse(JSONArray(spans)).toString() } }
         @JavascriptInterface fun hours(id: String, date: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.hours(date).toString() } }
+        @JavascriptInterface fun beats(id: String, days: Int) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.beats(days).toString() } }
         @JavascriptInterface fun checkHealth(id: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.check().toString() } }
         /** Opens Health Connect, or one of the apps Ledger knows. False if it is not on this phone. */
         @JavascriptInterface fun open(what: String): Boolean = runCatching { startActivity(if (what == "hc") HealthConnectClient.getHealthConnectManageDataIntent(this@MainActivity) else packageManager.getLaunchIntentForPackage(Health.APPS.getValue(what))!!) }.isSuccess

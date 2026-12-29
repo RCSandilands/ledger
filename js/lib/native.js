@@ -15,7 +15,7 @@ export const native = N && !demo ? {
   give: o => call('give', JSON.stringify(o)).then(JSON.parse), takeBack: () => call('takeBack'),
   pulse: N.pulse ? l => call('pulse', JSON.stringify(l)).then(JSON.parse) : null,
   /** A day by the half hour, for the dial: {st: [48 step counts], hr: [48 average heart rates]}. */
-  hours: N.hours ? date => call('hours', date).then(JSON.parse) : null,
+  hours: N.hours ? date => call('hours', date).then(JSON.parse) : null, beats: N.beats ? days => call('beats', days).then(JSON.parse) : null,
   check: N.checkHealth ? () => call('checkHealth').then(JSON.parse) : null,
   open: N.open ? what => N.open(what) : null,
   text: async blob => call('readText', await b64(blob)),
