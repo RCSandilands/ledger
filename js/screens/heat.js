@@ -1,5 +1,6 @@
 // Saunas, steam rooms and cold water: log one, time one, and see how they add up.
 import { html, useState, useEffect, useRef, useStore, Icon, Head, Sec, Seg, Fold, Line, go, toast, openSheet, closeSheet } from '../ui/kit.js';
+import { WellTabs } from '../ui/areas.js';
 import { S, dayLog, setDay, saveProfile, uid } from '../lib/store.js';
 import { today, iso, clock, ago, fDayMonth, addDays } from '../lib/dates.js';
 import { KINDS, nameOf, isHot, lasted, phase, skip, done, weeks, all, secsOf } from '../lib/heat.js';
@@ -51,8 +52,8 @@ function Edit({ x, k: k0, date: d0 }) {
 }
 export const logHeat = (k, date) => openSheet(() => html`<${Edit} k=${k} date=${date} />`, { label: 'Log a session' });
 const edit = x => openSheet(() => html`<${Edit} x=${x} />`, { label: 'Change this session' });
-function Start() {
-  const h = S.profile.heat || {}, [k, setK] = useState(h.k && KINDS[h.k] ? h.k : 'sauna'), [m, setM] = useState(h.m || KINDS[k][2]), [n, setN] = useState(h.n || 1), [g, setG] = useState(h.g ?? 5), hot = isHot(k);
+function Start({ kind }) {
+  const h = S.profile.heat || {}, [k, setK] = useState(KINDS[kind] ? kind : KINDS[h.k] ? h.k : 'sauna'), [m, setM] = useState((h.k === k && h.m) || S.profile.heatLast?.[k] || KINDS[k][2]), [n, setN] = useState(h.n || 1), [g, setG] = useState(h.g ?? 5), hot = isHot(k);
   const begin = () => { armSound(); saveProfile({ heat: { k, m, n, g }, heatOn: { k, at: Date.now(), secs: Math.round(m * 60), rounds: n, gap: n > 1 ? g * 60 : 0 } }); scrollTo({ top: 0 }); };
   return html`<${KindPick} k=${k} set=${q => { setK(q); setM(S.profile.heatLast?.[q] || KINDS[q][2]); }} />
     <${Row} t=${n > 1 ? 'Each round' : 'How long'}><${Step} v=${m} min=${.5} max=${KINDS[k][3]} step=${stepOf(k)} show=${minsText(m)} label="time" on=${setM} /></${Row}><${Row} t="Rounds"><${Step} v=${n} min=${1} max=${6} label="rounds" on=${setN} /></${Row}>${n > 1 && html`<${Row} t="Break between rounds"><${Step} v=${g} min=${0} max=${30} show=${g ? `${g} min` : 'None'} label="break" on=${setG} /></${Row}>`}
@@ -60,9 +61,9 @@ function Start() {
     <div class="pad stack"><button class="btn primary xl" onClick=${begin}><${Icon} n="play" s="20" />Start the timer</button><button class="btn" onClick=${() => logHeat(k)}><${Icon} n="check" s="20" />I’ve already been, log it</button></div><p class="note pad-x">${hot ? 'Heat and steam can damage a phone or watch, so leave them outside. Logging it afterwards takes a few seconds.' : alone() ? 'Leave your phone where you can hear it. It sounds when your time is up, even when locked.' : 'Leave Ledger open where you can hear it. The screen stays on, as the sound only plays while it is.'}</p>`;
 }
 const SAFE = [['Come out straight away if you feel dizzy, sick or faint, and sit down somewhere cooler.', 1], ['Drink water before and after. Steam dries you out too, even though your skin stays wet.', 1], ['Leave it for another day if you have been drinking alcohol, have just eaten a big meal or feel unwell.', 1], ['If you are pregnant, or have a heart condition, high or low blood pressure, diabetes or epilepsy, ask your GP or midwife first. The same goes for medicine that affects your blood pressure or how you sweat.', 1], ['Get into cold water slowly and keep your head out. The first minute can make you gasp and your heart race, which is dangerous for some people with a heart condition.', 0], ['Never do a cold plunge alone, and warm up slowly afterwards with dry clothes and a warm drink.', 0]];
-export function Heat() {
+export function Heat({ kind }) {
   useStore(); const o = heatNow(), now = today(), l = all(S.days), w = weeks(S.days, now), cur = w.at(-1), [more, setMore] = useState(false), cold = w.some(x => x.cold), hot = w.some(x => x.hot), [side, setSide] = useState(null), at = side || (hot || !cold ? 'hot' : 'cold');
-  return html`<main><${Head} title="Sauna and steam" sub="And cold water" back="wellbeing" />${o ? html`<${Going} o=${o} />` : html`<${Start} />`}
+  return html`<main><${Head} title="Sauna and steam" sub="And cold water" back="wellbeing" /><${WellTabs} at="heat" />${o ? html`<${Going} o=${o} />` : html`<${Start} kind=${kind} />`}
     ${l.length > 0 && html`<${Sec} title="This week"><div class="pad-x facts2">${[[cur.n, cur.n === 1 ? 'Session' : 'Sessions'], ...(hot ? [[cur.hot ? lasted(cur.hot) : 'None', 'In the heat']] : []), ...(cold ? [[cur.cold ? lasted(cur.cold) : 'None', 'In the cold']] : [])].map(([v, t]) => html`<div><b>${v}</b><small>${t}</small></div>`)}</div></${Sec}>
       <${Sec} title="Last eight weeks"><div class="pad-x">${hot && cold && html`<${Seg} label="Which" value=${at} onChange=${setSide} options=${[['hot', 'Heat'], ['cold', 'Cold']]} />`}<${Bars} rows=${w.map(x => ({ v: Math.round(x[at] / 6) / 10, label: `Week of ${fDayMonth(x.from)}`, x: fDayMonth(x.from) }))} label=${at === 'hot' ? 'Minutes in the heat each week' : 'Minutes in the cold each week'} unit=" min" /></div></${Sec}>
       <${Sec} title="Your sessions"><div class="blk hlist">${l.slice(0, more ? 200 : 6).map(x => html`<button class="src conn" key=${x.id} onClick=${() => edit(x)}><${Mark} k=${x.k} /><span class="grow"><b>${nameOf(x.k)}</b><small>${`${lasted(x.s)}${x.n > 1 ? ` over ${many(x.n, 'round')}` : ''}${x.c != null ? `, ${x.c}°C` : ''}${x.note ? `. ${x.note}` : ''}`}</small></span><small class="mut">${ago(x.date)}</small></button>`)}</div>${l.length > 6 && !more && html`<div class="pad-x"><button class="link" onClick=${() => setMore(true)}>Show ${Math.min(200, l.length)}</button></div>`}</${Sec}>`}

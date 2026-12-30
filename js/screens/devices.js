@@ -1,12 +1,12 @@
 // Watches and health data: Samsung Health, Garmin, Google Health and Oura, through Health Connect in the Android app, or from files, which is also how Apple Health works.
 import { html, useState, useEffect, useStore, Icon, Head, Sec, Seg, Toggle, Fold, go, toast, pickFiles, confirmSheet } from '../ui/kit.js';
 import { S, saveProfile, applyWatch } from '../lib/store.js';
-import { today, addDays, fFull, ago, iso } from '../lib/dates.js';
-import { readFiles, readBridge, readSam, plan, without, PARTS } from '../lib/watch.js';
+import { today, fFull, ago, iso } from '../lib/dates.js';
+import { readFiles, coverage, plan, without, PARTS } from '../lib/watch.js';
 import { GIVES } from '../lib/health.js';
 import { thousands } from '../lib/stats.js';
 import { native } from '../lib/native.js';
-import { want, pull, push, pulses, forget, sam } from './sync.js';
+import { want, pull, push, pulses, forget, sam, everything } from './sync.js';
 import { inbox, ACCEPT } from './bring.js';
 const BRANDS = [['samsung', 'Samsung'], ['garmin', 'Garmin'], ['google', 'Google'], ['apple', 'Apple'], ['oura', 'Oura'], ['strava', 'Strava'], ['polar', 'Polar']], IPHONE = /iPhone|iPad/.test(navigator.userAgent);
 /** live: how to switch on the link inside the maker's own app. file: how to save the older history. */
@@ -50,8 +50,22 @@ function Preview({ r, done }) {
   const run = async () => { setBusy(true); try { if (!r.tracks) saveProfile({ watch: { ...S.profile.watch, want: w } }); await save(p, r.src, r.tracks || r.direct); if (r.src === 'Health Connect') pulses(r.from).catch(e => console.error('Health Connect', e)); done(); go(!r.tracks ? 'ready' : p.workouts.length === 1 ? 'workout/' + p.workouts[0].id : 'history'); } catch { setBusy(false); toast('Your phone refused to save it, often because it is out of space. Nothing was changed.', { ms: 7000 }); } };
   return html`<${Sec} title=${r.direct ? 'Found in Samsung Health' : r.src === 'Health Connect' ? 'Found in Health Connect' : 'Found in your files'} note=${`${r.src[0].toUpperCase()}${r.src.slice(1)}, ${fFull(r.from)}${r.to !== r.from ? ` to ${fFull(r.to)}` : ''}. Nothing is saved yet.`}>${PARTS.map(([k, name, unit]) => r.found[k] > 0 && html`<${Toggle} key=${k} label=${name} sub=${`${thousands(r.found[k])} ${r.found[k] === 1 ? unit.replace(/s$/, '') : unit}${all.n[k] < r.found[k] ? all.n[k] ? `, ${thousands(all.n[k])} new` : ', already in Ledger' : ''}`} on=${w[k]} onChange=${v => setW({ ...w, [k]: v })} />`)}
     ${all.kept > 0 || over ? html`<${Toggle} label="Replace what I typed in" sub=${over ? 'The watch’s figures are used for every day' : `Off keeps your own figures on ${thousands(all.kept)} ${all.kept === 1 ? 'day' : 'days'}`} on=${over} onChange=${setOver} />` : ''}
+    ${r.found.nights > 60 && html`<div class="pad"><p class="note flush">Nights found in each year</p><div class="mt"><${Cover} days=${r.days} k="sleep" /></div></div>`}${r.missed?.length > 0 && html`<p class="note pad-x" role="status">${`${listed(r.missed.map(String))} could not be read this time. Add these, then try again later for the rest.`}</p>`}
     <div class="pad stack"><button class="btn primary xl" disabled=${!p.total || busy} onClick=${run}>${busy ? 'Saving' : p.total ? `Add ${thousands(p.total)} ${p.total === 1 ? 'entry' : 'entries'}` : 'Nothing new to add'}</button><button class="btn ghost" onClick=${done}>Cancel</button></div>
     ${r.left > 0 && html`<p class="note pad-x">${`${thousands(r.left)} left out: shorter than five minutes, or a kind Ledger does not time, such as weights or skiing.`}</p>`}${!r.tracks && r.found.walks > 0 && html`<p class="note pad-x">Walks count as training days once added, so they start switched off.</p>`}</${Sec}>`;
+}
+/** How much of each year there is, so that a thin or missing one is plain to see. */
+const HUES = { sleep: '#9085E9', steps: '#199E70' };
+function Cover({ days, k }) {
+  const l = coverage(days, k, today()), unit = k === 'sleep' ? 'night' : 'day'; if (!l.length) return html`<p class="note flush">${`No ${unit}s yet.`}</p>`;
+  return html`<div class="cov" style=${`--c:${HUES[k]}`}>${l.map(({ y, n, all }) => html`<div key=${y}><b>${y}</b><i aria-hidden="true"><span style=${`width:${n ? Math.max(3, Math.min(100, n / all * 100)) : 0}%`}></span></i><small>${n ? `${n} ${n === 1 ? unit : unit + 's'}` : 'None'}</small></div>`)}</div>`;
+}
+/** Every year in Ledger, and one button to ask for all of them again. */
+function Held({ bring }) {
+  const [k, setK] = useState('sleep'), days = Object.entries(S.days); if (!days.some(([, d]) => d.sleep || d.steps) && !bring) return null;
+  return html`<${Sec} title="Your years so far"><div class="pad-x"><${Seg} label="Show" value=${k} options=${[['sleep', 'Sleep'], ['steps', 'Steps']]} onChange=${setK} /><div class="mt"><${Cover} days=${days} k=${k} /></div></div>
+    ${bring && html`<div class="pad"><button class="btn primary xl" onClick=${bring}>Bring in all my years</button></div>`}
+    <${Fold} title="A year missing or thin?" sub="Where the older nights are"><${Steps} l=${['Look in Samsung Health first. Open Sleep and go back to that year. If the nights are not there, Samsung no longer has them, and Ledger cannot get them either.', native?.sam ? 'If they are there, use Straight from Samsung Health, further down this page. Samsung Health mostly passes on only recent days to Health Connect.' : 'If they are there, Samsung Health may not have passed them on. It mostly shares only recent days with other apps.', 'If that does not work, download your data from Samsung Health and choose the folder here. It holds every night Samsung has. The steps are under Samsung, in Bring in older history from a file.']} /></${Fold}></${Sec}>`;
 }
 const listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '', lower = s => /^VO2/.test(s) ? s : s[0].toLowerCase() + s.slice(1);
 const when = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 120 ? 'an hour ago' : m < 1440 && iso(new Date(t)) === today() ? `${Math.floor(m / 60)} hours ago` : ago(iso(new Date(t))); };
@@ -66,14 +80,14 @@ function Sources({ c, allow }) {
 function Live({ setR, setBad, setSay }) {
   const w = S.profile.watch, [c, setC] = useState(null), [busy, setBusy] = useState(false), linked = !!(w?.auto != null || w?.src === 'Health Connect'), state = native.health();
   const look = () => native.check && linked && state === 'ready' ? native.check().then(setC, () => setC(null)) : null; useEffect(() => { look(); }, [linked]);
-  const connect = async () => { setBad(''); try { if (!await native.ask()) return setBad('Health Connect did not give permission, so nothing was read. You can allow it in Health Connect, under App permissions, Ledger.'); saveProfile({ watch: { ...S.profile.watch, auto: true } }); setSay('Reading Health Connect'); const r = readBridge(await native.read(Date.parse(addDays(today(), -365)))); if (r.from) setR(r); else { look(); toast('Connected. There is nothing in Health Connect yet.'); } } catch (e) { setBad(e.message); } setSay(''); };
+  const connect = async () => { setBad(''); try { if (!await native.ask()) return setBad('Health Connect did not give permission, so nothing was read. You can allow it in Health Connect, under App permissions, Ledger.'); saveProfile({ watch: { ...S.profile.watch, auto: true } }); const r = await everything(setSay); if (r.from) setR(r); else { look(); toast('Connected. There is nothing in Health Connect yet.'); } } catch (e) { setBad(e.message); } setSay(''); };
   const now = async () => { setBusy(true); setBad(''); try { const n = await pull(), h = await pulses(), s = await push(); await look(); toast(n || h ? `${thousands(n + h)} new ${n + h === 1 ? 'entry' : 'entries'}${s?.done.length ? `, ${thousands(s.done.length)} sent` : ''}` : s?.done.length ? `${thousands(s.done.length)} sent` : 'Already up to date'); } catch (e) { setBad(e.message); } setBusy(false); };
   if (state === 'none') return html`<${Sec} title="Health Connect"><p class="pad-x mut">This phone does not have Health Connect.</p></${Sec}>`;
   if (state === 'update') return html`<${Sec} title="Health Connect"><p class="pad-x">Health Connect needs an update before Ledger can use it. Open the Play Store, search for Health Connect, and update it.</p></${Sec}>`;
   if (!linked) return html`<section class="card hlink"><h2>Connect your watch</h2><p>Ledger reads your sleep, steps, heart rate and workouts from Health Connect, where Samsung Health, Garmin Connect, Google Health, Oura, Strava and Polar Flow leave them. It stays on this phone.</p><button class="btn primary xl" onClick=${connect}>Connect</button></section>`;
   return html`<${Sec} title="Connected" right=${html`<button class="link" disabled=${busy} onClick=${now}>${busy ? 'Checking' : 'Check now'}</button>`} note="What has reached Health Connect in the last two weeks.">${c ? html`<${Sources} c=${c} allow=${connect} />` : ''}
       <${Toggle} label="Update when Ledger opens" on=${!!w?.auto} onChange=${auto => saveProfile({ watch: { ...S.profile.watch, auto } })} />
-      <div class="pad two-b"><button class="btn" onClick=${connect}>Read it all again</button>${native.open && html`<button class="btn" onClick=${() => native.open('hc') || toast('Health Connect could not be opened. Look for it in your phone’s Settings.')}>Health Connect</button>`}</div></${Sec}>`;
+      ${native.open && html`<div class="pad"><button class="btn" onClick=${() => native.open('hc') || toast('Health Connect could not be opened. Look for it in your phone’s Settings.')}>Open Health Connect</button></div>`}</${Sec}>`;
 }
 const WHY = {
   closed: 'Samsung Health did not let Ledger in. Check that its developer mode is on, and that Developer Mode for Data Read is on inside it, then connect again.',
@@ -88,14 +102,14 @@ const WHY = {
 function Straight({ setR, setSay }) {
   const on = !!S.profile.watch?.sam, [why, setWhy] = useState(on ? sam.why : ''), state = native.sam.state(), box = v => saveProfile({ watch: { ...S.profile.watch, sam: v } });
   const connect = async () => {
-    setWhy(''); let j; try { j = await native.sam.ask(); if (j.ok) { setSay('Reading Samsung Health'); j = await native.sam.read(Date.parse(addDays(today(), -3650))); } } catch { j = { why: 'busy' }; }
-    setSay(''); sam.why = j.ok ? '' : WHY[j.why] ? j.why : 'busy'; if (!j.ok) return setWhy(sam.why); box(true); const r = readSam(j, S.profile.watch?.auto != null || S.profile.watch?.src === 'Health Connect' ? S : null); if (r.from) setR({ ...r, direct: true }); else toast('Connected. There is nothing new in Samsung Health yet.');
+    setWhy(''); let j; try { j = await native.sam.ask(); if (j.ok) { box(true); const r = await everything(setSay); setSay(''); if (sam.why) { if (!on) box(false); return setWhy(WHY[sam.why] ? sam.why : 'busy'); } if (r.from) setR(r); else toast('Connected. There is nothing new in Samsung Health yet.'); return; } } catch (e) { console.error('Samsung Health', e); j = { why: 'busy' }; }
+    setSay(''); sam.why = WHY[j.why] ? j.why : 'busy'; setWhy(sam.why);
   };
-  return html`<${Sec} title="Straight from Samsung Health"><div class="pad-x says"><p>${on ? 'Connected. Ledger reads these each time it opens.' : 'Some readings never reach Health Connect. Ledger can ask Samsung Health for them itself: skeletal muscle, skin temperature, blood pressure, Samsung’s energy and sleep scores, and what it has noticed about sleep apnoea or heart rhythm.'}</p>
+  return html`<${Sec} title="Straight from Samsung Health"><div class="pad-x says"><p>${on ? 'Connected. Ledger reads these each time it opens.' : 'Samsung Health passes on recent days to Health Connect, but not your older years. Ledger can ask Samsung Health itself for every night with its stages, your steps, floors and workouts, and for what it keeps back: skeletal muscle, skin temperature, blood pressure, its energy and sleep scores, and what it has noticed about sleep apnoea or heart rhythm.'}</p>
       ${!on && html`<p class="mut">Samsung only opens this to apps it has approved, or to someone testing their own app with developer mode on. It could change that at any time. The rest of Ledger does not depend on it.</p>`}</div>
     ${(!on || why) && html`<${Fold} title="Turn on developer mode in Samsung Health" sub="Once, before you connect"><${Steps} l=${['Open Samsung Health, tap the three dots at the top right, then Settings.', 'Tap About Samsung Health, at the bottom.', 'Tap the version number quickly, ten times or more, until a developer mode button for the Samsung Health Data SDK appears.', 'Tap that button and agree to the notice.', 'Turn on Developer Mode for Data Read, then come back here.']} /></${Fold}>`}
     ${why && html`<div class="pad-x mt"><p class="err" role="alert">${WHY[why] || WHY.busy}</p></div>`}
-    ${on ? html`<${Toggle} label="Read from Samsung Health" on=${on} onChange=${v => { sam.why = ''; setWhy(''); box(v); }} /><div class="pad"><button class="btn" onClick=${connect}>Read it all again</button></div>` : html`<div class="pad"><button class="btn primary" onClick=${connect}>${state === 'away' ? 'Get Samsung Health' : 'Connect Samsung Health'}</button></div>`}</${Sec}>`;
+    ${on ? html`<${Toggle} label="Read from Samsung Health" on=${on} onChange=${v => { sam.why = ''; setWhy(''); box(v); }} /><div class="pad"><button class="btn" onClick=${connect}>Ask for more kinds, and read every year</button></div>` : html`<div class="pad"><button class="btn primary" onClick=${connect}>${state === 'away' ? 'Get Samsung Health' : 'Connect Samsung Health'}</button></div>`}</${Sec}>`;
 }
 /** The other direction: each kind has its own switch and its own permission. */
 function Share({ setBad }) {
@@ -109,6 +123,9 @@ export function Devices() {
   useStore(); const [k, setK] = useState(S.profile.watch?.brand || (IPHONE ? 'apple' : 'samsung')), [r, setR] = useState(() => inbox.take()), [say, setSay] = useState(''), [bad, setBad] = useState(''), H = HOW[k], last = S.profile.watch, has = Object.values(S.days).some(d => d.from) || S.workouts.some(w => String(w.id).startsWith('wt-')) || S.bodyweight.some(b => b.src) || S.workouts.some(w => w.track), ready = native?.health() === 'ready', here = native?.open;
   const pick = async () => { const f = await pickFiles(ACCEPT); if (!f.length) return; setBad(''); setSay('Opening your files'); try { setR(await readFiles(f, setSay)); } catch (e) { setBad(e.message || 'Those files could not be read.'); } setSay(''); };
   const folder = async () => { const f = await pickFiles('application/x-ledger-folder'); if (!f.length) { if (native.bare()) setBad('That folder has nothing from Samsung Health in it. Choose the one called Samsung Health inside Download, or make the download again.'); return; } setBad(''); setSay('Opening your files'); try { setR(await readFiles(f, setSay)); } catch (e) { setBad(e.message || 'Those files could not be read.'); } setSay(''); };
+  /** Asks again first, as a newer Ledger may read kinds it was never allowed. Anything already allowed is not asked about. */
+  const w0 = S.profile.watch, linked = ready && (w0?.auto != null || w0?.src === 'Health Connect'), direct = !!(native?.sam && w0?.sam);
+  const bring = async () => { setBad(''); try { if (linked) await native.ask().catch(() => {}); if (direct) await native.sam.ask().catch(() => {}); const x = await everything(setSay); if (x.from) setR(x); else setBad('Nothing came back. Follow the steps under A year missing or thin.'); } catch (e) { setBad(e.message); } setSay(''); };
   const brand = v => { setK(v); saveProfile({ watch: { ...S.profile.watch, brand: v } }); }, open = () => here(k) || toast(`${H.app} is not on this phone. You can get it from the Play Store.`);
   const remove = () => confirmSheet({ title: 'Remove watch data?', body: 'Routes, nights, steps, heart rate, weights and workouts that came from a watch are taken out. Anything you typed in stays.', yes: 'Remove watch data', run: async () => { const o = without(S); try { await applyWatch({ days: o.days, gone: o.gone, bodyweight: o.bodyweight, workouts: o.workouts, drop: o.drop }); saveProfile({ watch: null }); toast('Watch data removed'); } catch { toast('It could not be removed. Nothing was changed.'); } } });
   const tree = H.folder && native?.bare, files = html`<div class="pad-x"><${Steps} l=${tree ? [...H.file.slice(0, -1), H.folder] : H.file} /></div>${tree ? html`<div class="pad stack"><button class="btn primary xl" onClick=${folder}>Choose folder</button><button class="btn ghost" onClick=${pick}>Choose files or a zip</button></div>` : html`<div class="pad"><button class=${native ? 'btn' : 'btn primary xl'} onClick=${pick}>Choose files</button></div>`}<p class="note pad-x">Files are read on this phone and never sent anywhere. Do it again whenever you like: only what is new is added, and figures you typed in stay as they are.</p>`;
@@ -116,6 +133,7 @@ export function Devices() {
     ${bad && html`<div class="pad-x"><p class="err" role="alert">${bad}</p></div>`}
     ${say ? html`<div class="pad reading" role="status"><span class="spin"></span><b>${say}</b><p class="mut">Years of data can take a few minutes. Keep this page open. It stays on this phone.</p></div>` : r ? html`<${Preview} r=${r} done=${() => setR(null)} />` : html`
     ${native && html`<${Live} setR=${setR} setBad=${setBad} setSay=${setSay} />`}
+    <${Held} bring=${linked || direct ? bring : null} />
     <${Sec} title=${native ? 'Set up your app or watch' : 'Bring your data in'}><div class="pad-x"><div class="chips flush" role="group" aria-label="Which app">${BRANDS.map(([v, t]) => html`<button key=${v} aria-pressed=${v === k} onClick=${() => brand(v)}>${t}</button>`)}</div><p class="note flush mt">${html`<b>${H.app}.</b> ${H.for}`}</p></div>
       ${native && H.live ? html`<div class="pad-x"><${Steps} l=${H.live} /><p class="note flush">${H.know}</p></div>${here && html`<div class="pad"><button class="btn" onClick=${open}>${`Open ${H.app}`}</button></div>`}<details class="older"><summary>Bring in older history from a file</summary>${files}</details>` : html`${H.know && !H.live && html`<div class="pad-x"><p class="note flush">${H.know}</p></div>`}${files}`}</${Sec}>
     ${native?.sam && k === 'samsung' && html`<${Straight} setR=${setR} setSay=${setSay} />`}

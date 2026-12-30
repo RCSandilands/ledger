@@ -318,6 +318,9 @@ class MainActivity : ComponentActivity() {
         /** Opens Health Connect, or one of the apps Ledger knows. False if it is not on this phone. */
         @JavascriptInterface fun open(what: String): Boolean = runCatching { startActivity(if (what == "hc") HealthConnectClient.getHealthConnectManageDataIntent(this@MainActivity) else packageManager.getLaunchIntentForPackage(Health.APPS.getValue(what))!!) }.isSuccess
         @JavascriptInterface fun readHealth(id: String, from: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.read(from.toLong()).toString() } }
+        /** Part of a long history, so that many years can be read a year at a time. */
+        @JavascriptInterface fun readHealthSpan(id: String, from: String, until: String) { answer(id, "Health Connect did not answer. Try again in a minute.") { health.read(from.toLong(), until.toLong()).toString() } }
+        @JavascriptInterface fun samSpan(id: String, from: String, until: String) { answer(id, "Samsung Health did not answer. Try again in a minute.") { Samsung.read(applicationContext, from.toLong(), until.toLong()).toString() } }
         /** Samsung Health's own readings, straight from it: none, away (Samsung Health is not here) or ready. Both calls say {ok:false, why} in place of failing. */
         @JavascriptInterface fun samState(): String = runCatching { Samsung.state(applicationContext) }.getOrDefault("none")
         @JavascriptInterface fun samAsk(id: String) { lifecycleScope.launch { reply(id, true, try { Samsung.ask(this@MainActivity).toString() } catch (e: CancellationException) { throw e } catch (e: Throwable) { Sam.bad("busy").toString() }) } }

@@ -2,3 +2,4 @@
 ledger-backup*
 *.ledger.json
 node_modules
+/s[0-9]*/

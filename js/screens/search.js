@@ -1,12 +1,14 @@
 // One place to find anything or log anything.
 import { took } from '../lib/cookbook.js';
 import { feel } from '../ui/feel.js';
-import { html, useState, useRef, useEffect, useStore, Icon, Sec, go, goBack, toast } from '../ui/kit.js';
+import { html, useState, useRef, useEffect, useStore, Icon, Sec, Fold, go, goBack, toast } from '../ui/kit.js';
 import { S, dayLog, setDay } from '../lib/store.js';
 import { tell, eaten } from '../lib/tell.js';
 import { read } from '../lib/ask.js';
 import { native } from '../lib/native.js';
 import { today, fDayMonth, ago } from '../lib/dates.js';
+import { MENU, menuOf } from '../lib/menu.js';
+import { Sections } from '../ui/areas.js';
 import { PLACES, SETTINGS, best } from '../lib/find.js';
 import { recipeBook } from '../lib/foods.js';
 import { mealNow } from '../lib/food.js';
@@ -40,8 +42,8 @@ export function Search() {
   const head = html`<header class="head sayhead"><button class="iconbtn" aria-label="Back" onClick=${() => { keep = ''; goBack('today'); }}><${Icon} n="back" /></button><div class="grow"><${SayBox} q=${q} set=${setQ} /></div></header>`;
   if (!t) return html`<main>${head}<h1 class="sr">Search, log and ask</h1>
     <${Sec} title="Just say it" note="Write it as you would say it, or use the microphone on your keyboard."><div class="trys" tabindex="0" role="group" aria-label="Examples, scroll sideways">${TRY.map(([s, i]) => html`<button key=${s} onClick=${() => { setQ(s); feel.tap(); }}><${Icon} n=${i} s="20" /><span>${s}</span></button>`)}</div></${Sec}>
-    <${Sec} title="Log something"><div class="quick8">${[['dumbbell', 'Workout', () => S.active ? reopen() : begin([], '')], ['run', 'Run or ride', () => go('record')], ['food', 'Food', () => go(`add/${today()}/${mealNow()}`)], ['scan', 'Scan', () => openScanner({ date: today(), meal: mealNow() })], ['drop', 'Water', water], ['scale', 'Weight', logWeight], ['moon', 'Sleep', () => sleepSheet(today())], ['heart', 'Breathe', () => go('calm')], ['steam', 'Sauna', () => go('heat')], ['bolt', 'Caffeine', () => go('caffeine')], ['chef', 'Recipe', () => go('snap')], ['camera', 'Body photo', () => go('photos')]].map(([i, n, f]) => html`<button onClick=${f}><${Icon} n=${i} s="24" />${n}</button>`)}</div></${Sec}>
-    <${Sec} title="Everything in Ledger">${['Train', 'Food', 'Wellbeing', 'Progress'].map(tab => html`<h3 class="jumph">${tab}</h3><div class="jump">${PLACES.filter(p => p[2] === tab && (p[0] !== 'cycle' || S.profile.cycle)).map(p => html`<button onClick=${() => go(p[0])}>${p[1]}</button>`)}</div>`)}<h3 class="jumph">Ledger</h3><div class="jump">${[['settings', 'Settings'], ['settings/look', 'Appearance'], ['connections', 'Connections'], ['settings/data', 'Backups']].map(([r, n]) => html`<button onClick=${() => go(r)}>${n}</button>`)}</div></${Sec}></main>`;
+    <${Sec} title="Log something"><div class="quick8">${[['dumbbell', 'Workout', () => S.active ? reopen() : begin([], '')], ['run', 'Run or ride', () => go('record')], ['food', 'Food', () => go(`add/${today()}/${mealNow()}`)], ['scan', 'Scan', () => openScanner({ date: today(), meal: mealNow() })], ['drop', 'Water', water], ['scale', 'Weight', logWeight], ['moon', 'Sleep', () => sleepSheet(today())], ['wind', 'Breathe', () => go('calm')], ['steam', 'Sauna', () => go('heat')], ['bolt', 'Caffeine', () => go('caffeine')], ['chef', 'Recipe', () => go('snap')], ['camera', 'Body photo', () => go('photos')]].map(([i, n, f]) => html`<button onClick=${f}><${Icon} n=${i} s="24" />${n}</button>`)}</div></${Sec}>
+    <${Sec} title="Everything in Ledger">${Object.keys(MENU).map(a => html`<${Fold} key=${a} title=${a} sub=${menuOf(a, S.profile).map((g, i) => i ? g[0].toLowerCase() : g[0]).join(', ')}><${Sections} area=${a} on=${go} /></${Fold}>`)}<h3 class="jumph">Ledger</h3><div class="jump">${[['settings', 'Settings'], ['settings/look', 'Appearance'], ['connections', 'Connections'], ['settings/data', 'Backups']].map(([r, n]) => html`<button onClick=${() => go(r)}>${n}</button>`)}</div></${Sec}></main>`;
   const places = best(t, PLACES.filter(p => p[0] !== 'cycle' || S.profile.cycle).concat([['settings', 'Settings', 'Ledger', 'options preferences'], ['connections', 'Connections and imports', 'Ledger', 'strava garmin samsung apple google oura polar strong hevy fitnotes calendar'], ['devices', 'Watches and health data', 'Ledger', 'samsung garmin apple google oura polar fitbit']]), p => p[1], p => p[3]);
   const sets = best(t, settingsHere(), s => s[2], s => s[3]), ex = searchExercises(t, null), plans = best(t, PLANS(), p => p[1], p => `${p[2]} ${p[3]}`), works = t.length > 1 ? best(t, S.workouts, workoutTitle, w => `${w.note || ''} ${w.entries.map(e => e.note || '').join(' ')}`).sort((a, b) => b.date.localeCompare(a.date)) : [], rec = book ? best(t, book.recipes, r => r.name) : [], mine = best(t, S.routines, r => r.name);
   const said = tell(t, { now: today(), list: S.exercises, unit: S.profile.weightUnit }).acts.length || eaten(t.toLowerCase()) || read(t, { now: today(), list: S.exercises, times: () => 0 }), none = ![places, sets, ex, plans, works, rec, mine].some(l => l.length);

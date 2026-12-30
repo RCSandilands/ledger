@@ -10,6 +10,8 @@ export const native = N && !demo ? {
   health: () => N.health(),
   ask: () => call('askHealth').then(v => v === 'true'),
   read: from => call('readHealth', String(from)).then(JSON.parse),
+  /** Part of a long history. Older copies of the app can only read up to now. */
+  span: N.readHealthSpan ? (a, b) => call('readHealthSpan', String(a), String(b)).then(JSON.parse) : null,
   // Older copies of the app do not have these.
   askGive: N.askGive ? kind => call('askGive', kind).then(v => v === 'true') : null,
   give: o => call('give', JSON.stringify(o)).then(JSON.parse), takeBack: () => call('takeBack'),
@@ -46,7 +48,7 @@ export const native = N && !demo ? {
   askNotify: () => call('askNotify').then(v => v === 'true'),
   remind: N.remind ? l => N.remind(l) : null, glance: l => N.glance?.(l),
   /** Samsung Health's own readings: none, away (it is not on this phone) or ready. ask and read answer {ok, why}. */
-  sam: N.samState && N.samState() !== 'none' ? { state: () => N.samState(), ask: () => call('samAsk').then(JSON.parse), read: from => call('samRead', String(from)).then(JSON.parse) } : null,
+  sam: N.samState && N.samState() !== 'none' ? { state: () => N.samState(), ask: () => call('samAsk').then(JSON.parse), read: from => call('samRead', String(from)).then(JSON.parse), span: N.samSpan ? (a, b) => call('samSpan', String(a), String(b)).then(JSON.parse) : null } : null,
   /** Widgets and the watch. */
   pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null,
   /** What the watch recorded and sent over, until each is taken. */

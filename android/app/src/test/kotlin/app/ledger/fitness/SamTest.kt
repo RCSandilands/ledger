@@ -41,4 +41,19 @@ class SamTest {
         val t = Taps(null); assertTrue(t.add(Taps.read(mapOf("spo2" to 97.0), 5, DAY))); assertTrue(t.add(Taps.ecg("A".repeat(5000), 9.4, 125, 6, DAY))); assertFalse(t.add(Taps.read(emptyMap(), 7, DAY))); assertFalse(t.add(Taps.ecg("A".repeat(20_000), 9.4, 125, 8, DAY))); assertTrue(t.add(Taps.water(250, 9, DAY)))
         assertEquals("they wait for the pages", 3, Taps(t.toString()).shown.size); val back = JSONObject(Post.pack(sample(), t)); assertEquals("and are not sent back to the watch", 1, back.getJSONArray("taps").length()); assertEquals(1450.0, Glimpse(sample(), t.shown, DAY).water!!.v, 0.0)
     }
+    @Test fun wholeNights() {
+        fun at(s: String) = Instant.parse(s)
+        val a = h("sleep", "2019-06-01T22:00:00Z", "2019-06-02T05:00:00Z", "score" to 82.0).apply { st = listOf(Triple(2, at("2019-06-01T22:00:00Z"), at("2019-06-02T02:00:00Z")), Triple(3, at("2019-06-02T02:00:00Z"), at("2019-06-02T05:00:00Z")), Triple(0, at("2019-06-02T05:00:00Z"), at("2019-06-02T05:00:00Z"))) }
+        val beats = listOf("2019-06-01T21:50:00Z" to 90.0, "2019-06-01T23:00:00Z" to 50.0, "2019-06-02T01:00:00Z" to 52.0, "2019-06-02T03:00:00Z" to 54.0, "2019-06-02T06:00:00Z" to 99.0).map { (t, v) -> h("beat", t, t, "v" to v) }
+        val s = Sam.days(beats + a + h("sleep", "2019-06-03T22:00:00Z", "2019-06-04T05:00:00Z") + h("sleep", "2019-06-05T22:00:00Z")).getJSONArray("sleep")
+        assertEquals("one with no length is left out", 2, s.length()); val n = s.getJSONObject(0)
+        assertEquals(60, n.getInt("off")); assertEquals(82.0, n.getDouble("score"), 0.0); assertEquals(2, n.getJSONArray("st").length()); assertEquals("only readings inside the night", 52.0, n.getDouble("hr"), 0.0)
+        assertFalse(s.getJSONObject(1).has("hr")); assertEquals(0, s.getJSONObject(1).getJSONArray("st").length())
+    }
+    @Test fun totalsAndWorkouts() {
+        val d = LocalDate.parse("2018-03-04"); val run = h("ex", "2018-03-04T08:00:00Z", "2018-03-04T08:30:00Z", "secs" to 1800.0, "m" to 5000.0, "hr" to 150.0, "vo2" to 44.0).apply { id = "u"; type = "running" }
+        val j = Sam.days(listOf(run), totals = mapOf("steps" to listOf(d to 9000.0, d.plusDays(1) to 0.0), "floors" to emptyList()))
+        assertEquals(1, j.getJSONArray("steps").length()); assertFalse(j.has("floors")); assertFalse(j.has("sleep")); val x = j.getJSONArray("ex").getJSONObject(0)
+        assertEquals("running", x.getString("type")); assertEquals(5.0, x.getDouble("km"), 0.0); assertFalse(x.has("kcal")); assertEquals(44.0, j.getJSONArray("vo2").of("2018-03-04")!!.getDouble(1), 0.0)
+    }
 }

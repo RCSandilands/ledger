@@ -49,7 +49,7 @@ export function eachRow(text, cols, fn) {
 }
 /* ---------- time ---------- */
 /** "UTC+0100" as minutes. */
-export const offset = s => { const m = /^UTC([+-])(\d\d):?(\d\d)$/.exec(String(s || '').trim()); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : null; };
+export const offset = s => { if (/^-?\d+$/.test(s) && +s % 9e5 === 0 && Math.abs(s) <= 14 * 36e5) return +s / MIN; /* Older Samsung files give it in milliseconds. */ const m = /^UTC([+-])(\d\d):?(\d\d)$/.exec(String(s || '').trim()); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : null; };
 /** A moment as UTC milliseconds, from "2026-05-01 22:31:00.000", with or without a zone, or from a plain number. */
 export function moment(v) {
   if (typeof v === 'number') return v; v = String(v || '').trim(); if (/^\d{12,14}$/.test(v)) return +v; const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d(?::\d\d)?)(?:\.\d+)?\s*(Z|[+-]\d\d:?\d\d)?$/.exec(v); if (!m) return null;
@@ -72,7 +72,7 @@ export function nights(list) {
   for (const x of list.filter(x => x.s && x.e > x.s && x.e - x.s >= 10 * MIN && x.e - x.s < 20 * 36e5).sort((a, b) => a.s - b.s)) {
     // Phones and watches often record the same night twice. Keep the fuller record.
     const i = kept.findIndex(y => Math.min(x.e, y.e) - Math.max(x.s, y.s) > .5 * Math.min(x.e - x.s, y.e - y.s)); if (i < 0) { kept.push(x); continue; }
-    const rich = z => (z.st?.length ? 2e9 : z.tot ? 1e9 : 0) + (z.e - z.s); const hr = x.hr || kept[i].hr; if (rich(x) > rich(kept[i])) kept[i] = x; if (hr && !kept[i].hr) kept[i] = { ...kept[i], hr };
+    const rich = z => (z.st?.length ? 2e9 : z.tot ? 1e9 : 0) + (z.e - z.s); const hr = x.hr || kept[i].hr, score = x.score || kept[i].score; if (rich(x) > rich(kept[i])) kept[i] = x; if ((hr && !kept[i].hr) || (score && !kept[i].score)) kept[i] = { ...kept[i], ...(hr && { hr }), ...(score && { score }) };
   }
   const runs = []; for (const x of kept.sort((a, b) => a.s - b.s)) { const r = runs.at(-1); if (r && x.s - r.at(-1).e <= 90 * MIN) r.push(x); else runs.push([x]); }
   const by = new Map(); for (const r of runs) { const d = dateOf(r.at(-1).e); (by.get(d) || by.set(d, []).get(d)).push(r); }
@@ -81,10 +81,10 @@ export function nights(list) {
     if (!okDate(date)) continue; const size = r => r.reduce((a, x) => a + asleep(x), 0), main = rs.sort((a, b) => size(b) - size(a))[0], s = main[0].s, e = main.at(-1).e, zero = Date.parse(date + 'T00:00:00Z'), sg = [], tot = [0, 0, 0, 0]; let staged = main.every(x => x.st?.length);
     main.forEach((x, i) => {
       if (staged) { let at = i ? main[i - 1].e : s; for (const [k, a, b] of [...x.st].sort((p, q) => p[1] - q[1])) { const from = Math.max(a, at); if (b <= from) continue; if (from - at > MIN && (i || sg.length)) sg.push([0, at, from]); const l = sg.at(-1); if (l && l[0] === k && from - l[2] < MIN) l[2] = b; else sg.push([k, from, b]); at = b; } }
-      else if (x.tot) x.tot.forEach((v, k) => tot[k] += v);
+      else if (x.st?.length) x.st.forEach(([k, a, b]) => tot[k] += (b - a) / MIN); else if (x.tot) x.tot.forEach((v, k) => tot[k] += v);
       if (!staged && i) tot[0] += (x.s - main[i - 1].e) / MIN;
     });
-    if (staged) sg.forEach(([k, a, b]) => tot[k] += (b - a) / MIN); const T = tot.map(Math.round), known = T[1] + T[2] + T[3] > 0, mins = known ? tot[1] + tot[2] + tot[3] : size(main) / MIN, night = { on: Math.round((s - zero) / MIN), off: Math.round((e - zero) / MIN) };
+    if (staged) sg.forEach(([k, a, b]) => tot[k] += (b - a) / MIN); const T = tot.map(Math.round), known = T[1] + T[2] + T[3] > 0 && main.every(x => x.st?.length || x.tot), mins = known ? tot[1] + tot[2] + tot[3] : size(main) / MIN, night = { on: Math.round((s - zero) / MIN), off: Math.round((e - zero) / MIN) };
     if (known) night.st = T; if (staged) night.sg = sg.map(([k, a, b]) => [k, Math.round((a - s) / MIN), Math.max(1, Math.round((b - a) / MIN))]); const sc = main.map(x => x.score).find(v => v > 0 && v <= 100); if (sc) night.score = Math.round(sc);
     const nap = Math.round(rs.slice(1).reduce((a, r) => a + size(r), 0) / MIN); if (nap) night.nap = nap; const hr = main.map(x => x.hr).find(Boolean);
     out.set(date, { sleep: Math.round(mins / 60 * 100) / 100, night, ...(hr && { nhr: Math.round(hr) }) });
@@ -108,12 +108,16 @@ export const sign = (r, d, k, v) => { const [lo, hi, n] = RANGE[k]; if (d && v >
 export const blank = src => ({ src, sleep: [], days: new Map(), weights: new Map(), workouts: [] }), put = (r, d, o) => { if (d) r.days.set(d, { ...r.days.get(d), ...o }); };
 export const finish = r => { for (const [d, n] of nights(r.sleep)) put(r, d, n); r.found = { nights: [...r.days.values()].filter(d => d.night).length, steps: [...r.days.values()].filter(d => d.steps).length, heart: [...r.days.values()].filter(d => d.rhr || d.nhr || d.hrv).length, weights: r.weights.size, signs: [...r.days.values()].filter(d => SIGN.some(k => d[k])).length, workouts: r.workouts.filter(w => w.watch !== 'walk').length, walks: r.workouts.filter(w => w.watch === 'walk').length }; const all = [...r.days.keys(), ...r.weights.keys(), ...r.workouts.map(w => w.date)].sort(); r.from = all[0]; r.to = all.at(-1); return r; };
 /* ---------- Samsung Health ---------- */
-const SAM = [['sleep', /shealth\.sleep\.\d*\.?csv$/], ['stage', /health\.sleep_stage\.\d*\.?csv$/], ['steps', /shealth\.step_daily_trend\.\d*\.?csv$/], ['old', /tracker\.pedometer_day_summary\.\d*\.?csv$/], ['hr', /tracker\.heart_rate\.\d*\.?csv$/], ['kg', /health\.weight\.\d*\.?csv$/], ['ex', /shealth\.exercise\.\d*\.?csv$/], ['ox', /tracker\.oxygen_saturation\.\d*\.?csv$/], ['br', /health\.respiratory_rate\.\d*\.?csv$/], ['floor', /health\.floors_climbed\.\d*\.?csv$/]];
+const SAM = [['sleep', /(shealth|samsung\.health)\.sleep(_data)?\.\d*\.?csv$/], ['joint', /shealth\.sleep_combined\.\d*\.?csv$/], ['stage', /health\.sleep_stage\.\d*\.?csv$/], ['steps', /shealth\.step_daily_trend\.\d*\.?csv$/], ['old', /tracker\.pedometer_day_summary\.\d*\.?csv$/], ['hr', /(tracker|samsung\.health)\.heart_rate\.\d*\.?csv$/], ['kg', /health\.weight\.\d*\.?csv$/], ['ex', /(shealth|samsung\.health)\.exercise\.\d*\.?csv$/], ['ox', /tracker\.oxygen_saturation\.\d*\.?csv$/], ['br', /health\.respiratory_rate\.\d*\.?csv$/], ['floor', /health\.floors_climbed\.\d*\.?csv$/], ['skin', /health\.skin_temperature\.\d*\.?csv$/], ['bp', /health\.blood_pressure\.\d*\.?csv$/], ['vital', /shealth\.vitality_score\.\d*\.?csv$/], ['kcal', /shealth\.calories_burned\.details\.\d*\.?csv$/]];
 const samKind = n => /(^|\/)(jsons|files)\//.test(n) ? null : SAM.find(([, re]) => re.test(n.toLowerCase().replace(/ ?\(\d+\)/, '')))?.[0];
 async function readSamsung(files, say) {
   const r = blank('Samsung Health'), by = {}; for (const f of files) { const k = samKind(f.name); if (k) (by[k] ||= []).push(f); } const each = async (k, cols, fn, what) => { for (const f of by[k] || []) { say?.(what); eachRow(await f.text(), cols, fn); } };
-  const ids = new Map(); await each('sleep', ['datauuid', 'start_time', 'end_time', 'time_offset', 'sleep_score'], x => { const s = local(x.start_time, x.time_offset), e = local(x.end_time, x.time_offset); if (s && e) { const o = { s, e, st: [], score: num(x.sleep_score), off: (s - moment(x.start_time)) / MIN }; r.sleep.push(o); if (x.datauuid) ids.set(x.datauuid, o); } }, 'Reading your nights');
-  await each('stage', ['sleep_id', 'stage', 'start_time', 'end_time', 'time_offset'], x => { const o = ids.get(x.sleep_id), k = +x.stage - 40001; if (!o || !(k >= 0 && k < 4)) return; const a = moment(x.start_time), b = moment(x.end_time); if (a && b > a) o.st.push([[0, 2, 3, 1][k], a + o.off * MIN, b + o.off * MIN]); }, 'Reading sleep stages');
+  // Samsung also writes how long each stage lasted beside the night itself, which stands in when the stage file has nothing for it.
+  const TOTS = ['total_rem_duration', 'total_light_duration', 'factor_02', 'factor_05'], tots = x => { const [m, l, d, a] = TOTS.map(k => num(x[k]) || 0); return m + l > 0 && m + l + d < 1200 ? [a, m, l, d] : null; };
+  const ids = new Map(), night = keep => x => { const s = local(x.start_time, x.time_offset), e = local(x.end_time, x.time_offset); if (!s || !e) return; const tot = tots(x), o = { s, e, st: [], ...(tot && { tot }), score: num(x.sleep_score), off: (s - moment(x.start_time)) / MIN }; r.sleep.push(o); if (keep && x.datauuid) ids.set(x.datauuid, o); };
+  const COLS = ['datauuid', 'start_time', 'end_time', 'time_offset', 'sleep_score', ...TOTS]; await each('sleep', COLS, night(true), 'Reading your nights'); await each('joint', COLS, night(false), 'Reading your nights');
+  // Some nights from years ago have stages and no night to go with them, so the night is put together from those.
+  const lone = new Map(); await each('stage', ['sleep_id', 'stage', 'start_time', 'end_time', 'time_offset'], x => { const k = +x.stage - 40001; if (!x.sleep_id || !(k >= 0 && k < 4)) return; const a = moment(x.start_time), b = moment(x.end_time); if (!a || !(b > a)) return; let o = ids.get(x.sleep_id); if (!o) { o = lone.get(x.sleep_id); if (!o) lone.set(x.sleep_id, o = { s: Infinity, e: 0, st: [], off: offset(x.time_offset) ?? here(a) }); o.s = Math.min(o.s, a + o.off * MIN); o.e = Math.max(o.e, b + o.off * MIN); } o.st.push([[0, 2, 3, 1][k], a + o.off * MIN, b + o.off * MIN]); }, 'Reading sleep stages'); r.sleep.push(...lone.values());
   // One row for each device and one for all of them together. Use the joint row, or the largest, never the sum.
   const best = new Map(), step = (d, n, joint) => { if (!d || !(n > 0) || n > 2e5) return; const w = best.get(d); if (!w || (joint && !w.joint) || (joint === w.joint && n > w.n)) best.set(d, { n, joint }); };
   await each('steps', ['day_time', 'count', 'source_type', 'deviceuuid'], x => step(dayName(x.day_time), num(x.count), +x.source_type === -2 || x.deviceuuid === 'VfS0qUERdZ'), 'Reading your steps');
@@ -125,7 +129,9 @@ async function readSamsung(files, say) {
   }
   await each('kg', ['start_time', 'time_offset', 'weight', 'body_fat', 'body_fat_mass', 'skeletal_muscle_mass', 'skeletal_muscle', 'fat_free_mass', 'total_body_water', 'basal_metabolic_rate'], x => { const v = num(x.weight), t = local(x.start_time, x.time_offset); if (t) { const d = dateOf(t), f = num(x.body_fat) || (v > 25 ? num(x.body_fat_mass) / v * 100 : 0); /* Older files give muscle only as a share of weight. */ for (const [k, y] of [['fat', f], ['smm', num(x.skeletal_muscle_mass) || (v > 25 ? num(x.skeletal_muscle) / 100 * v : 0)], ['lean', num(x.fat_free_mass)], ['bw', num(x.total_body_water)], ['bmr', num(x.basal_metabolic_rate)]]) if (y > 0) sign(r, d, k, y); } if (v > 25 && v < 400 && t && okDate(dateOf(t))) r.weights.set(dateOf(t), Math.round(v * 100) / 100); }, 'Reading your weight');
   await each('ex', ['datauuid', 'start_time', 'end_time', 'time_offset', 'exercise_type', 'duration', 'distance', 'total_calorie', 'calorie', 'mean_heart_rate', 'vo2_max'], x => { const s = moment(x.start_time); if (!s) return; sign(r, dateOf(s + (offset(x.time_offset) ?? here(s)) * MIN), 'vo2', num(x.vo2_max)); const w = session({ id: 's' + (x.datauuid || s), kind: SAMSUNG[+x.exercise_type], s, e: moment(x.end_time), off: offset(x.time_offset) ?? here(s), secs: num(x.duration) / 1000, km: num(x.distance) / 1000, kcal: num(x.calorie) || num(x.total_calorie), hr: num(x.mean_heart_rate), src: 'Samsung Health' }); if (w) r.workouts.push(w); }, 'Reading your workouts');
-  for (const [k, col, key, how] of [['ox', 'spo2', 'spo2', 'mean'], ['br', 'average', 'br', 'mean'], ['floor', 'floor', 'floors', 'sum']]) { const by = new Map(); await each(k, ['start_time', 'time_offset', col], x => { const v = num(x[col]), t = local(x.start_time, x.time_offset); if (v > 0 && t) { const o = by.get(dateOf(t)) || [0, 0]; o[0] += v; o[1]++; by.set(dateOf(t), o); } }, 'Reading everything else'); for (const [d, [a, n]] of by) if (okDate(d)) sign(r, d, key, how === 'sum' ? a : a / n); }
+  for (const [k, col, key, how] of [['ox', 'spo2', 'spo2', 'mean'], ['br', 'average', 'br', 'mean'], ['floor', 'floor', 'floors', 'sum'], ['skin', 'temperature', 'skin', 'mean'], ['bp', 'systolic', 'sys', 'mean'], ['bp', 'diastolic', 'dia', 'mean']]) { const by = new Map(); await each(k, ['start_time', 'time_offset', col], x => { const v = num(x[col]), t = local(x.start_time, x.time_offset); if (v > 0 && t) { const o = by.get(dateOf(t)) || [0, 0]; o[0] += v; o[1]++; by.set(dateOf(t), o); } }, 'Reading everything else'); for (const [d, [a, n]] of by) if (okDate(d)) sign(r, d, key, how === 'sum' ? a : a / n); }
+  await each('vital', ['day_time', 'total_score', 'shrv_value'], x => { const d = dayName(x.day_time), h = num(x.shrv_value); if (!d) return; sign(r, d, 'sen', num(x.total_score)); if (h > 3 && h < 300) put(r, d, { hrv: Math.round(h) }); }, 'Reading everything else');
+  const act = new Map(); await each('kcal', ['day_time', 'active_calorie', 'rest_calorie', 'tef_calorie'], x => { const d = dayName(x.day_time), a = num(x.active_calorie); if (d && a > (act.get(d)?.[0] || 0)) act.set(d, [a, a + (num(x.rest_calorie) || 0) + (num(x.tef_calorie) || 0), num(x.rest_calorie) > 0]); }, 'Reading everything else'); for (const [d, [a, all, rest]] of act) { sign(r, d, 'act', a); if (rest) sign(r, d, 'burn', all); }
   return finish(r);
 }
 /* ---------- Garmin ---------- */
@@ -178,20 +184,29 @@ function bodily(r, j) {
   for (const [d, o] of j.comp || []) if (okDate(d) && o) { for (const [k, v] of [['fat', o.fat], ['lean', o.lean], ['smm', o.muscle], ['bw', o.water], ['bone', o.bone], ['bmr', o.bmr]]) if (num(v) > 0) sign(r, d, k, num(v)); if (o.kg > 25 && o.kg < 400 && !r.weights.has(d)) r.weights.set(d, Math.round(o.kg * 100) / 100); }
   return r;
 }
-/** What Samsung Health gave Ledger directly. With `state`, days that already have a figure from somewhere else keep it, so the two never take turns to overwrite each other. */
+const zoned = (t, off) => t + (off ?? here(t)) * MIN, asNight = x => ({ s: zoned(x.s, x.off), e: zoned(x.e, x.off), st: (x.st || []).map(([k, a, b]) => [k, zoned(a, x.off), zoned(b, x.off)]), hr: num(x.hr), score: num(x.score) });
+const byDay = (r, j, l) => { for (const [k, lo, hi] of l) for (const [d, v] of j[k] || []) if (okDate(d) && v > lo && v < hi) put(r, d, { [k]: Math.round(v) }); };
+const outings = (r, j, id, src) => { for (const x of j.ex || []) { const w = session({ ...x, id: id + x.id, kind: kindFrom(x.type), off: x.off ?? here(x.s), src: x.app || src }); if (w && !r.workouts.some(o => o.watch === w.watch && Math.abs(o.start - w.start) < 5 * MIN)) r.workouts.push(w); } };
+/** What Samsung Health gave Ledger directly. With `state`, days that already have a figure from somewhere else keep it, so the two never take turns to overwrite each other. A night without stages gives way to the same night with them. */
 export function readSam(j, state) {
-  const r = bodily(blank('Samsung Health'), { ...j, sls: j.score }); if (state) { for (const [d, x] of r.days) { const was = state.days[d] || {}, o = Object.fromEntries(Object.entries(x).filter(([k]) => !(was[k] > 0))); if (Object.keys(o).length) r.days.set(d, o); else r.days.delete(d); } for (const b of state.bodyweight) r.weights.delete(b.date); }
+  const r = bodily(blank('Samsung Health'), { ...j, sls: j.score }); byDay(r, j, [['steps', 0, 2e5]]); r.sleep = (j.sleep || []).map(asNight); outings(r, j, 'm', 'Samsung Health');
+  if (state) { finish(r); for (const [d, x] of r.days) { const was = state.days[d] || {}, fuller = x.night?.sg && was.from?.sleep && !was.night?.sg, o = Object.fromEntries(Object.entries(x).filter(([k]) => k === 'sleep' || k === 'night' ? !was.sleep || fuller : !(was[k] > 0))); if (Object.keys(o).length) r.days.set(d, o); else r.days.delete(d); } for (const b of state.bodyweight) r.weights.delete(b.date); r.sleep = []; }
   return finish(r);
 }
-/** `sam` fills in what Samsung Health keeps back from Health Connect. Where both have a figure, Health Connect's stands. */
+/** `sam` fills in what Samsung Health keeps back from Health Connect. Where both have a figure, Health Connect's stands. Of two records of one night, the fuller one does. */
 export function readBridge(j, sam) {
-  const r = blank('Health Connect'), T = (t, off) => t + (off ?? here(t)) * MIN;
-  for (const x of j.sleep || []) r.sleep.push({ s: T(x.s, x.off), e: T(x.e, x.off), st: (x.st || []).map(([k, a, b]) => [k, T(a, x.off), T(b, x.off)]), hr: num(x.hr) });
-  for (const [k, lo, hi] of [['steps', 0, 2e5], ['rhr', 25, 150], ['hrv', 3, 300]]) for (const [d, v] of j[k] || []) if (okDate(d) && v > lo && v < hi) put(r, d, { [k]: Math.round(v) });
+  const r = blank('Health Connect'); r.sleep = (j.sleep || []).map(asNight); byDay(r, j, [['steps', 0, 2e5], ['rhr', 25, 150], ['hrv', 3, 300]]);
   for (const [d, v] of j.weight || []) if (okDate(d) && v > 25 && v < 400) r.weights.set(d, Math.round(v * 100) / 100);
-  bodily(r, j); if (sam) { const s = readSam(sam); for (const [d, x] of s.days) r.days.set(d, { ...x, ...r.days.get(d) }); for (const [d, v] of s.weights) if (!r.weights.has(d)) r.weights.set(d, v); }
-  for (const x of j.ex || []) { const w = session({ ...x, id: 'h' + x.id, kind: kindFrom(x.type), off: x.off ?? here(x.s), src: x.app || 'Health Connect' }); if (w) r.workouts.push(w); }
+  outings(r, j, 'h', 'Health Connect'); bodily(r, j);
+  if (sam) { const s = readSam({ ...sam, sleep: null }); for (const [d, x] of s.days) r.days.set(d, { ...x, ...r.days.get(d) }); for (const [d, v] of s.weights) if (!r.weights.has(d)) r.weights.set(d, v); r.sleep.push(...(sam.sleep || []).map(asNight)); outings(r, sam, 'm', 'Samsung Health'); }
   return finish(r);
+}
+/** Several stretches of one history as if they had been read in one go. */
+export function joinedUp(list) { const out = {}; for (const j of list) for (const [k, v] of Object.entries(j || {})) if (Array.isArray(v)) out[k] = (out[k] || []).concat(v); return out; }
+/** How many nights, or days with steps, each year has, newest first, with how many days that year could have had. */
+export function coverage(days, key, now) {
+  const n = {}; for (const [d, x] of days) if (x[key] > 0 && d <= now) n[d.slice(0, 4)] = (n[d.slice(0, 4)] || 0) + 1; const ys = Object.keys(n).sort(); if (!ys.length) return []; const out = [];
+  for (let y = +now.slice(0, 4); y >= +ys[0]; y--) { const all = Math.round((Date.parse(y === +now.slice(0, 4) ? now : `${y}-12-31`) - Date.parse(`${y}-01-01`)) / 864e5) + 1; out.push({ y: String(y), n: n[y] || 0, all }); } return out;
 }
 /** Works out what the chosen files are and reads them. Files need a name, and text() that gives what is inside. */
 export async function readFiles(chosen, say) {

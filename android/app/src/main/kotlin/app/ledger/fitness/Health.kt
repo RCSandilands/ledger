@@ -93,9 +93,10 @@ class Health(private val context: Context) {
     private fun arr(vararg v: Any) = JSONArray().apply { v.forEach { put(it) } }
     private fun <T> list(l: List<T>, f: (T) -> Any?) = JSONArray().apply { l.forEach { x -> f(x)?.let { put(it) } } }
 
-    suspend fun read(fromMs: Long): JSONObject {
-        val a = Instant.ofEpochMilli(fromMs); val b = Instant.now(); val may = client.permissionController.getGrantedPermissions()
-        val canBeat = HealthPermission.getReadPermission(HeartRateRecord::class) in may
+    /** Heart rate takes one question for each night, and Health Connect limits how many an app may ask, so nights from more than about a year ago come without it. */
+    suspend fun read(fromMs: Long, untilMs: Long? = null): JSONObject {
+        val a = Instant.ofEpochMilli(fromMs); val b = minOf(Instant.now(), untilMs?.let(Instant::ofEpochMilli) ?: Instant.MAX); val may = client.permissionController.getGrantedPermissions()
+        val canBeat = HealthPermission.getReadPermission(HeartRateRecord::class) in may; val lately = Instant.now().minusSeconds(380 * 86_400L)
         val out = JSONObject()
 
         val sleep = JSONArray()
@@ -103,7 +104,7 @@ class Health(private val context: Context) {
             put("s", s.startTime.toEpochMilli()); put("e", s.endTime.toEpochMilli()); put("off", mins(s.endZoneOffset ?: s.startZoneOffset, s.endTime))
             // Plain "sleeping" says nothing about depth, so a night of it is sent without stages.
             put("st", list(s.stages) { t -> stage(t.stage)?.let { arr(it, t.startTime.toEpochMilli(), t.endTime.toEpochMilli()) } })
-            if (canBeat) average(s.startTime, s.endTime)?.let { put("hr", it) }
+            if (canBeat && s.startTime.isAfter(lately)) average(s.startTime, s.endTime)?.let { put("hr", it) }
         })
         out.put("sleep", sleep)
 
@@ -111,7 +112,8 @@ class Health(private val context: Context) {
         val sums = listOfNotNull(StepsRecord.COUNT_TOTAL.takeIf { StepsRecord::class ok may }, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL.takeIf { ActiveCaloriesBurnedRecord::class ok may }, TotalCaloriesBurnedRecord.ENERGY_TOTAL.takeIf { TotalCaloriesBurnedRecord::class ok may }, FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL.takeIf { FloorsClimbedRecord::class ok may }).toSet()
         if (sums.isNotEmpty()) {
             val zone = ZoneId.systemDefault(); val first = a.atZone(zone).toLocalDate().atStartOfDay()
-            val days = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(sums, TimeRangeFilter.between(first, LocalDate.now().plusDays(1).atStartOfDay()), Period.ofDays(1)))
+            val last = minOf(LocalDate.now(), b.atZone(zone).toLocalDate()).plusDays(1).atStartOfDay()
+            val days = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(sums, TimeRangeFilter.between(first, last), Period.ofDays(1)))
             fun put(k: String, f: (AggregationResult) -> Number?) = out.put(k, list(days) { d -> f(d.result)?.let { arr(d.startTime.toLocalDate().toString(), it) } })
             put("steps") { it[StepsRecord.COUNT_TOTAL] }
             put("act") { it[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories }

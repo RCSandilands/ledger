@@ -1,7 +1,7 @@
 // Keeps Ledger and Health Connect in step while the Android app is open: reads the last days, adds heart rate to workouts, and sends what is switched on.
 import { S, saveProfile, applyWatch, saveWorkout, subscribe } from '../lib/store.js';
 import { today, addDays } from '../lib/dates.js';
-import { readBridge, readSam, plan } from '../lib/watch.js';
+import { readBridge, readSam, joinedUp, plan } from '../lib/watch.js';
 import { outgoing, changes, sentAfter, recheck, joined, pulseSums } from '../lib/health.js';
 import { native } from '../lib/native.js';
 import { workoutTitle } from './common.js';
@@ -18,6 +18,21 @@ const samRead = async from => { if (!native.sam || !S.profile.watch?.sam) return
 export async function pull() {
   const from = Date.parse(since()), p = plan(S, readBridge(await native.read(from), await samRead(from)), want()); if (p.total) await applyWatch(p);
   if (p.total || S.profile.watch?.last !== today()) saveProfile({ watch: { ...S.profile.watch, src: 'Health Connect', last: today() } }); return p.total;
+}
+/** The first year worth asking about. Samsung Health and the first watches came just before it. */
+const START = 2013;
+/** Every year there is, newest first, a year at a time so that no single question is too big. A year that fails is tried once more, then left, and `missed` says which. ask(from, until) */
+export async function byYear(ask, say, name) {
+  const got = [], missed = [], now = new Date().getFullYear();
+  for (let y = now; y >= START; y--) { say?.(`Reading ${name}, ${y}`); const a = new Date(y, 0, 1).getTime(), b = new Date(y + 1, 0, 1).getTime(); let j = null; for (let i = 0; i < 2 && !j; i++) try { j = await ask(a, b); } catch (e) { console.error(name, y, e); } if (j) got.push(j); else { missed.push(y); if (missed.length > 2 && !got.length) break; } }
+  return { j: joinedUp(got), missed, any: got.length > 0 };
+}
+/** Everything Health Connect and Samsung Health will give, whichever of the two are connected. */
+export async function everything(say) {
+  const w = S.profile.watch, hc = native.health() === 'ready' && (w?.auto != null || w?.src === 'Health Connect'), direct = native.sam && w?.sam; let a = null, b = null;
+  if (hc) { if (native.span) a = await byYear(native.span, say, 'Health Connect'); else { say?.('Reading Health Connect'); a = { j: await native.read(Date.parse(addDays(today(), -365))), missed: [], any: true }; } if (!a.any) throw new Error('Health Connect did not answer. Try again in a minute.'); }
+  if (direct) { let why = ''; const ask = async (f, u) => { const j = await (native.sam.span ? native.sam.span(f, u) : native.sam.read(Date.parse(addDays(today(), -3650)))); if (!j.ok) { why = j.why; throw new Error(j.why); } return j; }; b = native.sam.span ? await byYear(ask, say, 'Samsung Health') : await ask().then(j => ({ j, missed: [], any: true }), () => ({ j: {}, missed: [], any: false })); sam.why = b.any ? '' : why || 'busy'; }
+  const r = hc ? readBridge(a.j, b?.any ? b.j : null) : readSam(b?.j || {}, null); if (!hc) r.direct = true; r.missed = [...new Set([...(a?.missed || []), ...(b?.any ? b.missed : [])])].sort(); return r;
 }
 /** Samsung Health by itself, for someone who has not connected Health Connect. */
 async function pullSam() { const j = await samRead(Date.parse(addDays(today(), -14))); if (!j) return 0; const p = plan(S, readSam(j), want()); if (p.total) await applyWatch(p); return p.total; }
