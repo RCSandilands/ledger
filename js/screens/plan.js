@@ -29,7 +29,8 @@ import { planWeek } from '../lib/week.js';
 import { Cover, SessCard, PlanCover, WeekStep, RestCard, Band, tint } from '../ui/cover.js';
 import { addTodo, move, Todos } from './week.js';
 import { useBook } from './eat.js';
-import { Dish } from '../ui/dish.js';
+import { Dish, asDish } from '../ui/dish.js';
+import { mealOf } from '../lib/eat.js';
 import { mealName } from '../lib/food.js';
 import { Days } from './days.js';
 import { slotOf, atOf, daysLine, usualDays, whenIs, whenLow, word } from '../lib/slots.js';
@@ -144,7 +145,7 @@ export function DayList({ W, pid, card, nameOf, label = () => null, fixed, onMov
 function PlanMeals() {
   const book = useBook(), now = today(), e = S.eat, l = (e?.days || []).map((m, i) => ({ date: addDays(e.start, i), m })).filter(x => x.date >= now); if (book === null) return html`<p class="note pad-x mt">Opening the recipes</p>`;
   if (!l.length || !book) return html`<${Empty} title=${e?.days ? 'That week of meals has finished' : 'No meals planned yet'} body="Ledger can plan a week from its recipes to suit your targets, and write the shopping list." /><div class="pad"><button class="btn primary" onClick=${() => go('eat')}>Plan my meals</button></div>`;
-  return html`${l.map(({ date, m }) => html`<section class="pday" key=${date}><header><h2>${dayName(date, now)}<small>${fDayMonth(date)}</small></h2></header><div class="pmeals">${m.map(q => { const r = book.map.get(q.r); return r && html`<button onClick=${() => go(`recipe/${r.id}/${q.x * 100}/${date}/${q.slot}`)}><${Dish} r=${r} s=${64} /><span class="grow"><small>${mealName(q.slot).replace('Snacks', 'Snack')}</small><b>${r.name}</b></span><${Icon} n="next" s="18" /></button>`; })}</div></section>`)}<div class="pad stack"><button class="btn" onClick=${() => go('eat')}><${Icon} n="food" />Open the eating plan</button><button class="btn" onClick=${() => go('shopping')}><${Icon} n="basket" />Shopping list</button></div>`;
+  return html`${l.map(({ date, m }) => html`<section class="pday" key=${date}><header><h2>${dayName(date, now)}<small>${fDayMonth(date)}</small></h2></header><div class="pmeals">${m.map(q => { const r = mealOf(q, book.map); return r && html`<button onClick=${() => go(r.r ? `recipe/${r.id}/${q.x * 100}/${date}/${q.slot}` : 'eat')}>${r.out ? html`<span class="nopic" style="width:64px;height:64px"><${Icon} n="food" s="24" /></span>` : html`<${Dish} r=${r.r || asDish(r.f)} s=${64} />`}<span class="grow"><small>${mealName(q.slot).replace('Snacks', 'Snack')}</small><b>${r.name}</b></span><${Icon} n="next" s="18" /></button>`; })}</div></section>`)}<div class="pad stack"><button class="btn" onClick=${() => go('eat')}><${Icon} n="food" />Open the eating plan</button><button class="btn" onClick=${() => go('shopping')}><${Icon} n="basket" />Shopping list</button></div>`;
 }
 const note = (p, w) => p.goals && w === p.weeks - 1 ? 'Test week. One big lift a day, and very little else.' : p.prog === 'stuck' && w === p.weeks - 1 ? 'The last week. Your test comes first, then two light sessions.' : p.goal && w === p.weeks - 1 ? 'The last week. Light sessions, then your test on the final day.' : p.classes ? 'Do them in any order, and repeat a favourite if you like.' : `${P.phaseOf(p, w) ? `${P.phaseOf(p, w).name}. ` : ''}${P.weekNote(p, w)}`;
 function GoalWhen({ p }) { const [on7, set7] = useState(p.on7), [at7, setAt] = useState(() => atOf(p, S.profile)); return html`<div class="pad"><h2>Training days</h2><${Days} on7=${on7} set=${set7} want=${p.days.length} at=${at7} setAt=${setAt} /><button class="btn primary" disabled=${!on7.length} onClick=${() => closeSheet(() => savePlan({ ...clone(p), on7, at7 }))}>Save</button></div>`; }

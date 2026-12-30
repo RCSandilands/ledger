@@ -15,6 +15,7 @@ import { SearchBox } from './picker.js';
 import { workoutTitle, exNames, minutes, sizeOf, repeatWorkout, workoutAwards, awardText } from './common.js';
 import { shareWorkout } from './share.js';
 import { Pulse } from './body.js';
+import { RunAgainst } from './runs.js';
 import { isTrip, RunHero, RunParts, Calming, RunForm, RunBody, RunDetails } from './run.js';
 import { CarryOn } from './resume.js';
 import { Finish } from './finish.js';
@@ -44,7 +45,7 @@ export function WorkoutView({ id, done }) {
     ${done ? !cardio && !w.cls && html`<div class="acts"><${CarryOn} w=${w} /><button class="btn" onClick=${routine}><${Icon} n="list" s="20" />Save as routine</button></div>` : html`<div class="acts"><${CarryOn} w=${w} /><button class="btn" onClick=${() => shareWorkout(w)}><${Icon} n="share" s="20" />Share</button>${!cardio && !w.cls && html`<button class="btn" onClick=${routine}><${Icon} n="list" s="20" />Save as routine</button>`}<button class="btn" onClick=${() => w.cls ? go('class/' + w.cls) : repeatWorkout(w)}><${Icon} n="repeat" s="20" />Repeat</button></div>`}
     ${w.note && html`<p class="wnote">${w.note}</p>`}
     ${w.track && html`<${Route} key=${'r' + w.id} w=${w} />`}${!w.track && !done && outside(w) && html`<${FindRoute} key=${'f' + w.id} w=${w} />`}
-    ${isTrip(w) && html`<${RunParts} w=${w} />`}${w.pulse && html`<${Pulse} key=${w.id} w=${w} />`}${isTrip(w) && html`<${Calming} w=${w} /><${RunBody} w=${w} /><${RunForm} w=${w} /><${RunDetails} w=${w} />`}
+    ${isTrip(w) && html`<${RunParts} w=${w} />`}${!done && html`<${RunAgainst} w=${w} />`}${w.pulse && html`<${Pulse} key=${w.id} w=${w} />`}${isTrip(w) && html`<${Calming} w=${w} /><${RunBody} w=${w} /><${RunForm} w=${w} /><${RunDetails} w=${w} />`}
     ${!(isTrip(w) && !w.entries[0].note) && w.entries.map(e => { const x = ex(e.ex); let k = 0; return html`<section class="ent ro"><button class="ent-n" onClick=${() => go('exercise/' + encodeURIComponent(x.id))}><h2>${x.name}</h2></button>${e.note && html`<p class="ent-note">${e.note}</p>`}${e.sets.map(s => html`<div class="ro-r"><span class="no">${s.warm ? 'W' : ++k}</span><span class="num">${setText(s)}</span>${s.left != null && html`<small class="mut">${leftText(s)}</small>`}</div>`)}</section>`; })}
     ${!done && html`<div class="pad"><button class="btn ghost" onClick=${del}>Delete workout</button></div>`}</main>`;
 }

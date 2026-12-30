@@ -4,7 +4,7 @@ import { feel } from '../ui/feel.js';
 import { S, ex, saveProfile, setDay, logFood, eaten, dayLog, activePlan, activeRun, activeEvent, emit } from '../lib/store.js';
 import { today, addDays, daysBetween, fWeekday, ago, weekStart, fLong } from '../lib/dates.js';
 import { totals, energy, eUnit, mealName, mealNow, slim } from '../lib/food.js';
-import { recipeFood } from '../lib/eat.js';
+import { recipeFood, mealOf } from '../lib/eat.js';
 import { weekOf } from '../lib/week.js';
 import * as N from '../lib/now.js';
 import * as R from '../lib/ready.js';
@@ -33,7 +33,7 @@ function useDay() {
   const now = today(), h = new Date().getHours(), p = S.profile, d = dayLog(now), items = eaten(now), n = totals(items), t = targetFor(now), wk = weekOf(S, now, now, workoutTitle), due = wk[0].due, did = wk[0].done, u = eUnit(p), book = useBook();
   const next = wk.slice(1).find(x => x.due.length), r = R.ready(S.days, R.loads(S.workouts), now, S.workouts.at(-1)?.date), meals = [...new Set(items.map(i => i.meal))], usual = due[0]?.time ? +due[0].time.slice(0, 2) : N.usualHour(S.workouts), plan = S.eat?.days?.[daysBetween(S.eat.start, now)];
   const left = t && (p.showEnergy ? t.kcal - n[0] : t.prot - n[6]), food = !items.length ? 'Nothing logged yet' : !t ? p.showEnergy ? `${energy(n[0], u)} ${u} so far` : `${Math.round(n[6])} g protein so far` : p.showEnergy ? `${energy(Math.abs(left), u)} ${u} ${left < 0 ? 'over' : 'left'}, ${Math.max(0, Math.round(t.prot - n[6]))} g protein to go` : left > 0 ? `${Math.round(left)} g protein to go` : 'Protein is where it should be';
-  const planned = m => { const x = plan?.find(q => q.slot === m), rec = x && book && book.map.get(x.r); return rec && { rec, x: x.x, go: () => go(`recipe/${rec.id}/${x.x * 100}/${now}/${m}`), log: () => { logFood(now, { meal: m, f: slim(recipeFood(rec)), g: x.x * 100 }); toast(`${rec.name} logged`); } }; };
+  const planned = m => { const x = plan?.find(q => q.slot === m), rec = x && !x.out && book && mealOf(x, book.map); return rec && { rec, x: x.x, go: () => go(rec.r ? `recipe/${rec.id}/${x.x * 100}/${now}/${m}` : 'eat'), log: () => { logFood(now, { meal: m, f: rec.f || slim(recipeFood(rec.r)), g: rec.f ? x.g : x.x * 100 }); toast(`${rec.name} logged`); } }; };
   return { now, h, p, d, items, n, t, u, due, did, next, r, meals, usual, food, planned };
 }
 const aboutOf = s => s.slot ? `${whenIs(today(), s.slot, today())}, about ${s.mins} minutes` : `About ${s.mins} minutes`;

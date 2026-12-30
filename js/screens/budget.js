@@ -4,10 +4,11 @@ import { html, useState, useEffect, useStore, Icon, Head, Sec, Seg, Chips, go, t
 import { S, saveProfile, saveEat, uid } from '../lib/store.js';
 import { today, addDays, fDayMonth, fWeekday, daysBetween } from '../lib/dates.js';
 import * as C from '../lib/cost.js';
-import { usePrices, own, keepPrices, priceBook } from '../lib/prices.js';
+import { usePrices, own, keepPrices, listShop } from '../lib/prices.js';
 import { readReceipt, learn } from '../lib/read.js';
 import { recipeBook } from '../lib/foods.js';
-import { shopping, ahead, allowed } from '../lib/eat.js';
+import { allowed } from '../lib/eat.js';
+import { listCost } from './shopping.js';
 import { useBook } from './eat.js';
 import { CheaperButton } from './cheaper.js';
 import { FoodTabs } from '../ui/areas.js';
@@ -17,14 +18,9 @@ import { Meter } from '../ui/charts.js';
 const B = () => S.profile.budget || { goal: 0, first: 0, spend: [] }, keep = b => saveProfile({ budget: { ...B(), ...b } });
 const SHOPS = ['Tesco', 'Sainsbury’s', 'Asda', 'Aldi', 'Lidl', 'Morrisons', 'Waitrose', 'M&S', 'Co-op', 'Iceland', 'Ocado', 'Other'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthName = d => `${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
-/** What is still to buy, and what the week's meals come to. */
-export function listCost(book, prices) {
-  const e = S.eat, picks = (e?.picks || []).filter(p => book.map.has(p.r)); if (!e?.days && !picks.length) return null; const people = e.opts?.people || 1, { groups } = shopping([...ahead(e, today()), picks.map(p => ({ r: p.r, x: p.x / people }))], book.recipes, book.ing, book.aisles, { people });
-  let all = 0, left = 0; for (const g of groups) for (const r of g.rows) { const v = C.rowCost(r.k, r.g, book.ing, prices, own()); all += v; if (!e.ticks?.[r.k]) left += v; } return { all, left };
-}
 const money = v => { const n = parseFloat(String(v).replace(/[£,\s]/g, '')); return n > 0 && n < 2000 ? Math.round(n * 100) / 100 : null; };
 function Spend({ got, old }) {
-  const now = today(), [v, setV] = useState(got?.total ? got.total.toFixed(2) : old ? old.v.toFixed(2) : ''), [shop, setShop] = useState(got?.shop || old?.shop || S.profile.shop || ''), [date, setDate] = useState(got?.date || old?.date || now), [bad, setBad] = useState(''), book = useBook(), prices = usePrices(), found = got && book && prices ? learn(got.items, prices, book.ing) : {}, keys = Object.keys(found);
+  const now = today(), [v, setV] = useState(got?.total ? got.total.toFixed(2) : old ? old.v.toFixed(2) : ''), [shop, setShop] = useState(got?.shop || old?.shop || C.shopName(listShop()) || ''), [date, setDate] = useState(got?.date || old?.date || now), [bad, setBad] = useState(''), book = useBook(), prices = usePrices(), found = got && book && prices ? learn(got.items, prices, book.ing) : {}, keys = Object.keys(found);
   const save = e => { e.preventDefault(); const n = money(v); if (!n) return setBad('Fill in what it came to, such as 42.50.'); const x = { id: old?.id || uid(), date, v: n, ...(shop && { shop }) }, l = B().spend || []; closeSheet(() => { keep({ spend: [...l.filter(q => q.id !== x.id), x].sort((a, b) => a.date < b.date ? -1 : 1).slice(-500) }); const k = keepPrices(found, shop, date); toast(k ? `Saved, and ${k} ${k === 1 ? 'price' : 'prices'} learned` : 'Saved'); }); };
   return html`<form class="pad" onSubmit=${save}><h2>${old ? 'Edit this shop' : got ? 'Check the receipt' : 'Add a shop'}</h2>${got && !got.sure && html`<p class="note q">The total was not clear, so this is the prices added up. Check it.</p>`}
     <label class="field"><span>What it came to, £</span><input class="bigin" inputmode="decimal" autocomplete="off" value=${v} placeholder="42.50" onInput=${e => setV(e.target.value)} /></label>
@@ -51,7 +47,7 @@ function Bars({ b, now }) {
 }
 export function Budget() {
   useStore(); const now = today(), b = B(), w = C.weekSpend(b, now), book = useBook(), prices = usePrices(), [busy, setBusy] = useState(false), cost = book && prices ? listCost(book, prices) : null, mine = Object.entries(own()), has = (b.spend || []).length;
-  const keys = book ? [...new Set((S.eat?.days?.flat().map(m => m.r) || S.profile.favs || []).concat(S.eat?.days ? [] : book.recipes.slice(0, 40).map(r => r.id)).flatMap(id => book.map.get(id)?.items.map(i => i[0]) || []))] : [], up = book && prices ? C.movers(keys, prices) : [];
+  const keys = book ? [...new Set((S.eat?.days?.flat().map(m => m.r).filter(Boolean) || S.profile.favs || []).concat(S.eat?.days ? [] : book.recipes.slice(0, 40).map(r => r.id)).flatMap(id => book.map.get(id)?.items.map(i => i[0]) || []))] : [], up = book && prices ? C.movers(keys, prices) : [];
   const cheap = book && prices ? book.recipes.filter(r => r.meals.includes('d') && allowed(r, S.eat?.opts || {}) && r.n[6] >= 20).map(r => ({ r, v: C.portion(r, book.ing, prices, own()) })).sort((a, z) => a.v - z.v).slice(0, 5) : [], per = book && prices ? C.proteinValue(book.ing, prices, own()).filter(x => !/^(bread|pasta|whitepasta|muffin|bagel|roll|pitta|naan|wrap|sourdough|noodles)$/.test(x.k) && allowed({ has: '', items: [[x.k]] }, { dislike: S.eat?.opts?.dislike })).slice(0, 8) : [];
   return html`<main><${Head} title="Budget" sub="What food costs you" right=${html`<button class="iconbtn" aria-label="Budget settings" onClick=${goalSheet}><${Icon} n="settings" /></button>`} /><${FoodTabs} at="budget" />
     ${b.goal > 0 ? html`<section class="card purse"><p class="mut">${w.left >= 0 ? 'Left this week' : 'Over this week’s budget by'}</p><b class="purse-n num">${C.pounds(Math.abs(w.left))}</b><${Meter} v=${w.spent / b.goal} label=${`${C.pounds(w.spent)} of ${C.pounds(b.goal)} spent`} /><p class="mut">${C.pounds(w.spent)} of ${C.pounds(b.goal)} spent, ${w.days === 1 ? 'last day of the week' : `${w.days} days to go`}</p>${cost && cost.left > .5 && html`<p>What is left on your shopping list should come to <b>about ${C.pounds(cost.left, true)}</b>${w.left >= 0 ? cost.left <= w.left ? ', so it fits.' : `, which is ${C.pounds(cost.left - w.left, true)} more than you have left.` : '.'}</p>`}</section>`
@@ -62,6 +58,6 @@ export function Budget() {
     ${cheap.length > 0 && html`<${Sec} title="Good dinners for less" right=${html`<button class="link" onClick=${() => go('recipes/cheap')}>See more</button>`} note="With at least 20 g of protein. The price is for one portion."><div class="blk">${cheap.map(({ r, v }) => html`<button class="costrow" key=${r.id} onClick=${() => go('recipe/' + r.id)}><${Dish} r=${r} s=${48} /><span class="grow"><b>${r.name}</b><small>${took(r.mins)}, ${Math.round(r.n[6])} g protein</small></span><span class="num">${C.pounds(v)}</span></button>`)}</div></${Sec}>`}
     ${per.length > 0 && html`<${Sec} title="Protein for your pound" note="How many grams of protein £1 buys."><div class="pbars">${per.map(x => html`<div key=${x.k}><span>${book.ing[x.k].n.replace(/, drained|Tinned /g, '').replace(/^./, c => c.toUpperCase())}</span><i><u style=${`width:${x.g / per[0].g * 100}%`}></u></i><b class="num">${Math.round(x.g)} g</b></div>`)}</div></${Sec}>`}
     ${up.length > 0 && html`<${Sec} title="Prices on the move" note="Average UK prices against a year ago."><div class="blk">${up.map(x => html`<div class="costrow" key=${x.k}><span class="grow"><b>${book.ing[x.k].n}</b></span><span class="num">${x.by > 0 ? 'Up' : 'Down'} ${Math.round(Math.abs(x.by) * 100)}%</span></div>`)}</div></${Sec}>`}
-    ${mine.length > 0 && book && html`<${Fold} title="Your own prices" sub=${`${mine.length} learned from your receipts`}>${mine.map(([k, x]) => book.ing[k] && html`<div class="costrow" key=${k}><span class="grow"><b>${book.ing[k].n}</b><small>${x.shop ? x.shop + ', ' : ''}${fDayMonth(x.date)}</small></span><span class="num">£${x.p.toFixed(2)} a kilo</span><button class="iconbtn" aria-label=${`Forget the price of ${book.ing[k].n}`} onClick=${() => { const was = S.profile.prices, n = { ...was }; delete n[k]; saveProfile({ prices: n }); toast('Back to the average price', { action: 'Undo', run: () => saveProfile({ prices: was }) }); }}><${Icon} n="x" s="18" /></button></div>`)}</${Fold}>`}
-    <p class="note pad">${prices ? `Prices are UK averages for ${monthName(prices.date)}, checked for each month, with typical shop prices where there is no average. ` : ''}Your receipts take over from both. Your spending stays on this phone. ${C.LICENCE}</p></main>`;
+    ${mine.length > 0 && book && html`<${Fold} title="Your own prices" sub=${`${mine.length} from receipts and prices you typed`}>${mine.map(([k, x]) => book.ing[k] && html`<div class="costrow" key=${k}><span class="grow"><b>${book.ing[k].n}</b><small>${x.shop ? x.shop + ', ' : ''}${fDayMonth(x.date)}</small></span><span class="num">£${x.p.toFixed(2)} a kilo</span><button class="iconbtn" aria-label=${`Forget the price of ${book.ing[k].n}`} onClick=${() => { const was = S.profile.prices, n = { ...was }; delete n[k]; saveProfile({ prices: n }); toast('Back to the average price', { action: 'Undo', run: () => saveProfile({ prices: was }) }); }}><${Icon} n="x" s="18" /></button></div>`)}</${Fold}>`}
+    <p class="note pad">${prices ? `Prices are UK averages for ${monthName(prices.date)}, checked for each month, with typical shop prices where there is no average${C.rated(prices.shop) ? `, adjusted to how ${C.shopName(prices.shop)} compares` : ''}. ` : ''}Your receipts take over from both. Your spending stays on this phone. ${C.LICENCE}</p></main>`;
 }

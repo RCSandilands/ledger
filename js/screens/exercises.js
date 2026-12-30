@@ -1,6 +1,7 @@
 import { TrainTabs } from '../ui/areas.js';
 import { familyOf } from '../lib/programmes.js';
 import { html, useState, useEffect, useRef, useStore, Head, Seg, Chips, Sec, Line, go, Icon, openSheet, closeSheet, toast, confirmSheet, Gone } from '../ui/kit.js';
+import { ResultsLink } from './runs.js';
 import { S, ex, exMap, index, saveExercise, saveProfile, applyMerge, newEntry, persistActive } from '../lib/store.js';
 import { today, addDays, fFull, fMonth, ago } from '../lib/dates.js';
 import { records, kindOf, kg, kg1, setText, e1rm, thousands } from '../lib/stats.js';
@@ -40,6 +41,7 @@ export function ExercisePage({ id }) {
     <div class="exfig"><${BodyPair} levels=${exerciseLevels(x)} /><dl><dt><i class="sw"></i>Works</dt><dd>${muscleWords(x.muscles.p) || 'Not set'}</dd>${x.muscles.s.length ? html`<dt><i class="sw half"></i>Helps</dt><dd>${muscleWords(x.muscles.s)}</dd>` : ''}<dt>Equipment</dt><dd>${EQUIPMENT[x.equip]}</dd></dl></div>
     ${askLoad && html`<div class="banner col"><span>Do you log this as the weight of one dumbbell, or both added together?</span><div class="two-b"><button onClick=${() => saveExercise({ ...x, load: 'each' })}>One dumbbell</button><button onClick=${() => saveExercise({ ...x, load: 'both' })}>Both together</button></div></div>`}
     ${ss.length > 0 && html`<${Sec} title="Progress"><div class="pad-x"><${Seg} label="Measure" value=${cur[0]} onChange=${setMetric} options=${M.map(m => [m[0], m[1]])} /></div><${Chips} label="Period" value=${range} onChange=${setRange} options=${RANGES} /><div class="pad-x"><${LineChart} points=${pts} unit=${cur[2]} goal=${cur[0] === 'e1rm' ? S.profile.goals?.[id] : 0} label=${`${cur[1]} per session`} /></div></${Sec}>`}
+    <${ResultsLink} id=${id} />
     ${k === 'weight' && r.e1rm && html`<${Goal} x=${x} ss=${ss} best=${r.e1rm.v} />`}
     ${k === 'weight' && r.e1rm && html`<${Explore} x=${x} ss=${ss} r=${r} />`}
     ${k === 'weight' && r.weight && html`<${Sec} title="Records"><dl class="facts wide">${r.e1rm && html`<div><dd>${kg1(r.e1rm.v)}</dd><dt>kg estimated max, from ${setText(r.e1rm.set)}</dt></div>`}<div><dd>${kg(r.weight.v)}</dd><dt>kg heaviest, ${fFull(r.weight.date)}</dt></div></dl>

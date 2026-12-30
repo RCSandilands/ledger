@@ -10,6 +10,7 @@ const ONS = {
   sweetcorn: ['Sweetcorn - canned or jarred', 205], mayo: ['Condiments - mayonnaise', 480], lettuce: ['Lettuce', 300], rocket: ['Leafy salad bag'], wrap: ['Wraps and tortillas (without filling)'], chicken: ['Chicken - fillet or steak'], houmous: ['Houmous'], ham: ['Pork or ham - cooked (e.g. slices, chunks, or pieces)'], couscous: ['Couscous - dry'], courgette: ['Courgette'], newpot: ['Potatoes - baby, new or salad'],
   noodles: ['Noodles - Asian-style'], prawns: ['Seafood - frozen prawns and shrimps'], flour: ['Flour - self-raising'], toms: ['Tomatoes - canned or jarred'], whitepasta: ['Pasta - dry'], pasta: ['Pasta - dry'], parm: ['Cheese - parmesan and similar products'], mince: ['Beef - minced or diced'], stewing: ['Beef - minced or diced'], steak: ['Beef - steak or chops'], rice: ['Rice - basmati or jasmine'], peas: ['Peas - frozen'], savoy: ['Cabbage', 550],
   broccoli: ['Broccoli'], cod: ['Fish - fresh cod'], salmon: ['Fish - fresh salmon'], greenbeans: ['Beans - fresh (excl. soya or edamame)'], sugar: ['Sugar - white'], pork: ['Pork - steak or chops'], sweetpot: ['Potatoes - sweet'], cauli: ['Cauliflower', 650], grapes: ['Grapes'], orange: ['Oranges', 160], darkchoc: ['Chocolate - plain or flavoured'], mango: ['Mangoes (fresh)', 300], raspberry: ['Raspberries'], kiwi: ['Kiwis', 75], plum: ['Plums'], cabbage: ['Cabbage', 550], redcabbage: ['Cabbage', 550], microrice: ['Rice - microwave'], gammon: ['Pork - gammon (e.g. joint, rasher)'], pineapple: ['Pineapple (fresh)', 900], ricecake: ['Rice cakes'], tortilla: ['Wraps and tortillas (without filling)'], softcheese: ['Cheese - spreadable'], whitecabbage: ['Cabbage', 550], melon: ['Melons', 1200], porkfillet: ['Pork - strips'], lambsteak: ['Lamb - steaks, chops or fillets'], beefjoint: ['Beef - joints'], liver: ['Offal - liver'], jam: ['Jam or conserve'],
+  cookedchicken: ['Chicken - cooked (e.g. slices, chunks, or pieces)'], beefburger: ['Beef - burgers'], fishfinger: ['Fish - breaded or battered (e.g. fingers and goujons)'], vegsausage: ['Vegetarian sausages'], mixedveg: ['Mixed vegetables - frozen'], ovenchips: ['Frozen potato chips and wedges (incl. sweet)'],
 };
 /** Not in the official list, or only as something quite different: [£ a kilo, grams in a usual pack]. Typical UK supermarket prices. */
 const TYPICAL = {
@@ -19,6 +20,7 @@ const TYPICAL = {
   skyr: [4.4, 450], crumpet: [2.9, 330], lime: [3.4, 0], blackbeans: [2.6, 235], greenpepper: [3.8, 0], dill: [35, 20], mint: [30, 30], miso: [16, 150], sesameseeds: [9, 100], gramflour: [2.6, 1000], protein: [26, 500], maple: [16, 250], rhubarb: [6, 400], chia: [10, 200], custard: [5, 300], coconutflakes: [14, 100], paneer: [9.5, 225], chapati: [4, 400], kale: [4.5, 200], chorizo: [13, 225], ricenoodles: [6, 300], beansprouts: [2.6, 300], fishsauce: [11, 150], splitpea: [2.6, 500], thaipaste: [10, 200], kimchi: [11, 300], gochujang: [13, 200], anchovy: [32, 50], radish: [3.4, 240],
   pomegranate: [11, 110], bulgur: [3.4, 500], broadbeans: [2.6, 750], edamame: [4.4, 500], fennel: [4.2, 0], peach: [3.6, 400], basil: [28, 30], tinsalmon: [12, 170], tempeh: [13, 200], crab: [38, 100], filo: [6, 270], asparagus: [11, 200], orzo: [3, 500], breadcrumbs: [4.4, 250], ricepouch: [4.4, 250], peanuts: [5.5, 200], porkmince: [6.2, 500], hoisin: [8, 200], lambleg: [13, 500], springgreens: [2.6, 500], gherkin: [4.4, 340], okra: [8, 175], blackeye: [2.6, 235], plantain: [2.8, 0], apricot: [8.5, 250], seabass: [23, 180], capers: [15, 60],
   polenta: [3.6, 500], gnocchi: [3, 500], barley: [2.2, 500], sprouts: [2.8, 500], soyamince: [7, 300], venison: [16, 400], celeriac: [2.2, 0], trout: [18, 240], mussels: [9, 450], porkshoulder: [6, 0], turkeysteak: [9.5, 400], srflour: [1.1, 0], pistachio: [20, 150], popcorn: [4, 500], goats: [15, 125], pecan: [16, 150],
+  smokedtofu: [11, 200], falafelpack: [8, 200], stirfryveg: [4.2, 320], cherries: [5.5, 400], satsuma: [2.8, 600], jarpepper: [5, 460], filledpasta: [7, 300], woknoodles: [4.4, 300], granola: [5.5, 500], kefir: [2.3, 1000], rye: [4, 500], mackereltin: [8, 125], yorkshire: [6.5, 240], pastasauce: [3.4, 500], lentilsoup: [2.6, 400],
 };
 const AISLE = { P: 4, M: 10, D: 5.5, B: 3.4, C: 5, F: 4.5 };
 // Bought once and used for weeks, so a meal or a week only pays for what it uses.
@@ -36,15 +38,51 @@ export function newer(base, got) {
   if (!got || got.date <= base.date) return base; const at = { ...base.at };
   for (const [n, v] of Object.entries(got.at)) { const b = base.at[n]; if (b && v[0] / b[0] < 1.8 && v[0] / b[0] > .55) at[n] = v; } return { ...base, date: got.date, at };
 }
-/** £ for a gram. book: { date, size: { name: grams }, at }. own: { key: { p: £ a kilo, date, shop } } */
+/* ---------- shops ----------
+   How each supermarket compares with the average, from the Which? basket of 83 everyday things in November 2026: [with its loyalty card, without].
+   The average is weighted roughly by how much of the country shops at each. A shop that is not in the basket is taken as average. */
+const BASKET = { tesco: [177.29, 182.07], sainsburys: [178.19, 187.19], asda: [174.62], aldi: [151.14], lidl: [151.88], morrisons: [178.78, 179.33], waitrose: [212.48], ocado: [197.42] }, MIDDLE = 174.2;
+/** Every shop a list can be made for: [key, name, loyalty card, letter used in food searches]. */
+export const SHOPS = [['tesco', 'Tesco', 'Clubcard', 'T'], ['sainsburys', 'Sainsbury’s', 'Nectar', 'S'], ['asda', 'Asda', '', 'A'], ['aldi', 'Aldi', '', 'D'], ['lidl', 'Lidl', '', 'L'], ['morrisons', 'Morrisons', 'More card', 'M'], ['waitrose', 'Waitrose', '', 'W'], ['ocado', 'Ocado', '', 'O'], ['ms', 'M&S', '', 'K'], ['coop', 'Co-op', '', 'C'], ['iceland', 'Iceland', '', 'I']];
+export const BASKET_DATE = 'November 2026', shopKey = s => { const k = String(s || '').toLowerCase().replace(/[^a-z]/g, ''); return SHOPS.find(x => x[0] === k || x[3].toLowerCase() === k)?.[0] || ''; }, shopName = k => SHOPS.find(x => x[0] === k)?.[1] || '', rated = k => !!BASKET[k];
+/** How a shop's prices sit against the average, where 1 is the same. */
+export const levelOf = (k, card = true) => { const b = BASKET[k]; return b ? (card ? b[0] : b[1] || b[0]) / MIDDLE : 1; };
+/** The same price book, priced for one shop. */
+export const atShop = (book, shop, card = true) => book && { ...book, shop: shop || '', card };
+const SEARCH = { tesco: 'https://www.tesco.com/shop/en-GB/search?query=', sainsburys: 'https://www.sainsburys.co.uk/gol-ui/SearchResults/' };
+/** Where to look something up at a shop. Two have a search page that can be opened directly; for the rest it is a web search naming the shop. */
+export const direct = k => !!SEARCH[k];
+export const findAt = (shop, name) => { const q = name.replace(/\(.*?\)|,.*$/g, '').trim().toLowerCase(); return SEARCH[shop] ? SEARCH[shop] + encodeURIComponent(q) : `https://www.google.com/search?q=${encodeURIComponent(`${shopName(shop) || 'supermarket'} ${q}`)}`; };
+/** £ for a gram. book: { date, size: { name: grams }, at, shop, card }. own: { key: { p: £ a kilo, date, shop } }. A price paid at one shop is carried to another by how the two compare. */
 export function perGram(k, book, own, aisle) {
-  if (own?.[k]?.p > 0) return own[k].p / 1000; const o = ONS[k], v = o && book?.at[o[0]]; if (v) return v[0] / (o[1] || book.size[o[0]]); return (TYPICAL[k]?.[0] ?? AISLE[aisle] ?? 5) / 1000;
+  const here = levelOf(book?.shop, book?.card), o = ONS[k], v = o && book?.at[o[0]];
+  if (own?.[k]?.p > 0) { const from = shopKey(own[k].shop); return own[k].p / 1000 * (book?.shop && from && from !== book.shop ? here / levelOf(from, book.card) : 1); }
+  return (v ? v[0] / (o[1] || book.size[o[0]]) : (TYPICAL[k]?.[0] ?? AISLE[aisle] ?? 5) / 1000) * here;
 }
-const packOf = (k, book) => JAR.has(k) ? 0 : ONS[k] ? (/^(apple|banana|pear|carrot|onion|redonion|potato|newpot|tomato|mushroom|courgette|broccoli|greenbeans|grapes|chicken|mince|stewing|steak|pork|cod|salmon|sausage|bacon|cheddar|sweetpot|parm|blueberry|strawberry|prawns|plum|raspberry|lambsteak|beefjoint|gammon|liver)$/.test(k) ? 0 : ONS[k][1] ? k === 'egg' ? 342 : ONS[k][1] : book.size[ONS[k][0]] || 0) : TYPICAL[k]?.[1] || 0;
+const LOOSE = /^(apple|banana|pear|carrot|onion|redonion|potato|newpot|tomato|mushroom|courgette|broccoli|greenbeans|grapes|chicken|mince|stewing|steak|pork|cod|salmon|sausage|bacon|cheddar|sweetpot|parm|blueberry|strawberry|prawns|plum|raspberry|lambsteak|beefjoint|gammon|liver)$/;
+const sizeOf = (k, book) => k === 'egg' ? 342 : TYPICAL[k]?.[1] || ONS[k]?.[1] || book?.size?.[ONS[k]?.[0]] || 0;
+const packOf = (k, book) => JAR.has(k) || LOOSE.test(k) ? 0 : sizeOf(k, book);
+/** Something kept in the cupboard and used for weeks, so it is not on every shop. */
+export const keeps = k => JAR.has(k);
+/** How a row is bought: whole packs of a size, or n 0 for something weighed or sold loose. */
+export function packs(k, g, book) { const size = packOf(k, book); return size ? { n: Math.max(1, Math.ceil(g / size - .08)), size } : { n: 0, size: 0 }; }
+/** What one jar, bottle or bag of a cupboard thing costs. */
+const JARS = { garlic: 60, ginger: 100, stock: 80, srflour: 1500 }; export const jarCost = (k, ing, book, own) => (sizeOf(k, book) || JARS[k] || 200) * perGram(k, book, own, ing[k]?.a);
+/** The size someone is likely to have bought, to start the price form with. */
+export const usualSize = (k, book) => LOOSE.test(k) ? /^(blueberry|raspberry|mushroom|greenbeans|strawberry|bacon|parm|prawns)$/.test(k) ? 250 : 1000 : sizeOf(k, book) || 500;
 /** One portion of a recipe, in pounds. */
 export const portion = (r, ing, book, own) => r.items.reduce((a, [k, g]) => a + g * perGram(k, book, own, ing[k]?.a), 0) + r.extra.length * .02;
 /** What a shopping list row comes to. Things sold in packs are counted in whole packs. */
-export function rowCost(k, g, ing, book, own) { const p = packOf(k, book), n = p ? Math.max(1, Math.ceil(g / p - .08)) * p : g; return n * perGram(k, book, own, ing[k]?.a); }
+export function rowCost(k, g, ing, book, own) { const p = packs(k, g, book); return (p.n ? p.n * p.size : g) * perGram(k, book, own, ing[k]?.a); }
+/**
+ * What a list comes to at the till. Cupboard things count only once someone says they need one, and then as a whole jar.
+ * need: { key: 1 }, at: { key: shop } for things being bought somewhere else, skip: key => already in the basket.
+ */
+export function till(rows, { ing, book, own, need = {}, at = {}, skip }) {
+  return rows.reduce((a, r) => { if (!ing[r.k] || skip?.(r.k)) return a; const b = at[r.k] ? atShop(book, at[r.k], book.card) : book; return a + (keeps(r.k) ? need[r.k] ? jarCost(r.k, ing, b, own) : 0 : rowCost(r.k, r.g, ing, b, own)); }, 0);
+}
+/** The same list at every shop with a published comparison, cheapest first. */
+export const compare = (rows, o) => SHOPS.filter(s => rated(s[0])).map(([k, name]) => ({ k, name, v: till(rows, { ...o, at: {}, book: atShop(o.book, k, o.book.card) }) })).sort((a, b) => a.v - b.v);
 export const pounds = (v, short) => short && v >= 20 ? `£${Math.round(v)}` : v < 1 ? `${Math.round(v * 100)}p` : `£${v.toFixed(2)}`;
 /** What changed most in a year among the foods someone buys. */
 export function movers(keys, book, n = 4) { const seen = new Set(), l = []; for (const k of keys) { const o = ONS[k]?.[0], v = o && book.at[o]; if (!v?.[1] || seen.has(o)) continue; seen.add(o); l.push({ k, by: v[0] / v[1] - 1, now: v[0] }); } return l.filter(x => Math.abs(x.by) >= .02).sort((a, b) => Math.abs(b.by) - Math.abs(a.by)).slice(0, n); }

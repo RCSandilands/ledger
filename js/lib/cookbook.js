@@ -9,6 +9,7 @@ export const took = m => { const h = Math.floor(m / 60), n = m % 60; return [h &
 export const SETS = [
   ['protein', 'High protein', 'At least 30 g in a portion', r => r.n[6] >= 30, (a, b) => b.n[6] / b.n[0] - a.n[6] / a.n[0], '#F4C02E'],
   ['quick', 'Ready in 15 minutes', 'For when you walk in hungry', r => r.mins <= 15 && main(r), (a, b) => a.mins - b.mins, '#F0A07C'],
+  ['ten', 'Ready in 10', 'Hardly any cooking at all', r => r.mins <= 10 && main(r), (a, b) => a.mins - b.mins, '#CFC9FA'],
   ['cheap', 'Costs less', 'The cheapest dinners and lunches first', (r, c) => main(r) && c != null && c < 1.8 && r.n[6] >= 12, (a, b, c) => c(a) - c(b), '#4FC79A'],
   ['air', 'Air fryer', 'Crisp without the oil', r => on(r, 'a'), null, '#8FBCF2'], ['slow', 'Slow cooker', 'Put it on and go out', r => on(r, 's'), null, '#CFC9FA'], ['pan', 'One pan', 'Less washing up', r => on(r, 'o'), null, '#F7B9CF'],
   ['pack', 'Packed lunches', 'Good cold, or reheated at work', r => on(r, 'p'), null, '#E8DDBE'], ['freeze', 'Batch and freeze', 'Cook once, eat for a week', r => on(r, 'z'), null, '#8FBCF2'],

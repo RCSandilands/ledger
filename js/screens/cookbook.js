@@ -13,7 +13,7 @@ import { openShared } from './pass.js';
 import { E } from './food.js';
 import { Dish, asDish } from '../ui/dish.js';
 import { Step, plural } from './plan.js';
-import { useBook, Wait } from './eat.js';
+import { useBook, Wait, planSheet } from './eat.js';
 import { FoodTabs } from '../ui/areas.js';
 import { native } from '../lib/native.js';
 import { carry } from '../lib/carry.js';
@@ -100,7 +100,7 @@ export function Recipe({ id, g, date = today(), meal }) {
     <div class="pad-x"><div class="fsum">${shown() && html`<div class="big"><b>${energy(n[0], eUnit(S.profile))}</b><span>${eUnit(S.profile)}</span></div>`}${[[6, 'protein'], [3, 'carbs'], [1, 'fat'], [5, 'fibre']].map(([i, t]) => html`<div><b>${g1(n[i])} g</b><span>${t}</span></div>`)}</div>
     <div class="steps mt"><${Step} v=${x} min=${.5} max=${3} step=${.25} show=${frac(x)} unit=${x === 1 ? 'portion' : 'portions'} on=${setX} /><${Step} v=${people} min=${1} max=${8} unit=${people === 1 ? 'person' : 'people'} on=${setPeople} /></div>
     ${cost && html`<button class="costb" onClick=${() => openSheet(() => html`<${Money} r=${r} book=${book} prices=${prices} k=${k} />`, { label: 'What it costs' })}><span class="grow">About <b>${pounds(cost(r) * k)}</b>${k !== 1 ? `, ${pounds(cost(r))} a portion` : ''}</span><${Icon} n="next" s="18" /></button>`}</div>
-    <div class="pad two-a"><button class="btn primary" onClick=${() => go(`cook/${id}/${x * 100}/${people}`)}><${Icon} n="chef" s="20" />Cook it</button><button class="btn" onClick=${() => { const was = S.eat, l = (S.eat?.picks || []).filter(y => y.r !== id); saveEat({ ...S.eat, picks: [...l, { r: id, x: k }] }); toast('Ingredients added to your shopping list', { action: 'Undo', run: () => saveEat(was) }); }}><${Icon} n="basket" s="20" />Shop for it</button></div>
+    <div class="pad two-a"><button class="btn primary" onClick=${() => go(`cook/${id}/${x * 100}/${people}`)}><${Icon} n="chef" s="20" />Cook it</button><button class="btn" onClick=${() => { const was = S.eat, l = (S.eat?.picks || []).filter(y => y.r !== id); saveEat({ ...S.eat, picks: [...l, { r: id, x: k }] }); toast('Ingredients added to your shopping list', { action: 'Undo', run: () => saveEat(was) }); }}><${Icon} n="basket" s="20" />Shop for it</button></div><div class="pad-x"><button class="btn" onClick=${() => planSheet(r, x)}><${Icon} n="cal" s="20" />Put it on my plan</button></div>
     <${Sec} title="Ingredients">${r.items.map(([i, w]) => html`<div class="ingr"><b>${M.measure(i, w * k, book.ing)}</b><span>${M.ingName(i, book.ing, gf)}</span></div>`)}${r.extra.length > 0 && html`<p class="note pad-x">Also ${r.extra.join(', ')}.</p>`}</${Sec}>
     <${Sec} title="Method"><ol class="method">${r.steps.map(s => html`<li>${s}</li>`)}</ol></${Sec}>
     <div class="pad"><button class="btn primary xl" onClick=${() => { logFood(date, { meal: slot, f: slim(M.recipeFood(r)), g: x * 100 }); toast(`${r.name} added to ${mealName(slot).toLowerCase()}`); goBack('food'); }}>Log ${portions(x)} for ${mealName(slot).toLowerCase()}</button></div>

@@ -10,7 +10,8 @@ import * as R from './ready.js';
 import { doses, bedtime } from './caffeine.js';
 import { progress } from './plan.js';
 import { whenIs } from './slots.js';
-import { shopping, ahead } from './eat.js';
+import { shopping, ahead, mealOf, isLogged } from './eat.js';
+import { keeps } from './cost.js';
 import { weekSpend, pounds } from './cost.js';
 import { facing } from './guide.js';
 import { topRate } from './health.js';
@@ -65,9 +66,9 @@ export function more(S, now, o) {
   if (o.goals?.length) out.goals = o.goals;
   if (p && g.total) out.plan = { name: p.name, week: (g.next ? g.next.w : p.weeks - 1) + 1, weeks: p.weeks, done: g.passed, total: g.total };
   if (b?.goal > 0) { const w = weekSpend(b, now); out.budget = { spent: w.spent, goal: w.goal, left: w.left, word: w.left >= 0 ? `${pounds(w.left)} left` : `${pounds(-w.left)} over`, days: w.days }; }
-  if (B && e?.days) { const at = Math.round((Date.parse(now) - Date.parse(e.start)) / 864e5), l = (e.days[at] || []).filter(x => B.map.has(x.r)), had = S.diary[now]?.items || []; if (l.length) out.meals = l.map(x => { const r = B.map.get(x.r); return { slot: x.slot, slotName: x.slot === 's' ? 'Snack' : mealName(x.slot), name: r.name, ...(S.profile.showEnergy !== false && { kcal: Math.round(r.n[0] * x.x) }), mins: r.mins, link: `recipe/${r.id}`, done: had.some(q => q.f.rid === r.id && q.meal === x.slot) }; }); }
+  if (B && e?.days) { const at = Math.round((Date.parse(now) - Date.parse(e.start)) / 864e5), l = (e.days[at] || []).filter(x => !x.out && mealOf(x, B.map)), had = S.diary[now]?.items || []; if (l.length) out.meals = l.map(x => { const r = mealOf(x, B.map); return { slot: x.slot, slotName: x.slot === 's' ? 'Snack' : mealName(x.slot), name: r.name, ...(S.profile.showEnergy !== false && { kcal: Math.round(r.n[0]) }), mins: r.mins, link: r.r ? `recipe/${r.id}` : 'eat', done: isLogged(x, had) }; }); }
   if (e && (e.extra?.length || B && (e.days || e.picks?.length))) {
-    const people = e.opts?.people || 1, picks = (e.picks || []).filter(x => B?.map.has(x.r)), l = [...(e.extra || []).map(x => ({ k: '+' + x, name: x, amount: '' })), ...(B ? shopping([...ahead(e, now), picks.map(x => ({ r: x.r, x: x.x / people }))], B.recipes, B.ing, B.aisles, { people }).groups.flatMap(q => q.rows) : [])].map(x => ({ k: x.k, name: x.name, amount: x.amount, got: !!e.ticks?.[x.k] }));
+    const people = e.opts?.people || 1, picks = (e.picks || []).filter(x => B?.map.has(x.r)), l = [...(e.extra || []).map(x => ({ k: '+' + x, name: x, amount: '' })), ...(B ? shopping([...ahead(e, now), picks.map(x => ({ r: x.r, x: x.x / people }))], B.recipes, B.ing, B.aisles, { people }).groups.flatMap(q => q.rows).filter(x => !keeps(x.k) || e.need?.[x.k]) : [])].map(x => ({ k: x.k, name: x.name, amount: x.amount, got: !!e.ticks?.[x.k] }));
     if (l.length) out.shop = { n: l.length, got: l.filter(x => x.got).length, items: l.sort((a, z) => a.got - z.got).slice(0, 14) };
   }
   // For recording on the watch: what heart rate zones are worked out from, and today's run in parts if one is planned.

@@ -6,7 +6,7 @@ export const MENU = {
     ['Plans', [['programmes', 'list', 'Programmes'], ['programmes/event', 'flag', 'Train for an event'], ['find', 'search', 'Find my plan'], ['plan/new', 'edit', 'Build my own'], ['goal/lift', 'up', 'Reach a lift goal'], ['goal/stuck/bench', 'repeat', 'Get a lift unstuck'], ['goal/total', 'trophy', 'Big three plan'], ['programme/both', 'run', 'Lift and run']]],
     ['Classes and moves', [['classes', 'play', 'Classes'], ['classmake/new', 'plus', 'Make a class'], ['exercises', 'book', 'Exercises'], ['tidy', 'edit', 'Tidy exercise names'], ['routine/new', 'note', 'New routine'], ['challenges', 'star', 'Challenges'], ['together', 'user', 'Train together']]],
     ['When things change', [['coach', 'chart', 'Your week in training'], ['life', 'moon', 'Away, ill or short on time'], ['recover', 'heart', 'Recover from injury'], ['recover/birth', 'heart', 'After having a baby']]],
-    ['Look back', [['history', 'history', 'Workout history'], ['totals', 'chart', 'Totals']]],
+    ['Look back', [['history', 'history', 'Workout history'], ['runs', 'run', 'Running results'], ['totals', 'chart', 'Totals']]],
   ],
   Food: [
     ['Every day', [['food', 'food', 'Food diary'], ['ideas', 'star', 'Meal ideas'], ['targets', 'flag', 'Targets'], ['trends', 'chart', 'Trends']]],
@@ -23,7 +23,7 @@ export const MENU = {
   ],
   Summary: [
     ['Everything', [['progress', 'chart', 'Summary'], ['years', 'history', 'Over the years']]],
-    ['Training', [['progress/overview', 'progress', 'Training overview'], ['progress/strength', 'dumbbell', 'Strength'], ['progress/muscles', 'user', 'Muscles'], ['progress/records', 'trophy', 'Records']]],
+    ['Training', [['progress/overview', 'progress', 'Training overview'], ['progress/strength', 'dumbbell', 'Strength'], ['progress/muscles', 'user', 'Muscles'], ['progress/records', 'trophy', 'Records'], ['runs', 'run', 'Running results']]],
     ['Goals and habits', [['goals', 'flag', 'Your goals'], ['progress/calendar', 'cal', 'Training calendar']]],
     ['Look back', [['photos', 'camera', 'Progress photos'], ['month', 'play', 'Your month'], ['year', 'play', 'Your year']]],
   ],

@@ -38,8 +38,8 @@ test('the chef links are whole and secure', () => { const c = JSON.parse(fs.read
 import { more, taps } from '../js/lib/widget.js'; import * as K from '../js/lib/cookbook.js'; import { makeWeek } from '../js/lib/eat.js';
 const BK = { ...B, map: new Map(B.recipes.map(r => [r.id, r])) }, base = { plans: [], workouts: [], diary: {}, profile: {}, days: {} };
 test('widgets get meals, a list, a budget and a month', () => {
-  const r = B.recipes[0], s = { ...base, eat: { start: '2026-12-25', days: [[], [{ slot: 'b', r: r.id, x: 1.5 }]], extra: ['Foil'], ticks: { oats: 1 }, opts: { people: 2 } }, workouts: [{ date: '2026-12-03', entries: [{ sets: [1, 2] }] }], profile: { budget: { goal: 80, first: 0, spend: [{ date: '2026-12-26', v: 95 }] } } }, m = more(s, '2026-12-26', { book: BK });
-  assert.equal(m.meals[0].name, r.name); assert.equal(m.meals[0].kcal, Math.round(r.n[0] * 1.5)); assert.equal(m.shop.n, r.items.length + 1); assert.equal(m.shop.got, 1); assert.ok(m.shop.items.at(-1).got); assert.equal(m.budget.word, '£15.00 over'); assert.equal(m.month.days.length, 31); assert.equal(m.month.first, 1); assert.equal(m.month.days[2], 1); assert.equal(m.month.title, 'December');
+  const r = B.recipes[0], buy = r.items.filter(i => !C.keeps(i[0])), s = { ...base, eat: { start: '2026-12-25', days: [[], [{ slot: 'b', r: r.id, x: 1.5 }]], extra: ['Foil'], ticks: { [r.items.find(i => !C.keeps(i[0]))[0]]: 1 }, opts: { people: 2 } }, workouts: [{ date: '2026-12-03', entries: [{ sets: [1, 2] }] }], profile: { budget: { goal: 80, first: 0, spend: [{ date: '2026-12-26', v: 95 }] } } }, m = more(s, '2026-12-26', { book: BK });
+  assert.equal(m.meals[0].name, r.name); assert.equal(m.meals[0].kcal, Math.round(r.n[0] * 1.5)); assert.equal(m.shop.n, buy.length + 1); assert.equal(m.shop.got, 1); assert.ok(m.shop.items.at(-1).got); assert.equal(m.budget.word, '£15.00 over'); assert.equal(m.month.days.length, 31); assert.equal(m.month.first, 1); assert.equal(m.month.days[2], 1); assert.equal(m.month.title, 'December');
   assert.deepEqual(Object.keys(more(base, '2026-12-26', {})), ['month']);
 });
 test('a workout in progress is described for the watch', () => {
