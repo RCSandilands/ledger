@@ -1,5 +1,5 @@
 import { Areas } from '../ui/areas.js';
-import { html, useState, useStore, Head, Seg, Chips, Sec, Line, go, Empty, Icon } from '../ui/kit.js';
+import { html, useState, useMemo, useStore, Head, Seg, Chips, Sec, Line, go, Empty, Icon, openSheet, closeSheet } from '../ui/kit.js';
 import { S, exMap, index } from '../lib/store.js';
 import { today, addDays, fDayMonth, fMonth, fFull, fMonthShort, daysBetween, ago } from '../lib/dates.js';
 import { comeback, records, muscleSets, weekly, muscleStatus, workoutVolume, setCount, tonnes, thousands, kg, kg1, setText, kindOf, streakWeeks, many } from '../lib/stats.js';
@@ -11,23 +11,39 @@ import { Overview } from './overview.js';
 import { Summary } from './summary.js';
 import { Against } from './lifted.js';
 import { levelsFor } from './today.js';
+import { Thumb } from '../ui/demo.js';
+import { searchExercises, SearchBox } from './picker.js';
+import { bestText } from './common.js';
 const TABS = [['', 'Summary'], ['overview', 'Training'], ['strength', 'Strength'], ['muscles', 'Muscles'], ['calendar', 'Calendar'], ['records', 'Records']];
 export function Progress({ tab = '', arg }) {
   useStore();
   return html`<main><${Head} title=${tab === 'overview' ? 'Training overview' : (TABS.find(t => t[0] === tab) || TABS[0])[1]} /><${Areas} of=${TABS.map(([k, t]) => [k ? 'progress/' + k : 'progress', t])} at=${tab ? 'progress/' + tab : 'progress'} label="Summary" />
-    ${!TABS.some(t => t[0] && t[0] === tab) ? html`<${Summary} />` : !S.workouts.length ? html`<${Empty} title="No workouts to chart yet" body="Finish a workout, or bring your history from another app, and your progress appears here." action="Go to Train" run=${() => go('train')} />` : tab === 'muscles' ? html`<${Muscles} m=${arg} />` : tab === 'calendar' ? html`<${Calendar} />` : tab === 'records' ? html`<${Records} />` : tab === 'strength' ? html`<${Strength} />` : html`<${Overview} />`}</main>`;
+    ${!TABS.some(t => t[0] && t[0] === tab) ? html`<${Summary} />` : !S.workouts.length ? html`<${Empty} title="No workouts to chart yet" body="Finish a workout, or bring your history from another app, and your progress appears here." action="Go to Train" run=${() => go('train')} />` : tab === 'muscles' ? html`<${Muscles} m=${arg} />` : tab === 'calendar' ? html`<${Calendar} />` : tab === 'records' ? html`<${Records} />` : tab === 'strength' ? html`<${Strength} id=${arg} />` : html`<${Overview} />`}</main>`;
 }
 export const RANGES = [[90, '3 months'], [365, '1 year'], [1095, '3 years'], [0, 'All']];
-function Strength() {
-  const list = comeback(index(), exMap(), today(), 8), [id, setId] = useState(null), [range, setRange] = useState(0);
-  if (!list.length) return html`<${Empty} title="Not enough sessions yet" body="Strength curves appear once you have trained a lift ten times. You can see any exercise's chart sooner on its own page." action="Open exercises" run=${() => go('exercises')} />`;
-  const c = list.find(x => x.ex.id === id) || list[0], ss = index().get(c.ex.id), from = range ? addDays(today(), -range) : '0';
-  const pts = ss.filter(s => s.date >= from && s.e1rm > 0).map(s => ({ date: s.date, v: s.e1rm, tip: `from ${setText(s.sets.reduce((a, b) => (b.w * (1 + b.r / 30) * (b.r <= 12)) > (a.w * (1 + a.r / 30) * (a.r <= 12)) ? b : a))}` }));
-  return html`<${Sec} title=${c.ex.name} right=${html`<button class="link" onClick=${() => go('exercise/' + encodeURIComponent(c.ex.id))}>Full history</button>`}>
-    <${Chips} label="Period" value=${range} onChange=${setRange} options=${RANGES} /><div class="pad-x"><${LineChart} points=${pts} unit=" kg" label="Estimated one-rep max" /></div></${Sec}>
-    <${Against} key=${c.ex.id} ss=${ss} name=${c.ex.name} />
-    <${Sec} title="Your main lifts" note="Best of the last 90 days against your best ever. Tap one to chart it.">${list.map(x => html`<button class=${'lift' + (x === c ? ' on' : '')} aria-pressed=${x === c} onClick=${() => { setId(x.ex.id); scrollTo({ top: 0, behavior: 'smooth' }); }}><span class="lift-t"><span>${x.ex.name}</span><span class="num">${x.cur ? html`<b>${kg1(x.cur)}</b> of ${kg1(x.best.v)} kg` : `Last trained ${ago(x.last)}`}</span></span><span class="lift-r"><${Meter} v=${x.pct} label=${`${Math.round(x.pct * 100)}% of best`} /><${Spark} v=${index().get(x.ex.id).filter(s => s.e1rm).slice(-20).map(s => s.e1rm)} w=${72} h=${28} /></span></button>`)}
-    <p class="note pad-x">Estimated max uses sets of 12 reps or fewer: weight × (1 + reps ÷ 30).</p></${Sec}>`;
+let lastLift = null;
+/** What the chart follows for each kind of exercise: [the figure, unit, what it is called, longer name]. */
+const FOLLOW = { weight: [s => s.e1rm, ' kg', 'Estimated one-rep max'], reps: [s => s.reps, ' reps', 'Most reps in a set'], dist: [s => s.dist, ' km', 'Distance each time'], time: [s => s.time / 60, ' min', 'Time each time'] };
+const followOf = (x, ss) => { const k = kindOf(x, ss); return k !== 'cardio' ? k : ss.some(s => s.dist > 0) ? 'dist' : 'time'; };
+/** Every exercise that has been logged, by name or by part of the body. */
+function LiftPicker({ at, on }) {
+  const [q, setQ] = useState(''), [cat, setCat] = useState(null), had = useMemo(() => searchExercises('').filter(a => a.ss), []), cats = CATEGORIES.filter(c => had.some(a => a.e.category === c)), l = searchExercises(q, cat).filter(a => a.ss), all = cat && !l.length && q.trim() ? searchExercises(q).filter(a => a.ss).length : 0;
+  return html`<div class="liftpick"><h2>Choose an exercise</h2><div class="pad-x"><${SearchBox} q=${q} set=${setQ} /></div>${cats.length > 1 && html`<${Chips} label="Type of exercise" value=${cat} onChange=${setCat} options=${[[null, 'All'], ...cats.map(c => [c, c])]} />`}
+    ${l.map(({ e, ss }) => html`<button class="pick" key=${e.id} aria-pressed=${e.id === at} onClick=${() => closeSheet(() => on(e.id))}><${Thumb} x=${e} /><span class="grow"><span>${e.name}</span><small>${many(ss.length, 'session')}, ${ago(ss.at(-1).date)}</small></span>${e.id === at ? html`<${Icon} n="check" />` : html`<span class="num mut">${bestText(e, ss)}</span>`}</button>`)}
+    ${!l.length && html`<p class="note pad">${all ? html`Nothing in ${cat}. <button class="link" onClick=${() => setCat(null)}>Look in every type</button>` : 'Nothing you have logged matches that.'}</p>`}</div>`;
+}
+function Strength({ id: want }) {
+  const list = comeback(index(), exMap(), today(), 8), [range, setRange] = useState(0), ok = k => k && exMap().has(k) && index().get(k)?.length, id = [want, lastLift].find(ok) || list[0]?.ex.id || [...index()].filter(([k]) => exMap().has(k)).sort((a, b) => b[1].length - a[1].length)[0]?.[0];
+  if (!id) return html`<${Empty} title="No exercises logged yet" body="Finish a workout and each exercise in it can be charted here." action="Open exercises" run=${() => go('exercises')} />`;
+  lastLift = id; const x = exMap().get(id), ss = index().get(id), from = range ? addDays(today(), -range) : '0', kind = followOf(x, ss), [val, unit, label] = FOLLOW[kind];
+  const pts = ss.filter(s => s.date >= from && val(s) > 0).map(s => ({ date: s.date, v: val(s), ...(kind === 'weight' && { tip: `from ${setText(s.sets.reduce((a, b) => (b.w * (1 + b.r / 30) * (b.r <= 12)) > (a.w * (1 + a.r / 30) * (a.r <= 12)) ? b : a))}` }) }));
+  const pick = k => location.replace('#/progress/strength/' + encodeURIComponent(k)), quick = list.map(l => [l.ex.id, l.ex.name]); if (!quick.some(l => l[0] === id)) quick.unshift([id, x.name]);
+  return html`<button class="liftsel" aria-haspopup="dialog" aria-label=${`${x.name}. Change exercise`} onClick=${() => openSheet(() => html`<${LiftPicker} at=${id} on=${pick} />`, { full: true, label: 'Choose an exercise' })}><${Thumb} x=${x} /><span class="grow"><b>${x.name}</b><small>${x.category}, ${many(ss.length, 'session')}</small></span><span class="liftsel-c">Change<${Icon} n="down" s="20" /></span></button>
+    ${quick.length > 1 && html`<${Chips} label="Your main lifts" value=${id} onChange=${pick} options=${quick} />`}
+    <div class="pad-x liftr"><${Seg} label="Period" value=${range} onChange=${setRange} options=${RANGES} /><${LineChart} key=${id} points=${pts} unit=${unit} label=${label} /><button class="btn" onClick=${() => go('exercise/' + encodeURIComponent(id))}>Records and every session</button></div>
+    ${kind === 'weight' && html`<${Against} key=${id} ss=${ss} name=${x.name} />`}
+    ${list.length > 0 && html`<${Sec} title="Your main lifts" note="Best of the last 90 days against your best ever. Tap one to chart it.">${list.map(l => html`<button class=${'lift' + (l.ex.id === id ? ' on' : '')} aria-pressed=${l.ex.id === id} onClick=${() => { pick(l.ex.id); scrollTo({ top: 0, behavior: 'smooth' }); }}><span class="lift-t"><span>${l.ex.name}</span><span class="num">${l.cur ? html`<b>${kg1(l.cur)}</b> of ${kg1(l.best.v)} kg` : `Last trained ${ago(l.last)}`}</span></span><span class="lift-r"><${Meter} v=${l.pct} label=${`${Math.round(l.pct * 100)}% of best`} /><${Spark} v=${index().get(l.ex.id).filter(s => s.e1rm).slice(-20).map(s => s.e1rm)} w=${72} h=${28} /></span></button>`)}</${Sec}>`}
+    ${(kind === 'weight' || list.length > 0) && html`<p class="note pad-x">Estimated max uses sets of 12 reps or fewer: weight × (1 + reps ÷ 30).</p>`}`;
 }
 const AREAS = [['chest', 'Chest', ['chest']], ['shoulders', 'Shoulders', ['shoulders']], ['arms', 'Arms', ['biceps', 'triceps', 'forearms']], ['legs', 'Legs', ['quads', 'hamstrings', 'glutes', 'calves', 'adductors']], ['core', 'Core', ['abs', 'obliques', 'lowerback']], ['back', 'Back', ['upperback', 'traps']]];
 /** Where the sets went, against the same stretch before it. */
