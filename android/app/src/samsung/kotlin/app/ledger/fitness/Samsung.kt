@@ -35,7 +35,7 @@ object Samsung {
     fun state(c: Context) = when { Build.VERSION.SDK_INT < 29 -> "none"; runCatching { c.packageManager.getPackageInfo(APP, 0) }.isFailure -> "away"; else -> "ready" }
 
     private fun may(t: DataType) = Permission.of(t, AccessType.READ)
-    private val first by lazy { setOf(DataTypes.BODY_COMPOSITION, DataTypes.SKIN_TEMPERATURE, DataTypes.BLOOD_PRESSURE, DataTypes.BLOOD_OXYGEN, DataTypes.SLEEP, DataTypes.ENERGY_SCORE, DataTypes.STEPS, DataTypes.HEART_RATE, DataTypes.EXERCISE, DataTypes.FLOORS_CLIMBED, DataTypes.ACTIVITY_SUMMARY).map(::may).toSet() }
+    private val first by lazy { setOf(DataTypes.BODY_COMPOSITION, DataTypes.SKIN_TEMPERATURE, DataTypes.BLOOD_PRESSURE, DataTypes.BLOOD_OXYGEN, DataTypes.SLEEP, DataTypes.ENERGY_SCORE, DataTypes.STEPS, DataTypes.HEART_RATE, DataTypes.EXERCISE, DataTypes.FLOORS_CLIMBED, DataTypes.ACTIVITY_SUMMARY, DataTypes.NUTRITION).map(::may).toSet() }
     /** Added to the kit later, so an older Samsung Health may not know them. */
     private val later by lazy { setOf(DataTypes.SLEEP_APNEA, DataTypes.IRREGULAR_HEART_RHYTHM_NOTIFICATION).map(::may).toSet() }
 
@@ -92,6 +92,9 @@ object Samsung {
             one(DataTypes.EXERCISE, "ex") { pages(store) { DataTypes.EXERCISE.readDataRequestBuilder.setLocalTimeFilter(time).also { b -> it?.let(b::setPageToken) }.build() }.forEach { p -> p.getValue(DataType.ExerciseType.SESSIONS).orEmpty().forEachIndexed { i, s ->
                 l += Held("ex", s.startTime, s.endTime, p.zoneOffset, listOf("secs" to s.duration.seconds, "m" to s.distance, "kcal" to s.calories, "hr" to s.meanHeartRate, "vo2" to s.vo2Max).mapNotNull { (n, v) -> v?.let { n to it.toDouble() } }.toMap()).apply { id = p.uid + (if (i > 0) "-$i" else ""); type = s.exerciseType.name.lowercase() }
             } } }
+            one(DataTypes.NUTRITION, "food") { val T = DataType.NutritionType; pages(store) { DataTypes.NUTRITION.readDataRequestBuilder.setLocalTimeFilter(time).also { b -> it?.let(b::setPageToken) }.build() }.forEach { p ->
+                l += Held("food", p.startTime, p.endTime ?: p.startTime, p.zoneOffset, listOf("kcal" to p.getValue(T.CALORIES), "fat" to p.getValue(T.TOTAL_FAT), "sat" to p.getValue(T.SATURATED_FAT), "carb" to p.getValue(T.CARBOHYDRATE), "sug" to p.getValue(T.SUGAR), "fib" to p.getValue(T.DIETARY_FIBER), "prot" to p.getValue(T.PROTEIN), "na" to p.getValue(T.SODIUM)).mapNotNull { (n, v) -> v?.let { n to it.toDouble() } }.toMap()).apply { id = p.uid; name = p.getValue(T.TITLE).orEmpty(); type = p.getValue(T.MEAL_TYPE)?.name?.lowercase().orEmpty() }
+            } }
             // Heart rate is by far the most there is to read: a month at a time, newest first, and only what falls in a night is kept.
             one(DataTypes.HEART_RATE, "beat") { val asleep = l.filter { it.k == "sleep" }.map { it.from to it.to }.sortedBy { it.first }; val began = System.nanoTime(); var to = b
                 while (to > a && asleep.isNotEmpty() && System.nanoTime() - began < 25_000_000_000L) { val s = maxOf(a, to.minusMonths(1)); val span = LocalTimeFilter.of(s.atStartOfDay(), to.atStartOfDay())

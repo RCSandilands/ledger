@@ -5,7 +5,9 @@ import { readBridge, readSam, joinedUp, plan } from '../lib/watch.js';
 import { outgoing, changes, sentAfter, recheck, joined, pulseSums } from '../lib/health.js';
 import { native } from '../lib/native.js';
 import { workoutTitle } from './common.js';
-export const WANT = { nights: true, steps: true, heart: true, signs: true, weights: true, workouts: true, walks: false }, want = () => ({ ...WANT, ...S.profile.watch?.want });
+export const WANT = { nights: true, steps: true, heart: true, signs: true, weights: true, workouts: true, walks: false, food: true }, want = () => ({ ...WANT, ...S.profile.watch?.want });
+/** What is taken in quietly. Meals are not, or one deleted in Ledger would come straight back. They come when someone asks for all their years. */
+const quiet = () => ({ ...want(), food: false });
 export const RECENT = 30, KEY = 'ledger-sent';
 // What was sent is remembered on this phone and never in a backup, because another phone has sent nothing yet.
 const recall = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, keep = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* It is sent again next time, which changes nothing. */ } };
@@ -16,7 +18,7 @@ const since = () => { const l = S.profile.watch?.last, a = addDays(today(), -14)
 export const sam = { why: '' };
 const samRead = async from => { if (!native.sam || !S.profile.watch?.sam) return null; try { const j = await native.sam.read(from); sam.why = j.ok ? '' : j.why; return j.ok ? j : null; } catch (e) { console.error('Samsung Health', e); return null; } };
 export async function pull() {
-  const from = Date.parse(since()), p = plan(S, readBridge(await native.read(from), await samRead(from)), want()); if (p.total) await applyWatch(p);
+  const from = Date.parse(since()), p = plan(S, readBridge(await native.read(from), await samRead(from)), quiet()); if (p.total) await applyWatch(p);
   if (p.total || S.profile.watch?.last !== today()) saveProfile({ watch: { ...S.profile.watch, src: 'Health Connect', last: today() } }); return p.total;
 }
 /** The first year worth asking about. Samsung Health and the first watches came just before it. */
@@ -35,7 +37,7 @@ export async function everything(say) {
   const r = hc ? readBridge(a.j, b?.any ? b.j : null) : readSam(b?.j || {}, null); if (!hc) r.direct = true; r.missed = [...new Set([...(a?.missed || []), ...(b?.any ? b.missed : [])])].sort(); return r;
 }
 /** Samsung Health by itself, for someone who has not connected Health Connect. */
-async function pullSam() { const j = await samRead(Date.parse(addDays(today(), -14))); if (!j) return 0; const p = plan(S, readSam(j), want()); if (p.total) await applyWatch(p); return p.total; }
+async function pullSam() { const j = await samRead(Date.parse(addDays(today(), -14))); if (!j) return 0; const p = plan(S, readSam(j), quiet()); if (p.total) await applyWatch(p); return p.total; }
 /** Heart rate for workouts with a start and an end. A recent one with no reading is asked about again, as the watch may not have synced yet. */
 export async function pulses(from = addDays(today(), -14), most = 60) {
   if (!native?.pulse) return 0; const l = S.workouts.filter(w => w.date >= from && w.start && w.end - w.start >= 3e5 && w.end - w.start < 6 * 36e5 && !w.pulse?.live && (!w.pulse || (w.date >= addDays(today(), -1) && pulseSums(w.pulse).seen < .9))).slice(0, most); if (!l.length) return 0;

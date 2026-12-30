@@ -11,7 +11,7 @@ import org.json.JSONObject
 class Held(val k: String, val from: Instant, val to: Instant, val off: ZoneOffset?, val v: Map<String, Double>) {
     /** Stages of sleep, as the pages number them: 0 awake, 1 REM, 2 light, 3 deep. */
     var st: List<Triple<Int, Instant, Instant>> = emptyList()
-    var id = ""; var type = ""
+    var id = ""; var type = ""; var name = ""
     fun mins(at: Instant) = (off ?: ZoneId.systemDefault().rules.getOffset(at)).totalSeconds / 60
     fun day(at: Instant): String = at.atOffset(off ?: ZoneId.systemDefault().rules.getOffset(at)).toLocalDate().toString()
 }
@@ -37,6 +37,7 @@ object Sam {
         for ((k, v) in totals) { val some = v.filter { it.second > 0 }; if (some.isNotEmpty()) out.put(k, JSONArray().apply { some.forEach { (d, n) -> put(row(d.toString(), n)) } }) }
         val nights = sleep(l); if (nights.length() > 0) out.put("sleep", nights)
         val ex = of("ex"); if (ex.isNotEmpty()) out.put("ex", JSONArray().apply { ex.forEach { h -> put(JSONObject().put("id", h.id).put("type", h.type).put("s", h.from.toEpochMilli()).put("e", h.to.toEpochMilli()).put("off", h.mins(h.from)).put("app", "Samsung Health").apply { h.v["secs"]?.let { put("secs", it) }; h.v["m"]?.let { put("km", it / 1000) }; h.v["kcal"]?.let { put("kcal", it) }; h.v["hr"]?.let { put("hr", it) } }) } })
+        val food = of("food"); if (food.isNotEmpty()) out.put("food", JSONArray().apply { food.forEach { h -> put(JSONObject().put("id", h.id).put("s", h.from.toEpochMilli()).put("off", h.mins(h.from)).put("meal", h.type).put("name", h.name).apply { h.v.forEach { (k, v) -> put(k, v) } }) } })
         val vo2 = ex.mapNotNull { h -> h.v["vo2"]?.takeIf { it > 0 }?.let { h.day(h.from) to it } }.toMap(); if (vo2.isNotEmpty()) out.put("vo2", JSONArray().apply { vo2.forEach { (d, v) -> put(row(d, v)) } })
         return out
     }

@@ -4,6 +4,7 @@ import { fromDay } from './dates.js';
 import { exerciseId } from './muscles.js';
 import { isApple, readApple } from './apple.js';
 import { isOura, readOura } from './oura.js';
+import { item, mealFrom, diaryOf, samsungMeals, planFood, ownFood } from './foodin.js';
 import { isTracks, readTracks } from './tracks.js';
 const DAY = 864e5, MIN = 6e4, num = v => { if (v === '' || v == null) return null; const n = +v; return Number.isFinite(n) ? n : null; };
 export const dateOf = ms => fromDay(Math.floor(ms / DAY)), okDate = d => /^(19|20|21)\d\d-\d\d-\d\d$/.test(d || '') && d > '2005-01-01';
@@ -105,10 +106,10 @@ const SIGN = ['spo2', 'br', 'vo2', 'fat', 'act', 'burn', 'floors', 'smm', 'lean'
 export const RANGE = { skin: [20, 42, 1], sys: [60, 260, 0], dia: [30, 160, 0], sen: [0, 101, 0], sls: [0, 101, 0], apnea: [0, 3, 0], irr: [0, 2, 0], smm: [5, 90, 1], lean: [18, 200, 1], bw: [10, 130, 1], bone: [.4, 9, 1], bmr: [600, 5000, 0], spo2: [60, 100.5, 0], br: [5, 50, 1], vo2: [10, 95, 1], fat: [2, 75, 1], act: [0, 12000, 0], burn: [500, 15000, 0], floors: [0, 1000, 0] };
 /** Keeps a reading if it is one a person could have. */
 export const sign = (r, d, k, v) => { const [lo, hi, n] = RANGE[k]; if (d && v > lo && v < hi && +v.toFixed(n)) put(r, d, { [k]: Math.min(k === 'spo2' ? 100 : hi, +v.toFixed(n)) }); };
-export const blank = src => ({ src, sleep: [], days: new Map(), weights: new Map(), workouts: [] }), put = (r, d, o) => { if (d) r.days.set(d, { ...r.days.get(d), ...o }); };
-export const finish = r => { for (const [d, n] of nights(r.sleep)) put(r, d, n); r.found = { nights: [...r.days.values()].filter(d => d.night).length, steps: [...r.days.values()].filter(d => d.steps).length, heart: [...r.days.values()].filter(d => d.rhr || d.nhr || d.hrv).length, weights: r.weights.size, signs: [...r.days.values()].filter(d => SIGN.some(k => d[k])).length, workouts: r.workouts.filter(w => w.watch !== 'walk').length, walks: r.workouts.filter(w => w.watch === 'walk').length }; const all = [...r.days.keys(), ...r.weights.keys(), ...r.workouts.map(w => w.date)].sort(); r.from = all[0]; r.to = all.at(-1); return r; };
+export const blank = src => ({ src, sleep: [], days: new Map(), weights: new Map(), workouts: [], food: new Map() }), put = (r, d, o) => { if (d) r.days.set(d, { ...r.days.get(d), ...o }); };
+export const finish = r => { for (const [d, n] of nights(r.sleep)) put(r, d, n); r.found = { nights: [...r.days.values()].filter(d => d.night).length, steps: [...r.days.values()].filter(d => d.steps).length, heart: [...r.days.values()].filter(d => d.rhr || d.nhr || d.hrv).length, weights: r.weights.size, signs: [...r.days.values()].filter(d => SIGN.some(k => d[k])).length, workouts: r.workouts.filter(w => w.watch !== 'walk').length, walks: r.workouts.filter(w => w.watch === 'walk').length, food: r.food?.size || 0 }; const all = [...r.days.keys(), ...(r.food?.keys() || []), ...r.weights.keys(), ...r.workouts.map(w => w.date)].sort(); r.from = all[0]; r.to = all.at(-1); return r; };
 /* ---------- Samsung Health ---------- */
-const SAM = [['sleep', /(shealth|samsung\.health)\.sleep(_data)?\.\d*\.?csv$/], ['joint', /shealth\.sleep_combined\.\d*\.?csv$/], ['stage', /health\.sleep_stage\.\d*\.?csv$/], ['steps', /shealth\.step_daily_trend\.\d*\.?csv$/], ['old', /tracker\.pedometer_day_summary\.\d*\.?csv$/], ['hr', /(tracker|samsung\.health)\.heart_rate\.\d*\.?csv$/], ['kg', /health\.weight\.\d*\.?csv$/], ['ex', /(shealth|samsung\.health)\.exercise\.\d*\.?csv$/], ['ox', /tracker\.oxygen_saturation\.\d*\.?csv$/], ['br', /health\.respiratory_rate\.\d*\.?csv$/], ['floor', /health\.floors_climbed\.\d*\.?csv$/], ['skin', /health\.skin_temperature\.\d*\.?csv$/], ['bp', /health\.blood_pressure\.\d*\.?csv$/], ['vital', /shealth\.vitality_score\.\d*\.?csv$/], ['kcal', /shealth\.calories_burned\.details\.\d*\.?csv$/]];
+const SAM = [['sleep', /(shealth|samsung\.health)\.sleep(_data)?\.\d*\.?csv$/], ['joint', /shealth\.sleep_combined\.\d*\.?csv$/], ['stage', /health\.sleep_stage\.\d*\.?csv$/], ['steps', /shealth\.step_daily_trend\.\d*\.?csv$/], ['old', /tracker\.pedometer_day_summary\.\d*\.?csv$/], ['hr', /(tracker|samsung\.health)\.heart_rate\.\d*\.?csv$/], ['kg', /health\.weight\.\d*\.?csv$/], ['ex', /(shealth|samsung\.health)\.exercise\.\d*\.?csv$/], ['ox', /tracker\.oxygen_saturation\.\d*\.?csv$/], ['br', /health\.respiratory_rate\.\d*\.?csv$/], ['floor', /health\.floors_climbed\.\d*\.?csv$/], ['skin', /health\.skin_temperature\.\d*\.?csv$/], ['bp', /health\.blood_pressure\.\d*\.?csv$/], ['vital', /shealth\.vitality_score\.\d*\.?csv$/], ['kcal', /shealth\.calories_burned\.details\.\d*\.?csv$/], ['meal', /health\.nutrition\.\d*\.?csv$/], ['eaten', /health\.food_intake\.\d*\.?csv$/], ['foods', /health\.food_info\.\d*\.?csv$/]];
 const samKind = n => /(^|\/)(jsons|files)\//.test(n) ? null : SAM.find(([, re]) => re.test(n.toLowerCase().replace(/ ?\(\d+\)/, '')))?.[0];
 async function readSamsung(files, say) {
   const r = blank('Samsung Health'), by = {}; for (const f of files) { const k = samKind(f.name); if (k) (by[k] ||= []).push(f); } const each = async (k, cols, fn, what) => { for (const f of by[k] || []) { say?.(what); eachRow(await f.text(), cols, fn); } };
@@ -131,6 +132,12 @@ async function readSamsung(files, say) {
   await each('ex', ['datauuid', 'start_time', 'end_time', 'time_offset', 'exercise_type', 'duration', 'distance', 'total_calorie', 'calorie', 'mean_heart_rate', 'vo2_max'], x => { const s = moment(x.start_time); if (!s) return; sign(r, dateOf(s + (offset(x.time_offset) ?? here(s)) * MIN), 'vo2', num(x.vo2_max)); const w = session({ id: 's' + (x.datauuid || s), kind: SAMSUNG[+x.exercise_type], s, e: moment(x.end_time), off: offset(x.time_offset) ?? here(s), secs: num(x.duration) / 1000, km: num(x.distance) / 1000, kcal: num(x.calorie) || num(x.total_calorie), hr: num(x.mean_heart_rate), src: 'Samsung Health' }); if (w) r.workouts.push(w); }, 'Reading your workouts');
   for (const [k, col, key, how] of [['ox', 'spo2', 'spo2', 'mean'], ['br', 'average', 'br', 'mean'], ['floor', 'floor', 'floors', 'sum'], ['skin', 'temperature', 'skin', 'mean'], ['bp', 'systolic', 'sys', 'mean'], ['bp', 'diastolic', 'dia', 'mean']]) { const by = new Map(); await each(k, ['start_time', 'time_offset', col], x => { const v = num(x[col]), t = local(x.start_time, x.time_offset); if (v > 0 && t) { const o = by.get(dateOf(t)) || [0, 0]; o[0] += v; o[1]++; by.set(dateOf(t), o); } }, 'Reading everything else'); for (const [d, [a, n]] of by) if (okDate(d)) sign(r, d, key, how === 'sum' ? a : a / n); }
   await each('vital', ['day_time', 'total_score', 'shrv_value'], x => { const d = dayName(x.day_time), h = num(x.shrv_value); if (!d) return; sign(r, d, 'sen', num(x.total_score)); if (h > 3 && h < 300) put(r, d, { hrv: Math.round(h) }); }, 'Reading everything else');
+  const FOOD = ['calorie', 'total_fat', 'saturated_fat', 'carbohydrate', 'sugar', 'dietary_fiber', 'protein', 'sodium'], made = x => ({ kcal: num(x.calorie), fat: num(x.total_fat), sat: num(x.saturated_fat), carb: num(x.carbohydrate), sug: num(x.sugar), fib: num(x.dietary_fiber), prot: num(x.protein), na: num(x.sodium) }), sums = [], plate = [], info = new Map();
+  const when = x => { const t = local(x.start_time, x.time_offset), date = t && dateOf(t); return okDate(date) ? { date, hour: new Date(t).getUTCHours(), type: x.meal_type } : null; };
+  await each('meal', ['datauuid', 'start_time', 'time_offset', 'meal_type', 'title', ...FOOD], x => { const w = when(x); if (w) sums.push({ ...w, ...made(x), id: x.datauuid || `${w.date}${w.type}${sums.length}`, title: x.title }); }, 'Reading your food diary');
+  await each('eaten', ['datauuid', 'start_time', 'time_offset', 'meal_type', 'name', 'food_info_id', 'calorie'], x => { const w = when(x); if (w) plate.push({ ...w, id: x.datauuid || `${w.date}${w.type}f${plate.length}`, name: x.name, info: x.food_info_id, kcal: num(x.calorie) }); }, 'Reading your food diary');
+  if (plate.length) await each('foods', ['datauuid', 'name', ...FOOD], x => info.set(x.datauuid, { name: x.name, ...made(x) }), 'Reading your food diary');
+  r.food = diaryOf([samsungMeals(sums, plate, info)]);
   const act = new Map(); await each('kcal', ['day_time', 'active_calorie', 'rest_calorie', 'tef_calorie'], x => { const d = dayName(x.day_time), a = num(x.active_calorie); if (d && a > (act.get(d)?.[0] || 0)) act.set(d, [a, a + (num(x.rest_calorie) || 0) + (num(x.tef_calorie) || 0), num(x.rest_calorie) > 0]); }, 'Reading everything else'); for (const [d, [a, all, rest]] of act) { sign(r, d, 'act', a); if (rest) sign(r, d, 'burn', all); }
   return finish(r);
 }
@@ -188,8 +195,9 @@ const zoned = (t, off) => t + (off ?? here(t)) * MIN, asNight = x => ({ s: zoned
 const byDay = (r, j, l) => { for (const [k, lo, hi] of l) for (const [d, v] of j[k] || []) if (okDate(d) && v > lo && v < hi) put(r, d, { [k]: Math.round(v) }); };
 const outings = (r, j, id, src) => { for (const x of j.ex || []) { const w = session({ ...x, id: id + x.id, kind: kindFrom(x.type), off: x.off ?? here(x.s), src: x.app || src }); if (w && !r.workouts.some(o => o.watch === w.watch && Math.abs(o.start - w.start) < 5 * MIN)) r.workouts.push(w); } };
 /** What Samsung Health gave Ledger directly. With `state`, days that already have a figure from somewhere else keep it, so the two never take turns to overwrite each other. A night without stages gives way to the same night with them. */
+const plates = (j, id, src) => (j.food || []).flatMap(x => { const t = zoned(x.s, x.off), d = dateOf(t), i = okDate(d) && item({ ...x, id: id + x.id, meal: mealFrom(x.meal, new Date(t).getUTCHours()), app: x.app || src }); return i ? [[d, i]] : []; });
 export function readSam(j, state) {
-  const r = bodily(blank('Samsung Health'), { ...j, sls: j.score }); byDay(r, j, [['steps', 0, 2e5]]); r.sleep = (j.sleep || []).map(asNight); outings(r, j, 'm', 'Samsung Health');
+  const r = bodily(blank('Samsung Health'), { ...j, sls: j.score }); byDay(r, j, [['steps', 0, 2e5]]); r.sleep = (j.sleep || []).map(asNight); outings(r, j, 'm', 'Samsung Health'); r.food = diaryOf([plates(j, 'm', 'Samsung Health')]);
   if (state) { finish(r); for (const [d, x] of r.days) { const was = state.days[d] || {}, fuller = x.night?.sg && was.from?.sleep && !was.night?.sg, o = Object.fromEntries(Object.entries(x).filter(([k]) => k === 'sleep' || k === 'night' ? !was.sleep || fuller : !(was[k] > 0))); if (Object.keys(o).length) r.days.set(d, o); else r.days.delete(d); } for (const b of state.bodyweight) r.weights.delete(b.date); r.sleep = []; }
   return finish(r);
 }
@@ -197,7 +205,7 @@ export function readSam(j, state) {
 export function readBridge(j, sam) {
   const r = blank('Health Connect'); r.sleep = (j.sleep || []).map(asNight); byDay(r, j, [['steps', 0, 2e5], ['rhr', 25, 150], ['hrv', 3, 300]]);
   for (const [d, v] of j.weight || []) if (okDate(d) && v > 25 && v < 400) r.weights.set(d, Math.round(v * 100) / 100);
-  outings(r, j, 'h', 'Health Connect'); bodily(r, j);
+  outings(r, j, 'h', 'Health Connect'); bodily(r, j); r.food = diaryOf([plates(j, 'h', 'Health Connect'), ...(sam ? [plates(sam, 'm', 'Samsung Health')] : [])]);
   if (sam) { const s = readSam({ ...sam, sleep: null }); for (const [d, x] of s.days) r.days.set(d, { ...x, ...r.days.get(d) }); for (const [d, v] of s.weights) if (!r.weights.has(d)) r.weights.set(d, v); r.sleep.push(...(sam.sleep || []).map(asNight)); outings(r, sam, 'm', 'Samsung Health'); }
   return finish(r);
 }
@@ -214,15 +222,15 @@ export async function readFiles(chosen, say) {
   const sam = files.some(f => samKind(f.name)), gar = files.some(f => garKind(f.name)), goo = files.some(f => gooKind(f.name));
   if (!sam && !gar && !goo && isTracks(files)) return readTracks(files, say);
   let apple = null, oura = false; if (!sam && !gar && !goo) { for (const f of files) if (!apple && await isApple(f)) apple = f; if (!apple) for (const f of files) if (!oura && await isOura(f)) oura = true; }
-  if (!sam && !gar && !goo && !apple && !oura) throw new Error(files.some(f => /samsung/i.test(f.name)) ? 'Those Samsung files hold nothing Ledger uses. Choose the ones with sleep, sleep_stage, step_daily_trend, heart_rate, weight or exercise in the name.' : 'Ledger did not recognise those files. Choose the files saved by Samsung Health, the zip from Garmin, Google, Apple Health, Oura or Strava, or an activity file ending in gpx, tcx or fit.');
+  if (!sam && !gar && !goo && !apple && !oura) throw new Error(files.some(f => /samsung/i.test(f.name)) ? 'Those Samsung files hold nothing Ledger uses. Choose the ones with sleep, sleep_stage, step_daily_trend, heart_rate, weight, exercise, nutrition or food in the name.' : 'Ledger did not recognise those files. Choose the files saved by Samsung Health, the zip from Garmin, Google, Apple Health, Oura or Strava, or an activity file ending in gpx, tcx or fit.');
   const r = apple ? await readApple(apple, say) : oura ? await readOura(files, say) : sam ? await readSamsung(files, say) : gar ? await readGarmin(files, say) : await readGoogle(files, say); if (!r.from) throw new Error('Those files are the right kind, but there was nothing in them to add.'); return r;
 }
 /* ---------- into the log ---------- */
-export const PARTS = [['nights', 'Sleep', 'nights'], ['steps', 'Steps', 'days'], ['heart', 'Heart rate', 'days'], ['signs', 'Body scan, energy and fitness', 'days'], ['weights', 'Weight', 'days'], ['workouts', 'Runs, rides and swims', 'sessions'], ['walks', 'Walks', 'walks']];
+export const PARTS = [['nights', 'Sleep', 'nights'], ['steps', 'Steps', 'days'], ['heart', 'Heart rate', 'days'], ['signs', 'Body scan, energy and fitness', 'days'], ['weights', 'Weight', 'days'], ['workouts', 'Runs, rides and swims', 'sessions'], ['walks', 'Walks', 'walks'], ['food', 'Food diary', 'days']];
 const HEART = ['rhr', 'nhr', 'hrv'];
 /** What would change. Figures typed in by hand stay as they are unless `over` is set. Nothing is saved here. */
 export function plan(state, r, want, over = false) {
-  const days = [], n = { nights: 0, steps: 0, heart: 0, signs: 0, weights: 0, workouts: 0, walks: 0 }, kept = new Set();
+  const days = [], n = { nights: 0, steps: 0, heart: 0, signs: 0, weights: 0, workouts: 0, walks: 0, food: 0 }, kept = new Set();
   for (const [date, x] of r.days) {
     const was = state.days[date], d = { ...was, date, from: { ...was?.from } }; let hit = false; const set = (key, vals) => { for (const [k, v] of Object.entries(vals)) if (v == null) delete d[k]; else d[k] = v; d.from[key] = r.src; hit = true; };
     if (want.nights && x.sleep) { if (was?.sleep && !was.from?.sleep && !over) kept.add(date); else { if (was?.sleep !== x.sleep || JSON.stringify(was?.night) !== JSON.stringify(x.night)) n.nights++; set('sleep', { sleep: x.sleep, night: x.night || null }); } }
@@ -240,11 +248,12 @@ export function plan(state, r, want, over = false) {
   // A route or a heart rate trace joins the workout already there, whoever recorded it. Nothing else about that workout changes.
   const more = [], left = r.workouts.filter(w => { if (!w.track && !w.pulse) return true; const o = state.workouts.find(o => o.start && o.entries.length === 1 && o.entries[0].ex === w.entries[0].ex && Math.abs(o.start - w.start) < 5 * MIN && !more.some(m => m.id === o.id)); if (!o) return true; const add = { ...(w.track && !o.track && { track: w.track }), ...(w.pulse && !o.pulse && { pulse: w.pulse }) }; if (Object.keys(add).length && want[w.watch === 'walk' ? 'walks' : 'workouts']) more.push({ ...o, ...add }); return false; });
   const workouts = left.filter(w => want[w.watch === 'walk' ? 'walks' : 'workouts'] && !ids.has(w.id) && !clash(w) && !same(w)); workouts.push(...more); for (const w of workouts) n[w.watch === 'walk' || w.entries[0].ex === 'walking' ? 'walks' : 'workouts']++;
-  return { days, bodyweight: n.weights ? bodyweight : null, workouts, n, kept: kept.size, total: Object.values(n).reduce((a, b) => a + b, 0) };
+  const ate = want.food && r.food?.size ? planFood(state.diary || {}, r.food) : { diary: [], n: 0 }; n.food = ate.n;
+  return { diary: ate.diary, days, bodyweight: n.weights ? bodyweight : null, workouts, n, kept: kept.size, total: Object.values(n).reduce((a, b) => a + b, 0) };
 }
 /** The same log with everything a watch added taken out. */
 export function without(state) {
   const days = [], gone = []; for (const d of Object.values(state.days)) if (d.from && Object.keys(d.from).length) { const { from, ...x } = d; if (from.sleep) { delete x.sleep; delete x.night; } if (from.steps) delete x.steps; if (from.heart) HEART.forEach(k => delete x[k]); if (from.signs) SIGN.forEach(k => { if (!x.own?.includes(k)) delete x[k]; }); if (Object.keys(x).length > 1) days.push(x); else gone.push(d.date); }
-  return { days, gone, workouts: state.workouts.filter(w => ((w.pulse && !w.pulse.live) || w.track) && !String(w.id).startsWith('wt-')).map(({ track, pulse, ...w }) => ({ ...w, ...(pulse?.live && { pulse }), ...(track?.live && { track }) })), bodyweight: state.bodyweight.filter(b => !b.src), drop: state.workouts.filter(w => String(w.id).startsWith('wt-')).map(w => w.id) };
+  return { diary: ownFood(state.diary || {}), days, gone, workouts: state.workouts.filter(w => ((w.pulse && !w.pulse.live) || w.track) && !String(w.id).startsWith('wt-')).map(({ track, pulse, ...w }) => ({ ...w, ...(pulse?.live && { pulse }), ...(track?.live && { track }) })), bodyweight: state.bodyweight.filter(b => !b.src), drop: state.workouts.filter(w => String(w.id).startsWith('wt-')).map(w => w.id) };
 }
 

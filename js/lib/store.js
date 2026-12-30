@@ -206,14 +206,16 @@ export function saveMeasures(l) { S.measures = l.sort((a, b) => a.date < b.date 
 
 /** Saves what a watch recorded, all or nothing. Gives back a way to undo it. */
 export async function applyWatch(p) {
+  const ate = p.diary || [], before = ate.map(d => S.diary[d.date] || { date: d.date, items: [] });
+  const plates = async l => { if (!l.length) return; await write(s => l.forEach(d => d.items.length ? s('diary').put(clone(d)) : s('diary').delete(d.date))); l.forEach(d => { if (d.items.length) S.diary[d.date] = d; else delete S.diary[d.date]; }); emit(true); };
   const was = p.days.map(d => S.days[d.date] || d.date), kg = S.bodyweight, ids = new Set(p.workouts.map(w => w.id)), old = S.workouts.filter(w => ids.has(w.id));
   const save = async (days, gone, bw, add, drop) => { await write(s => { days.forEach(d => s('days').put(clone(d))); gone.forEach(d => s('days').delete(d)); add.forEach(w => s('workouts').put(clone(w))); drop.forEach(id => s('workouts').delete(id)); if (bw) s('kv').put(clone(bw), 'bodyweight'); }); days.forEach(d => S.days[d.date] = d); gone.forEach(d => delete S.days[d]); if (bw) S.bodyweight = bw; const off = new Set(drop); const back = new Set(add.map(w => w.id)); S.workouts = [...S.workouts.filter(w => !off.has(w.id) && !back.has(w.id)), ...add]; sortW(); emit(true); };
-  await save(p.days, p.gone || [], p.bodyweight, p.workouts, p.drop || []);
-  return () => save(was.filter(d => typeof d === 'object'), was.filter(d => typeof d === 'string'), p.bodyweight && kg, old, [...ids].filter(id => !old.some(w => w.id === id)));
+  await save(p.days, p.gone || [], p.bodyweight, p.workouts, p.drop || []); await plates(ate);
+  return async () => { await plates(before); await save(was.filter(d => typeof d === 'object'), was.filter(d => typeof d === 'string'), p.bodyweight && kg, old, [...ids].filter(id => !old.some(w => w.id === id))); };
 }
 /* Days: what was eaten, and how the day went */
 export const eaten = date => S.diary[date]?.items || [];
 export function setEaten(date, items) { const d = { ...S.diary[date], date, items }; if (items.length) S.diary[date] = d; else delete S.diary[date]; emit(); return bg(write(s => items.length ? s('diary').put(clone(d)) : s('diary').delete(date))); }
-export const logFood = (date, ...items) => setEaten(date, [...eaten(date), ...items.map(i => ({ id: uid(), ...i }))]);
+export const logFood = (date, ...items) => setEaten(date, [...eaten(date), ...items.map(({ from, ...i }) => ({ id: uid(), ...i }))]);
 export const dayLog = date => S.days[date] || { date };
 export function setDay(date, o) { const d = { ...dayLog(date), ...o, date }; for (const k in d) if (d[k] == null || d[k] === '') delete d[k]; S.days[date] = d; emit(); return bg(write(s => s('days').put(clone(d)))); }

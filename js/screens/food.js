@@ -40,11 +40,17 @@ function Again({ date, m }) {
   for (let i = 1; i <= 7; i++) { const d = addDays(date, -i), l = eaten(d).filter(x => x.meal === m); if (l.length) return html`<div class="again"><span class="grow"><small>${i === 1 ? date === today() ? 'Yesterday' : 'The day before' : fWeekday(d)}</small><span>${l.map(x => x.f.name).join(', ')}</span></span><button class="btn sm" aria-label=${`Have the same ${mealName(m).toLowerCase()} again`} onClick=${() => { const was = eaten(date); logFood(date, ...clone(l).map(({ id, ...x }) => x)); toast(`${mealName(m)} added`, { action: 'Undo', run: () => setEaten(date, was) }); }}>Same again</button></div>`; }
   return null;
 }
+/** Any day in the diary, without stepping there one at a time. */
+function GoTo({ date, to }) {
+  const ds = Object.keys(S.diary).sort(), ys = [...new Set(ds.map(d => d.slice(0, 4)))].reverse(), [v, setV] = useState(date), open = d => closeSheet(() => to(d));
+  return html`<form class="pad" onSubmit=${e => { e.preventDefault(); if (/^\d{4}-\d\d-\d\d$/.test(v) && v <= addDays(today(), 7)) open(v); else toast('Choose a date up to a week from now.'); }}><h2>Go to a date</h2><label class="field"><span>Date</span><input type="date" value=${v} max=${addDays(today(), 7)} onInput=${e => setV(e.target.value)} /></label><button class="btn primary">Open this day</button>
+    ${ys.length > 0 && html`<p class="mut mt">Or the last day logged in each year</p><div class="jump flush">${ys.map(y => html`<button type="button" key=${y} onClick=${() => open(ds.filter(d => d.startsWith(y)).at(-1))}>${y}</button>`)}</div>`}</form>`;
+}
 export function Food({ date = today(), scan }) {
   useStore(); const now = today(), items = eaten(date), t = targetFor(date), d = daysBetween(now, date), name = d === 0 ? 'Today' : d === -1 ? 'Yesterday' : d === 1 ? 'Tomorrow' : fLong(date);
   const to = x => location.replace('#/food' + (x === now ? '' : '/' + x)), [book, setBook] = useState(null), plan = S.eat?.days?.[daysBetween(S.eat.start, date)];
   useEffect(() => { if (scan) { location.replace('#/food'); setTimeout(() => openScanner({ date, meal: mealNow() }), 80); } warm(); if (S.eat?.days) recipeBook().then(setBook, () => {}); }, []);
-  return html`<main><header class="head daynav"><button class="iconbtn" aria-label="Day before" onClick=${() => to(addDays(date, -1))}><${Icon} n="back" /></button><div class="head-t"><h1>${name}</h1>${Math.abs(d) < 2 && html`<p>${fLong(date)}</p>`}</div><button class="iconbtn" aria-label="Day after" disabled=${d >= 7} onClick=${() => to(addDays(date, 1))}><${Icon} n="next" /></button></header><${FoodTabs} at="food" />
+  return html`<main><header class="head daynav"><button class="iconbtn" aria-label="Day before" onClick=${() => to(addDays(date, -1))}><${Icon} n="back" /></button><button class="head-t dayb" aria-label=${`${name}. Go to another date`} onClick=${() => openSheet(() => html`<${GoTo} date=${date} to=${to} />`, { label: 'Go to a date' })}><h1>${name}</h1><p>${Math.abs(d) < 2 ? fLong(date) : date.slice(0, 4)} <${Icon} n="down" s="16" /></p></button><button class="iconbtn" aria-label="Day after" disabled=${d >= 7} onClick=${() => to(addDays(date, 1))}><${Icon} n="next" /></button></header><${FoodTabs} at="food" />
     <${Week} date=${date} />
     <button class="balb" aria-label="See everything for this day" onClick=${() => openSheet(() => html`<${DaySheet} date=${date} />`, { label: 'Nutrition for the day' })}><${Balance} items=${items} date=${date} /></button>
     ${!t && html`<div class="banner"><span>Set your daily targets to see what is left.</span><button onClick=${() => go('targets')}>Set targets</button></div>`}

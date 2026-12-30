@@ -58,13 +58,13 @@ class Health(private val context: Context) {
     companion object {
         private val TYPES: List<KClass<out Record>> = listOf(SleepSessionRecord::class, StepsRecord::class, HeartRateRecord::class, RestingHeartRateRecord::class, HeartRateVariabilityRmssdRecord::class, WeightRecord::class, ExerciseSessionRecord::class, DistanceRecord::class,
             ActiveCaloriesBurnedRecord::class, TotalCaloriesBurnedRecord::class, FloorsClimbedRecord::class, OxygenSaturationRecord::class, RespiratoryRateRecord::class, Vo2MaxRecord::class, BodyFatRecord::class,
-            LeanBodyMassRecord::class, BodyWaterMassRecord::class, BoneMassRecord::class, BasalMetabolicRateRecord::class)
+            LeanBodyMassRecord::class, BodyWaterMassRecord::class, BoneMassRecord::class, BasalMetabolicRateRecord::class, NutritionRecord::class)
         val READS = TYPES.map { HealthPermission.getReadPermission(it) }.toSet()
         /** What each switch on the page may add. */
         private val GIVES: Map<String, List<KClass<out Record>>> = mapOf("workouts" to listOf(ExerciseSessionRecord::class, DistanceRecord::class), "weight" to listOf(WeightRecord::class), "water" to listOf(HydrationRecord::class), "food" to listOf(NutritionRecord::class))
         fun gives(kind: String) = GIVES[kind].orEmpty().map { HealthPermission.getWritePermission(it) }.toSet()
         /** What the sources list names each kind. Heart rate is read a page at a time, newest first. */
-        private val NAMES: Map<String, KClass<out Record>> = mapOf("Sleep" to SleepSessionRecord::class, "Steps" to StepsRecord::class, "Heart rate" to HeartRateRecord::class, "Resting heart rate" to RestingHeartRateRecord::class, "Heart rate variability" to HeartRateVariabilityRmssdRecord::class, "Workouts" to ExerciseSessionRecord::class, "Weight" to WeightRecord::class, "Body fat" to BodyFatRecord::class, "Lean mass" to LeanBodyMassRecord::class, "Body water" to BodyWaterMassRecord::class, "Bone mass" to BoneMassRecord::class, "Resting energy" to BasalMetabolicRateRecord::class, "Energy burned" to TotalCaloriesBurnedRecord::class, "Active energy" to ActiveCaloriesBurnedRecord::class, "Floors" to FloorsClimbedRecord::class, "Blood oxygen" to OxygenSaturationRecord::class, "Breathing rate" to RespiratoryRateRecord::class, "VO2 max" to Vo2MaxRecord::class)
+        private val NAMES: Map<String, KClass<out Record>> = mapOf("Sleep" to SleepSessionRecord::class, "Steps" to StepsRecord::class, "Heart rate" to HeartRateRecord::class, "Resting heart rate" to RestingHeartRateRecord::class, "Heart rate variability" to HeartRateVariabilityRmssdRecord::class, "Workouts" to ExerciseSessionRecord::class, "Weight" to WeightRecord::class, "Body fat" to BodyFatRecord::class, "Lean mass" to LeanBodyMassRecord::class, "Body water" to BodyWaterMassRecord::class, "Bone mass" to BoneMassRecord::class, "Resting energy" to BasalMetabolicRateRecord::class, "Energy burned" to TotalCaloriesBurnedRecord::class, "Active energy" to ActiveCaloriesBurnedRecord::class, "Floors" to FloorsClimbedRecord::class, "Blood oxygen" to OxygenSaturationRecord::class, "Breathing rate" to RespiratoryRateRecord::class, "VO2 max" to Vo2MaxRecord::class, "Food" to NutritionRecord::class)
         /** Apps the page can open, by the name it uses for them. */
         val APPS = mapOf("samsung" to "com.sec.android.app.shealth", "garmin" to "com.garmin.android.apps.connectmobile", "google" to "com.fitbit.FitbitMobile", "oura" to "com.ouraring.oura", "fit" to "com.google.android.apps.fitness", "strava" to "com.strava", "polar" to "fi.polar.polarflow")
     }
@@ -132,6 +132,12 @@ class Health(private val context: Context) {
         out.put("weight", list(all(WeightRecord::class, may, a, b).filter { !it.ours }) { arr(day(it.time, it.zoneOffset), it.weight.inKilograms) })
         out.put("comp", comp(may, a, b))
 
+        out.put("food", list(all(NutritionRecord::class, may, a, b).filter { !it.ours && it.energy != null }) { n -> JSONObject().apply {
+            put("id", n.metadata.id); put("s", n.startTime.toEpochMilli()); put("off", mins(n.startZoneOffset, n.startTime)); put("name", n.name.orEmpty()); put("app", app(n.metadata.dataOrigin.packageName)); put("kcal", n.energy!!.inKilocalories)
+            put("meal", when (n.mealType) { MealType.MEAL_TYPE_BREAKFAST -> "breakfast"; MealType.MEAL_TYPE_LUNCH -> "lunch"; MealType.MEAL_TYPE_DINNER -> "dinner"; MealType.MEAL_TYPE_SNACK -> "snack"; else -> "" })
+            for ((k, v) in listOf("fat" to n.totalFat, "sat" to n.saturatedFat, "carb" to n.totalCarbohydrate, "sug" to n.sugar, "fib" to n.dietaryFiber, "prot" to n.protein)) v?.let { put(k, it.inGrams) }
+            n.sodium?.let { put("na", it.inMilligrams) }
+        } })
         val ex = JSONArray()
         for (x in all(ExerciseSessionRecord::class, may, a, b)) if (!x.ours) ex.put(JSONObject().apply {
             put("id", x.metadata.id); put("type", kind(x.exerciseType)); put("s", x.startTime.toEpochMilli()); put("e", x.endTime.toEpochMilli()); put("off", mins(x.startZoneOffset, x.startTime))

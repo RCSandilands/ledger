@@ -678,3 +678,5 @@ main:is(.day-now, .day-list, .day-tiles) .linkcard.lead { background: var(--s1);
 .menu-s { margin-top: 20px; } .menu-all { margin-top: 10px; } .fold-c > .menuh { padding: 0 var(--side); margin-top: 12px; } .fold-c > .menug { padding: 0 var(--side); } .pins { padding-top: 14px; } .pins .note { margin: 10px 0 0; }
 /* Nights by year */
 .cov { display: grid; gap: 10px; } .cov > div { display: grid; grid-template-columns: 3.2em 1fr auto; align-items: center; gap: 12px; } .cov b { font-variant-numeric: tabular-nums; } .cov i { display: block; height: 10px; border-radius: 5px; background: var(--s2); overflow: hidden; } .cov i span { display: block; height: 100%; border-radius: 5px; background: var(--c); } .cov small { color: var(--mut); font-variant-numeric: tabular-nums; min-width: 5.6em; text-align: right; }
+
+.daynav .dayb { text-align: center; background: none; min-height: 48px; color: inherit; } .dayb p { display: inline-flex; align-items: center; gap: 4px; justify-content: center; } .jump.flush { padding: 8px 0 0; } .sheet .jump button { background: var(--s2); }

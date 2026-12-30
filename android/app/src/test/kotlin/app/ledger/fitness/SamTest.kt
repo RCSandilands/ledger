@@ -50,6 +50,10 @@ class SamTest {
         assertEquals(60, n.getInt("off")); assertEquals(82.0, n.getDouble("score"), 0.0); assertEquals(2, n.getJSONArray("st").length()); assertEquals("only readings inside the night", 52.0, n.getDouble("hr"), 0.0)
         assertFalse(s.getJSONObject(1).has("hr")); assertEquals(0, s.getJSONObject(1).getJSONArray("st").length())
     }
+    @Test fun meals() {
+        val l = h("food", "2018-03-04T12:30:00Z", "2018-03-04T12:30:00Z", "kcal" to 420.0, "prot" to 31.0).apply { id = "n1"; type = "lunch"; name = "Chicken wrap" }
+        val x = Sam.days(listOf(l)).getJSONArray("food").getJSONObject(0); assertEquals("Chicken wrap", x.getString("name")); assertEquals("lunch", x.getString("meal")); assertEquals(420.0, x.getDouble("kcal"), 0.0); assertFalse(x.has("fat")); assertFalse(Sam.days(emptyList()).has("food"))
+    }
     @Test fun totalsAndWorkouts() {
         val d = LocalDate.parse("2018-03-04"); val run = h("ex", "2018-03-04T08:00:00Z", "2018-03-04T08:30:00Z", "secs" to 1800.0, "m" to 5000.0, "hr" to 150.0, "vo2" to 44.0).apply { id = "u"; type = "running" }
         val j = Sam.days(listOf(run), totals = mapOf("steps" to listOf(d to 9000.0, d.plusDays(1) to 0.0), "floors" to emptyList()))
