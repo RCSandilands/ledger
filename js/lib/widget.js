@@ -9,7 +9,8 @@ import { DAILY, byId, ticked } from './challenges.js';
 import * as R from './ready.js';
 import { doses, bedtime } from './caffeine.js';
 import { progress } from './plan.js';
-import { shopping } from './eat.js';
+import { whenIs } from './slots.js';
+import { shopping, ahead } from './eat.js';
 import { weekSpend, pounds } from './cost.js';
 import { facing } from './guide.js';
 import { topRate } from './health.js';
@@ -31,7 +32,7 @@ export function widgets(S, now, o) {
   const p = S.profile, f = S.days[now] || {}, eaten = S.diary[now]?.items || [], n = totals(eaten), t = o.target, kgs = readings(S, 'kg'), kg = kgs.at(-1), fat = readings(S, 'fat'), smm = readings(S, 'smm');
   const plan = [...weekOf(S, now, now, o.title), ...weekOf(S, addDays(now, 7), now, o.title)], days = plan.map(d => {
     const x = d.due[0], done = d.done[0], y = d.date === now ? done || x : x; const kind = d.date === now && done ? 'done' : !x ? 'rest' : ['run', 'bike', 'drop', 'flag'].includes(x.icon) ? 'run' : x.icon === 'play' ? 'class' : 'train';
-    return { date: d.date, top: kind === 'done' ? 'Done today' : 'Today', big: y ? y.name : 'Rest day', sub: x && kind !== 'done' ? `About ${x.mins} minutes${d.due.length > 1 ? `, and ${d.due.length - 1} more` : ''}` : '', kind };
+    return { date: d.date, top: kind === 'done' ? 'Done today' : 'Today', big: y ? y.name : 'Rest day', sub: x && kind !== 'done' ? `${x.slot ? `${whenIs(now, x.slot, now)}, about` : 'About'} ${x.mins} minutes${d.due.length > 1 ? `, and ${d.due.length - 1} more` : ''}` : '', kind };
   });
   const from = weekStart(now), on = Array.from({ length: 7 }, (_, i) => S.workouts.some(w => w.date === addDays(from, i)) ? 1 : 0), goal = S.plans.filter(x => x.on).reduce((a, x) => a + (x.kind === 'event' ? 0 : x.days?.length || 0), 0), st = f.night?.st, first = S.workouts.at(-1)?.date;
   const r = R.ready(S.days, R.loads(S.workouts), now, first), run = p.challenge && byId(p.challenge.id) && now >= p.challenge.start ? p.challenge : null, scan = fat.at(-1) || smm.at(-1), d = moved(kgs), at = scan && S.days[scan.date];
@@ -66,7 +67,7 @@ export function more(S, now, o) {
   if (b?.goal > 0) { const w = weekSpend(b, now); out.budget = { spent: w.spent, goal: w.goal, left: w.left, word: w.left >= 0 ? `${pounds(w.left)} left` : `${pounds(-w.left)} over`, days: w.days }; }
   if (B && e?.days) { const at = Math.round((Date.parse(now) - Date.parse(e.start)) / 864e5), l = (e.days[at] || []).filter(x => B.map.has(x.r)), had = S.diary[now]?.items || []; if (l.length) out.meals = l.map(x => { const r = B.map.get(x.r); return { slot: x.slot, slotName: x.slot === 's' ? 'Snack' : mealName(x.slot), name: r.name, ...(S.profile.showEnergy !== false && { kcal: Math.round(r.n[0] * x.x) }), mins: r.mins, link: `recipe/${r.id}`, done: had.some(q => q.f.rid === r.id && q.meal === x.slot) }; }); }
   if (e && (e.extra?.length || B && (e.days || e.picks?.length))) {
-    const people = e.opts?.people || 1, picks = (e.picks || []).filter(x => B?.map.has(x.r)), l = [...(e.extra || []).map(x => ({ k: '+' + x, name: x, amount: '' })), ...(B ? shopping([...(e.days || []), picks.map(x => ({ r: x.r, x: x.x / people }))], B.recipes, B.ing, B.aisles, { people }).groups.flatMap(q => q.rows) : [])].map(x => ({ k: x.k, name: x.name, amount: x.amount, got: !!e.ticks?.[x.k] }));
+    const people = e.opts?.people || 1, picks = (e.picks || []).filter(x => B?.map.has(x.r)), l = [...(e.extra || []).map(x => ({ k: '+' + x, name: x, amount: '' })), ...(B ? shopping([...ahead(e, now), picks.map(x => ({ r: x.r, x: x.x / people }))], B.recipes, B.ing, B.aisles, { people }).groups.flatMap(q => q.rows) : [])].map(x => ({ k: x.k, name: x.name, amount: x.amount, got: !!e.ticks?.[x.k] }));
     if (l.length) out.shop = { n: l.length, got: l.filter(x => x.got).length, items: l.sort((a, z) => a.got - z.got).slice(0, 14) };
   }
   // For recording on the watch: what heart rate zones are worked out from, and today's run in parts if one is planned.

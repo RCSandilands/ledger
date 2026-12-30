@@ -3,6 +3,7 @@ import { html, useState, useStore, Head, Sec, Seg, Icon, go, goBack, toast, Empt
 import { S, ex, exMap, index, savePlan, activePlan, activeRun, clone } from '../lib/store.js';
 import { today, addDays, daysBetween, fDayMonth, fLong } from '../lib/dates.js';
 import { kg, many } from '../lib/stats.js';
+import { hours } from '../lib/well.js';
 import { progress } from '../lib/plan.js';
 import * as W from '../lib/weekly.js';
 import * as L from '../lib/life.js';
@@ -21,7 +22,7 @@ export function Coach() {
   const put = q => savePlan(q), cur = () => S.plans.find(x => x.id === p.id), yes = i => { put(W.accept(cur(), i, exMap(), now)); say({ ...said, [i.id]: 'yes' }); }, no = i => { put(W.pass(cur(), i, now)); say({ ...said, [i.id]: 'no' }); };
   const done = () => { const q = clone(cur()); q.coach = { ...q.coach, seen: now }; put(q); goBack('train'); }, last = p.changes?.at(-1), f = r.facts, left = r.ideas.filter(i => !said[i.id]).length;
   return html`<main><${Head} back="train" title="Your week in training" sub=${p.name} />
-    <div class="tiles wfacts"><div><b class="num">${f.n} of ${f.want}</b><small>planned sessions in the last 7 days</small></div>${f.sleep ? html`<div><b class="num">${kg(Math.round(f.sleep * 10) / 10)} h</b><small>sleep a night${f.usual ? `, usually ${kg(Math.round(f.usual * 10) / 10)}` : ''}</small></div>` : html`<div><b class="num">${progress(p, S.workouts).count}</b><small>sessions of this plan done so far</small></div>`}</div>
+    <div class="tiles wfacts"><div><b class="num">${f.n} of ${f.want}</b><small>planned sessions in the last 7 days</small></div>${f.sleep ? html`<div><b class="num">${hours(f.sleep)}</b><small>sleep a night${f.usual ? `, usually ${hours(f.usual)}` : ''}</small></div>` : html`<div><b class="num">${progress(p, S.workouts).count}</b><small>sessions of this plan done so far</small></div>`}</div>
     ${r.wins.length > 0 && html`<${Sec} title="Going up">${r.wins.map(w => html`<button class="qrow" key=${w.x} onClick=${() => go('exercise/' + encodeURIComponent(w.x))}><${Thumb} x=${ex(w.x)} s="60" /><span class="grow"><b>${ex(w.x).name}</b><small>Your estimated max is up ${kg(Math.max(.5, Math.round(w.by * 2) / 2))} kg in six weeks</small></span><${Icon} n="next" s="18" /></button>`)}</${Sec}>`}
     <${Sec} title=${r.ideas.length ? 'Worth changing' : 'Nothing to change'}>${r.ideas.length ? r.ideas.map(i => html`<section class=${'card cidea' + (said[i.id] ? ' said' : '')} key=${i.id}><div class="idea-t">${(i.to || i.ex) && html`<${Thumb} x=${ex(i.to || i.ex)} s="60" />`}<h3>${i.title}</h3></div><p class="mut">${i.why}</p>${said[i.id] ? html`<p class="said-l" role="status"><${Icon} n=${said[i.id] === 'yes' ? 'check' : 'x'} s="18" />${said[i.id] === 'yes' ? 'Changed in your plan' : 'Left as it is'}</p>` : html`<div class="two-a"><button class="btn primary" onClick=${() => yes(i)}>Change it</button><button class="btn" onClick=${() => no(i)}>Not now</button></div>`}</section>`)
       : html`<p class="note pad-x">${r.ok ? 'Your plan fits what you are doing. Weights go up by themselves as you hit your reps, so keep turning up.' : 'Do a couple of sessions first. Then there is something to go on.'}</p>`}</${Sec}>

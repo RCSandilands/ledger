@@ -18,7 +18,7 @@ export function parts(days, load, date, first) {
   part('br', 'Breathing rate', 'a minute', d.br, before(days, date, 'br'), 1, 'high');
   // This week against the four before it. Someone new, or back from a break, has nothing fair to compare with.
   const y = addDays(date, -1), week = sum(load, y, 7), usual = sum(load, addDays(y, -7), 28) / 4;
-  if (first && first <= addDays(date, -35) && usual >= 40) { const w = usual * .35; out.push({ k: 'load', name: 'Training this week', unit: 'min', v: week, usual, lo: usual - w, hi: usual + w, bad: week > usual * 1.9 ? 2 : week > usual * 1.5 ? 1 : 0, good: false }); }
+  if (first && first <= addDays(date, -35) && usual >= 40) { const w = usual * .35; out.push({ k: 'load', name: 'Training up to yesterday', unit: 'min', v: week, usual, lo: usual - w, hi: usual + w, bad: week > usual * 1.9 ? 2 : week > usual * 1.5 ? 1 : 0, good: false }); }
   return out;
 }
 export const SAYS = { go: ['Good to go', 'Nothing stands out from your usual.'], mid: ['Go by feel', 'One thing is off your usual. Warm up, then decide.'], easy: ['Take it easier', 'More than one sign points to a lighter day.'], rest: ['Not enough yet', ''] };

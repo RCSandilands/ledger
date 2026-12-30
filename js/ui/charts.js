@@ -41,16 +41,17 @@ export function LineChart({ points: raw, unit = '', height = 210, best, goal, la
     </svg></div>`;
 }
 /** rows: [{key, label, v, tip}] */
-export function Bars({ rows, height = 150, avg, avgLabel, label, unit = '' }) {
-  const [ref, W] = useWidth(), [at, setAt] = useState(null), L = Math.max(avg || 0, ...rows.map(r => r.v)) >= 1000 ? 44 : 30, T = 14, B = 22, H = height, slot = (W - L - 4) / rows.length, bw = Math.max(2, Math.min(24, slot - 2));
+/** say: how to put a value into words, where a number and a unit are not enough. col: the colour of what is measured. */
+export function Bars({ rows, height = 150, avg, avgLabel, label, unit = '', col, say = v => `${Math.round(v * 10) / 10}${unit}` }) {
+  const [ref, W] = useWidth(), [at, setAt] = useState(null), L = Math.max(avg || 0, ...rows.map(r => r.v)) >= 1000 ? 44 : 30, T = avg > 0 ? 28 : 14, B = 22, H = height, slot = (W - L - 4) / rows.length, bw = Math.max(2, Math.min(24, slot - 2));
   const ticks = niceTicks(0, Math.max(avg || 0, ...rows.map(r => r.v), 1), 3), hi = ticks.at(-1), Y = v => T + (hi - v) / hi * (H - T - B), sel = rows[at], grow = useMorph(rows.map(r => Math.round(r.v / hi * 1e4) / 1e4));
   const pick = e => { const r = ref.current.getBoundingClientRect(), i = Math.floor((e.clientX - r.left - L) / slot); setAt(i >= 0 && i < rows.length ? i : null); };
-  return html`<div class="chart" ref=${ref}><div class="readout">${sel ? html`<b>${Math.round(sel.v * 10) / 10}${unit}</b> ${sel.label}${sel.tip ? html`<span> ${sel.tip}</span>` : ''}` : html`<span>${label}</span>`}</div>
-    <svg width=${W} height=${H} tabindex="0" role="img" aria-label=${`${label}. ${rows.length} bars, latest ${Math.round(rows.at(-1).v * 10) / 10}${unit}${avg ? `, average ${Math.round(avg * 10) / 10}` : ''}.`} onPointerDown=${pick} onPointerMove=${e => (e.pointerType === 'mouse' || e.buttons) && pick(e)} onPointerLeave=${() => setAt(null)} onBlur=${() => setAt(null)}
+  return html`<div class="chart" ref=${ref}><div class="readout">${sel ? html`<b>${say(sel.v)}</b> ${sel.label}${sel.tip ? html`<span> ${sel.tip}</span>` : ''}` : html`<span>${label}</span>`}</div>
+    <svg width=${W} height=${H} tabindex="0" role="img" aria-label=${`${label}. ${rows.length} bars, latest ${say(rows.at(-1).v)}${avg ? `, ${avgLabel || `average ${say(avg)}`}` : ''}.`} onPointerDown=${pick} onPointerMove=${e => (e.pointerType === 'mouse' || e.buttons) && pick(e)} onPointerLeave=${() => setAt(null)} onBlur=${() => setAt(null)}
       onKeyDown=${e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); setAt(a => Math.max(0, Math.min(rows.length - 1, (a ?? rows.length) + d))); } }}>
       ${ticks.map(t => html`<g><line class="grid" x1=${L} x2=${W} y1=${Y(t)} y2=${Y(t)} /><text class="tick" x=${L - 6} y=${Y(t) + 4} text-anchor="end">${compact(t)}</text></g>`)}
-      ${rows.map((r, i) => { const x = L + i * slot + (slot - bw) / 2, y = Y(grow[i] * hi), h = H - B - y, k = Math.min(4, bw / 2, h); return r.v > 0 && html`<path class=${'bar' + (at === i ? ' on' : '')} d=${`M${x} ${H - B}v${-(h - k)}q0 ${-k} ${k} ${-k}h${bw - 2 * k}q${k} 0 ${k} ${k}v${h - k}z`} />`; })}
-      ${avg > 0 && html`<g><line class="ref" x1=${L} x2=${W} y1=${Y(avg)} y2=${Y(avg)} /><text class="lab halo" x=${W} y=${Y(avg) - 5} text-anchor="end">${avgLabel}</text></g>`}
+      ${rows.map((r, i) => { const x = L + i * slot + (slot - bw) / 2, y = Y(grow[i] * hi), h = H - B - y, k = Math.min(4, bw / 2, h); return r.v > 0 && html`<path class=${'bar' + (at === i ? ' on' : '')} style=${col ? `fill:${col}` : ''} d=${`M${x} ${H - B}v${-(h - k)}q0 ${-k} ${k} ${-k}h${bw - 2 * k}q${k} 0 ${k} ${k}v${h - k}z`} />`; })}
+      ${avg > 0 && html`<g><line class="ref" x1=${L} x2=${W} y1=${Y(avg)} y2=${Y(avg)} /><line class="ref" x1=${L} x2=${L + 22} y1="9" y2="9" /><text class="lab" x=${L + 29} y="14">${avgLabel}</text></g>`}
       <text class="tick" x=${L} y=${H - 5}>${rows[0].x}</text><text class="tick" x=${W} y=${H - 5} text-anchor="end">${rows.at(-1).x}</text></svg></div>`;
 }
 /** One year of days, week per column. counts: Map(date -> sets) */
@@ -77,9 +78,9 @@ export function PlateDiagram({ plates, bar }) {
     ${items.map(i => html`<rect x=${i.x} y=${41 - i.h / 2} width=${i.w} height=${i.h} rx="2.5" fill=${i.c} stroke="#101A17" />`)}</svg>`;
 }
 /** A small line or row of bars with no axes, for beside a figure that says the number. */
-export function Spark({ v, bars, on, w = 120, h = 40 }) {
+export function Spark({ v, bars, on, col, w = 120, h = 40 }) {
   const l = bars || v, hi = Math.max(...l, 1e-9), lo = bars ? 0 : Math.min(...l), n = l.length;
-  if (bars) { const s = w / n, b = Math.min(24, Math.max(1, s - (s > 6 ? 3 : .6))); return html`<svg class="spark" width=${w} height=${h} aria-hidden="true">${l.map((x, i) => { const t = Math.max(2, x / hi * h); return html`<rect x=${i * s + (s - b) / 2} y=${h - t} width=${b} height=${t} rx=${Math.min(3, b / 2)} class=${i === on ? 'bar' : 'bar dim'} />`; })}</svg>`; }
+  if (bars) { const s = w / n, b = Math.min(24, Math.max(1, s - (s > 6 ? 3 : .6))); return html`<svg class="spark" width=${w} height=${h} aria-hidden="true">${l.map((x, i) => { const t = Math.max(2, x / hi * h); return html`<rect x=${i * s + (s - b) / 2} y=${h - t} width=${b} height=${t} rx=${Math.min(3, b / 2)} class=${i === on ? 'bar' : 'bar dim'} style=${col ? `fill:${col};opacity:1` : ''} />`; })}</svg>`; }
   if (n < 2) return null; const X = i => 5 + i / (n - 1) * (w - 10), Y = x => h - 5 - (hi === lo ? .5 : (x - lo) / (hi - lo)) * (h - 10);
   return html`<svg class="spark" width=${w} height=${h} aria-hidden="true"><path class="ln" d=${l.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(x).toFixed(1)}`).join('')} /><circle class="dot" cx=${X(n - 1)} cy=${Y(l.at(-1))} r="4" /></svg>`;
 }

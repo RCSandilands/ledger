@@ -6,6 +6,7 @@ import { today, addDays, fDayMonth, fWeekday, daysBetween } from '../lib/dates.j
 import { N, MEALS, eUnit, KJ, g1 } from '../lib/food.js';
 import { foodDays, sources, pattern, CAUSES, EFFECTS } from '../lib/insights.js';
 import { MOODS, hours } from '../lib/well.js';
+import { COL, MACRO, AREA } from '../ui/viz.js';
 import { tonnes } from '../lib/stats.js';
 import { Bars, Meter } from '../ui/charts.js';
 import { plural } from './plan.js';
@@ -20,7 +21,7 @@ export function Trends() {
     ${!seen.length ? html`<${Empty} title="Nothing logged in this period" body="Log what you eat for a few days and the patterns show up here." action="Open the food diary" run=${() => go('food')} />` : html`
     <${Chips} label="Nutrient" value=${k} onChange=${setK} options=${M.map(x => [x[0], x[1]])} />
     <div class="pad-x"><div class="big2"><div><b>${f(avg)}<small>${m[2]}</small></b><span>a day, over ${plural(seen.length, 'logged day')}</span></div>${goal > 0 && html`<div><b>${hit}<small> of ${seen.length}</small></b><span>${m[4] === 'min' ? 'days reached' : m[4] === 'max' ? 'days stayed under' : 'days came within 10% of'} ${f(goal)}${m[2]}</span></div>`}</div>
-      <${Bars} rows=${days.map(d => ({ v: val(d), label: `${fWeekday(d.date)} ${fDayMonth(d.date)}`, x: fDayMonth(d.date), tip: d.n ? '' : 'Nothing logged' }))} avg=${goal} avgLabel=${goal ? `${m[4] === 'max' ? 'At most' : 'Goal'} ${f(goal)}` : ''} label="Tap a bar for the day" unit=${m[2]} height=${190} /></div>
+      <${Bars} rows=${days.map(d => ({ v: val(d), label: `${fWeekday(d.date)} ${fDayMonth(d.date)}`, x: fDayMonth(d.date), tip: d.n ? '' : 'Nothing logged' }))} avg=${goal} avgLabel=${goal ? `${m[4] === 'max' ? 'At most' : 'Goal'} ${f(goal)}` : ''} label="Tap a bar for the day" unit=${m[2]} col=${{ veg: COL.green, fib: COL.green, carb: MACRO.carb, fat: MACRO.fat, sat: MACRO.fat, salt: COL.violet }[k] || AREA.food} height=${190} /></div>
     ${src && src.list.length > 0 && html`<${Sec} title=${`Where your ${m[1].toLowerCase()} ${/s$/.test(m[1]) ? 'come' : 'comes'} from`}>${src.list.slice(0, 6).map(s => html`<div class="lift"><span class="lift-t"><span>${s.name}</span><span class="num"><b>${Math.round(s.v / src.all * 100)}%</b> ${f(s.v * sc / seen.length)}${m[2]} a day</span></span><${Meter} v=${s.v / src.list[0].v} label=${`${Math.round(s.v / src.all * 100)}%`} /></div>`)}</${Sec}>
       <${Sec} title="By meal"><div class="pad-x wd meals4">${meals.map(([name, v]) => html`<div><b>${Math.round(v / (src.all || 1) * 100)}%</b><span><i style=${`height:${v / Math.max(...meals.map(x => x[1]), 1) * 100}%`}></i></span><small>${name}</small></div>`)}</div></${Sec}>`}
     <${Sec} title="Your balance" note="Share of energy from each. UK advice for most people is about half from carbs, no more than 35% from fat, and the rest from protein."><div class="split" role="img" aria-label=${`Protein ${Math.round(en[0] / et * 100)}%, carbs ${Math.round(en[1] / et * 100)}%, fat ${Math.round(en[2] / et * 100)}%`}>${[['Protein', en[0]], ['Carbs', en[1]], ['Fat', en[2]]].map(([a, v]) => html`<div style=${`flex:${Math.max(.08, v / et)}`}><i></i><b>${Math.round(v / et * 100)}%</b><small>${a}</small></div>`)}</div></${Sec}>`}<${Burn} /></main>`;

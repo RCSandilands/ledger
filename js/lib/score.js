@@ -28,8 +28,9 @@ export function strain(workouts, top) {
 }
 export const STATE = { new: ['Finding your usual', 'It takes about four weeks of training to know what is normal for you.'], rest: ['Resting', 'Very little this week. Fine for a few days, and fitness starts to fade after about two weeks.'], low: ['Easing off', 'Less than you usually do. Good before an event or after a hard block.'], keep: ['Steady', 'About what you are used to. This keeps your fitness where it is.'], up: ['Building', 'A bit more than you are used to, which is how fitness grows.'], high: ['A big jump', 'Far more than you are used to. Follow it with a few easier days.'] };
 /** The last seven days against the four weeks before: {v, usual, lo, hi, is, days (28 of them)}. */
-export function load(m, date, first) {
-  const sum = (to, n) => { let a = 0; for (let i = 0; i < n; i++) a += m.get(addDays(to, -i)) || 0; return a; }, v = sum(date, 7), usual = sum(addDays(date, -7), 28) / 4, days = Array.from({ length: 28 }, (_, i) => { const d = addDays(date, i - 27); return { date: d, v: Math.round(m.get(d) || 0) }; }), k = usual ? v / usual : 0;
+/** `open` is true for today: until something is logged, the week ends yesterday, so a day still to come does not count as rest. */
+export function load(m, date, first, open) {
+  const end = open && !m.get(date) ? addDays(date, -1) : date, sum = (to, n) => { let a = 0; for (let i = 0; i < n; i++) a += m.get(addDays(to, -i)) || 0; return a; }, v = sum(end, 7), usual = sum(addDays(end, -7), 28) / 4, days = Array.from({ length: 28 }, (_, i) => { const d = addDays(date, i - 27); return { date: d, v: Math.round(m.get(d) || 0) }; }), k = usual ? v / usual : 0;
   return { v: Math.round(v), usual: Math.round(usual), lo: Math.round(usual * .8), hi: Math.round(usual * 1.3), days, is: !first || first > addDays(date, -28) || usual < 30 ? 'new' : k < .25 ? 'rest' : k < .8 ? 'low' : k <= 1.3 ? 'keep' : k <= 1.6 ? 'up' : 'high' };
 }
 /** How charged someone is likely to be this morning. It needs last night and at least one reading of the heart. */

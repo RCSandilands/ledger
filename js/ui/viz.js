@@ -3,6 +3,8 @@ import { html, useState, useRef, useEffect } from './kit.js';
 import { useWidth } from './charts.js';
 import { useMorph } from './motion.js';
 export const COL = { gold: '#BF9310', blue: '#3987E5', orange: '#D95926', green: '#199E70', violet: '#9085E9', pink: '#D55181' };
+/** One colour for each thing measured, wherever it is drawn. */
+export const AREA = { train: COL.gold, steps: COL.green, sleep: COL.violet, water: COL.blue, food: COL.orange, prot: COL.orange, kcal: COL.orange, kg: COL.blue, rhr: COL.pink, nhr: COL.pink, hrv: COL.pink };
 export const MACRO = { prot: COL.orange, carb: COL.blue, fat: COL.green };
 export const PHASE = { base: COL.blue, build: COL.gold, peak: COL.pink, taper: COL.green };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

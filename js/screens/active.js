@@ -38,9 +38,9 @@ function Heart({ day, h }) {
 }
 /** How hard training has been on the heart, against this person's own last month. */
 export function Strain({ date }) {
-  const [at, setAt] = useState(null), l = useMemo(() => load(strain(S.workouts, topRate(S.profile)?.v), date, S.workouts.at(-1)?.date), [S.v, date]); if (!l.days.some(d => d.v)) return null; const max = Math.max(l.hi, l.v) * 1.12 || 1, [word, say] = STATE[l.is];
+  const [at, setAt] = useState(null), l = useMemo(() => load(strain(S.workouts, topRate(S.profile)?.v), date, S.workouts.at(-1)?.date, date === today()), [S.v, date]); if (!l.days.some(d => d.v)) return null; const max = Math.max(l.hi, l.v) * 1.12 || 1, [word, say] = STATE[l.is];
   return html`<${Sec} title="Training load" note="Minutes of training, counted more the higher your heart rate went."><div class="pad-x"><div class="nighth"><b>${word}</b></div><p class="mut nightu">${say}</p>
-    ${l.is !== 'new' && html`<div class="loadl" role="img" aria-label=${`This week ${l.v}. Your usual is ${l.lo} to ${l.hi}.`}><i style=${`left:${l.lo / max * 100}%;width:${(l.hi - l.lo) / max * 100}%`}></i><u style=${`left:${Math.min(98, l.v / max * 100)}%`}></u></div><p class="note flush">${`${l.v} over the last seven days. The green part, ${l.lo} to ${l.hi}, is what you are used to.`}</p>`}
+    ${l.is !== 'new' && html`<div class="loadl" role="img" aria-label=${`This week ${l.v}. Your usual is ${l.lo} to ${l.hi}.`}><i style=${`left:${l.lo / max * 100}%;width:${(l.hi - l.lo) / max * 100}%`}></i><u style=${`left:${Math.min(98, l.v / max * 100)}%`}></u></div><p class="note flush">${`A score of ${l.v} for the last seven days. The green part, ${l.lo} to ${l.hi}, is what you are used to.`}</p>`}
     <p class="colsay">${at == null ? html`<span>The last four weeks, day by day</span>` : html`<b>${l.days[at].v || 'Rest'}</b> <span>${fWeekday(l.days[at].date)} ${fDayMonth(l.days[at].date)}</span>`}</p><${Columns} label="Training load each day" height=${110} at=${at} onPick=${setAt} every=${7} tick=${i => fDayMonth(l.days[i].date)} rows=${l.days.map(d => ({ v: d.v, col: COL.gold, name: `${fDayMonth(d.date)}, ${d.v || 'rest'}` }))} /></div></${Sec}>`;
 }
 export function Active({ date }) {

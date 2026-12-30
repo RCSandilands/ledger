@@ -7,8 +7,9 @@ import * as C from '../lib/cost.js';
 import { usePrices, own, keepPrices, priceBook } from '../lib/prices.js';
 import { readReceipt, learn } from '../lib/read.js';
 import { recipeBook } from '../lib/foods.js';
-import { shopping, allowed } from '../lib/eat.js';
+import { shopping, ahead, allowed } from '../lib/eat.js';
 import { useBook } from './eat.js';
+import { CheaperButton } from './cheaper.js';
 import { FoodTabs } from '../ui/areas.js';
 import { Dish } from '../ui/dish.js';
 import { reader, wordsIn } from './reading.js';
@@ -18,7 +19,7 @@ const SHOPS = ['Tesco', 'Sainsbury’s', 'Asda', 'Aldi', 'Lidl', 'Morrisons', 'W
 export const monthName = d => `${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
 /** What is still to buy, and what the week's meals come to. */
 export function listCost(book, prices) {
-  const e = S.eat, picks = (e?.picks || []).filter(p => book.map.has(p.r)); if (!e?.days && !picks.length) return null; const people = e.opts?.people || 1, { groups } = shopping([...(e.days || []), picks.map(p => ({ r: p.r, x: p.x / people }))], book.recipes, book.ing, book.aisles, { people });
+  const e = S.eat, picks = (e?.picks || []).filter(p => book.map.has(p.r)); if (!e?.days && !picks.length) return null; const people = e.opts?.people || 1, { groups } = shopping([...ahead(e, today()), picks.map(p => ({ r: p.r, x: p.x / people }))], book.recipes, book.ing, book.aisles, { people });
   let all = 0, left = 0; for (const g of groups) for (const r of g.rows) { const v = C.rowCost(r.k, r.g, book.ing, prices, own()); all += v; if (!e.ticks?.[r.k]) left += v; } return { all, left };
 }
 const money = v => { const n = parseFloat(String(v).replace(/[£,\s]/g, '')); return n > 0 && n < 2000 ? Math.round(n * 100) / 100 : null; };
@@ -56,6 +57,7 @@ export function Budget() {
     ${b.goal > 0 ? html`<section class="card purse"><p class="mut">${w.left >= 0 ? 'Left this week' : 'Over this week’s budget by'}</p><b class="purse-n num">${C.pounds(Math.abs(w.left))}</b><${Meter} v=${w.spent / b.goal} label=${`${C.pounds(w.spent)} of ${C.pounds(b.goal)} spent`} /><p class="mut">${C.pounds(w.spent)} of ${C.pounds(b.goal)} spent, ${w.days === 1 ? 'last day of the week' : `${w.days} days to go`}</p>${cost && cost.left > .5 && html`<p>What is left on your shopping list should come to <b>about ${C.pounds(cost.left, true)}</b>${w.left >= 0 ? cost.left <= w.left ? ', so it fits.' : `, which is ${C.pounds(cost.left - w.left, true)} more than you have left.` : '.'}</p>`}</section>`
       : html`<section class="card purse"><h2>Set a weekly food budget</h2><p class="mut">Add what you spend and Ledger keeps count. It also works out roughly what each recipe, and your shopping list, will cost.</p><button class="btn primary mt10" onClick=${goalSheet}>Set a budget</button></section>`}
     <div class="two-a pad-x mt"><button class="btn" onClick=${() => spendSheet()}><${Icon} n="plus" s="20" />Add a shop</button><button class="btn" disabled=${busy} onClick=${() => snapReceipt(setBusy)}><${Icon} n="camera" s="20" />${busy ? 'Reading' : 'Read a receipt'}</button></div>
+    ${cost?.all > 1 && html`<div class="mt10"><${CheaperButton} book=${book} prices=${prices} /></div>`}
     ${has > 0 && html`<${Sec} title="Week by week"><${Bars} b=${b} now=${now} /></${Sec}><${Sec} title="What you spent"><div class="blk">${[...b.spend].reverse().slice(0, 6).map(s => html`<button class="costrow" key=${s.id} onClick=${() => spendSheet({ old: s })}><span class="grow"><b>${s.shop || 'Food shop'}</b><small>${fWeekday(s.date)} ${fDayMonth(s.date)}</small></span><span class="num">${C.pounds(s.v)}</span></button>`)}</div></${Sec}>`}
     ${cheap.length > 0 && html`<${Sec} title="Good dinners for less" right=${html`<button class="link" onClick=${() => go('recipes/cheap')}>See more</button>`} note="With at least 20 g of protein. The price is for one portion."><div class="blk">${cheap.map(({ r, v }) => html`<button class="costrow" key=${r.id} onClick=${() => go('recipe/' + r.id)}><${Dish} r=${r} s=${48} /><span class="grow"><b>${r.name}</b><small>${took(r.mins)}, ${Math.round(r.n[6])} g protein</small></span><span class="num">${C.pounds(v)}</span></button>`)}</div></${Sec}>`}
     ${per.length > 0 && html`<${Sec} title="Protein for your pound" note="How many grams of protein £1 buys."><div class="pbars">${per.map(x => html`<div key=${x.k}><span>${book.ing[x.k].n.replace(/, drained|Tinned /g, '').replace(/^./, c => c.toUpperCase())}</span><i><u style=${`width:${x.g / per[0].g * 100}%`}></u></i><b class="num">${Math.round(x.g)} g</b></div>`)}</div></${Sec}>`}

@@ -3,12 +3,12 @@ import { addDays, weekStart } from './dates.js';
 import { weekOf } from './week.js';
 /** Every session planned from today, for a number of weeks: [{id, date, name, mins, day}]. `day` is true for an event, which takes the whole day. */
 export function sessions(S, now, weeks = 8, title) {
-  const out = []; for (let i = 0; i < weeks; i++) for (const d of weekOf(S, addDays(weekStart(now), i * 7), now, title)) if (d.date >= now && !(d.date === now && d.done.length)) for (const x of d.due) out.push({ id: `${x.pid}-${x.k}`, date: d.date, name: x.name, mins: Math.max(10, x.mins || 0), day: x.icon === 'flag' });
+  const out = []; for (let i = 0; i < weeks; i++) for (const d of weekOf(S, addDays(weekStart(now), i * 7), now, title)) if (d.date >= now && !(d.date === now && d.done.length)) for (const x of d.due) out.push({ id: `${x.pid}-${x.k}`, date: d.date, name: x.name, mins: Math.max(10, x.mins || 0), day: x.icon === 'flag', ...(x.time && { time: x.time }) });
   return out;
 }
 const at = (date, time) => { const [h, m] = time.split(':').map(Number); return new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8), h, m).getTime(); };
-/** With start and end times. Two on the same day follow each other. */
-export function timed(list, time) { const next = {}; return list.map(x => { if (x.day) return { ...x, s: Date.parse(x.date + 'T00:00:00Z'), e: Date.parse(addDays(x.date, 1) + 'T00:00:00Z') }; const s = next[x.date] ?? at(x.date, time), e = s + x.mins * 6e4; next[x.date] = e; return { ...x, s, e }; }); }
+/** With start and end times. A session with its own time of day keeps it; two that would overlap follow each other. */
+export function timed(list, time) { const next = {}; const of = x => x.day ? '' : x.time || time; return [...list].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : of(a) < of(b) ? -1 : of(a) > of(b) ? 1 : 0).map(x => { if (x.day) return { ...x, s: Date.parse(x.date + 'T00:00:00Z'), e: Date.parse(addDays(x.date, 1) + 'T00:00:00Z') }; const s = Math.max(next[x.date] || 0, at(x.date, x.time || time)), e = s + x.mins * 6e4; next[x.date] = e; return { ...x, s, e }; }); }
 const esc = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'), utc = ms => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
 /** Lines may be 75 bytes long at most, and carry on after a space. */
 export function fold(s) { const e = new TextEncoder(), out = []; let l = '', n = 0; for (const c of s) { const b = e.encode(c).length; if (n + b > 74) { out.push(l); l = ' '; n = 1; } l += c; n += b; } out.push(l); return out.join('\r\n'); }

@@ -5,6 +5,7 @@ import { resting } from './life.js';
 import { classOn, classById, minutesOf } from './classes.js';
 import { runParts, total, runOf, nounOf } from './programmes.js';
 import * as E from './events.js';
+import { slotOf, startOf, rank, before, whenIs } from './slots.js';
 const wd = d => daysBetween(weekStart(d), d);
 /** The sessions still to do, each with the day it falls on. One that was moved keeps its new day until that day has gone. */
 export function schedule(p, workouts, now, until) {
@@ -38,9 +39,11 @@ export function weekOf(S, from, now, title = w => w.name || 'Workout') {
   const to = addDays(from, 6), days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(from, i), done: [], due: [], meals: [], todo: S.days[addDays(from, i)]?.todo || [] })), at = d => days[daysBetween(from, d)];
   for (const w of S.workouts) if (w.date >= from && w.date <= to) at(w.date).done.push({ id: w.id, name: title(w), mins: took(w), icon: w.cls ? 'play' : w.entries.every(e => e.sets.every(s => s.d)) ? 'run' : 'dumbbell' });
   if (to >= now) for (const p of S.plans.filter(x => x.on)) {
-    if (p.kind === 'event') { const g = E.standingOf(p, S.workouts, now); for (const a of g.all) { const k = `${a.w}-${a.d}`; if (a.date < now || a.date < from || a.date > to || g.done.has(k) || g.skip.has(k)) continue; const s = E.sess(p, a.w, a.d); at(a.date).due.push({ pid: p.id, w: a.w, d: a.d, k, name: s.name, mins: s.mins, icon: s.kind === 'race' ? 'flag' : s.kind === 'lift' ? 'dumbbell' : 'run', fixed: true }); } continue; }
-    for (const s of schedule(p, S.workouts, now, to)) if (s.date >= from && s.date >= now) at(s.date).due.push({ pid: p.id, w: s.w, d: s.d, k: s.k, moved: s.moved, ...describe(p, s.w, s.d) });
+    const when = (d, k) => { const slot = slotOf(p, S.profile, d, k); return slot ? { slot, time: startOf(slot, S.profile) } : {}; };
+    if (p.kind === 'event') { const g = E.standingOf(p, S.workouts, now); for (const a of g.all) { const k = `${a.w}-${a.d}`; if (a.date < now || a.date < from || a.date > to || g.done.has(k) || g.skip.has(k)) continue; const s = E.sess(p, a.w, a.d); at(a.date).due.push({ pid: p.id, w: a.w, d: a.d, k, name: s.name, mins: s.mins, icon: s.kind === 'race' ? 'flag' : s.kind === 'lift' ? 'dumbbell' : 'run', fixed: true, ...(s.kind !== 'race' && when(a.date, k)) }); } continue; }
+    for (const s of schedule(p, S.workouts, now, to)) if (s.date >= from && s.date >= now) at(s.date).due.push({ pid: p.id, w: s.w, d: s.d, k: s.k, moved: s.moved, ...describe(p, s.w, s.d), ...when(s.date, s.k) });
   }
+  for (const d of days) if (d.due.length > 1) d.due.sort((a, b) => rank(a.slot) - rank(b.slot));
   if (S.eat?.days) S.eat.days.forEach((l, i) => { const d = addDays(S.eat.start, i); if (d >= from && d <= to) at(d).meals = l; });
   return days.map(d => ({ ...d, didMins: d.done.reduce((a, x) => a + x.mins, 0), dueMins: d.due.reduce((a, x) => a + x.mins, 0) }));
 }
@@ -51,7 +54,9 @@ export function reminders(S, now, clock, title, safe) {
   const days = [...weekOf(S, now, now, title), ...weekOf(S, addDays(now, 7), now, title)];
   for (const d of days) {
     const first = d.date === now;
-    if (r.train && d.due.length && !(first && d.done.length)) add(d.date, r.train, d.due.length > 1 ? 'Two things planned today' : d.due[0].name, d.due.length > 1 ? d.due.map(x => x.name).join(', ') : `About ${d.due[0].mins} minutes. Ready when you are.`, 'today', 'train');
+    // A session with a time of day has its own reminder, half an hour ahead. The rest share the usual one.
+    const loose = d.due.filter(x => !x.time); if (r.train) for (const x of d.due) if (x.time) add(d.date, before(x.time), x.name, `${whenIs(now, x.slot, now)} at ${x.time}, about ${x.mins} minutes.`, 'today', 'train');
+    if (r.train && loose.length && !(first && d.done.length)) add(d.date, r.train, loose.length > 1 ? 'Two things planned today' : loose[0].name, loose.length > 1 ? loose.map(x => x.name).join(', ') : `About ${loose[0].mins} minutes. Ready when you are.`, 'today', 'train');
     if (r.water && !(first && (S.days[now]?.water || 0) >= S.profile.water)) for (const t of ['11:00', '14:00', '17:00']) add(d.date, t, 'Time for a drink', `Your goal is ${S.profile.water / 1000} litres today.`, 'today', 'water');
     if (r.food && !(first && S.diary[now]?.items?.length)) add(d.date, r.food, 'Log what you ate', 'A rough entry is better than none.', 'food', 'food');
     if (r.bed) add(d.date, r.bed, 'Start winding down', `Your goal is ${S.profile.sleep} hours.`, 'calm', 'bed');

@@ -35,7 +35,7 @@ export function records(sessions) {
     better('vol', s.vol, s); 
     for (const x of s.sets) {
       better('e1rm', e1rm(x), s, x); better('reps', x.r, s, x); better('dist', x.d || 0, s, x); better('time', x.t || 0, s, x);
-      if (x.w > 0 && (!r.weight || x.w > r.weight.v || (x.w === r.weight.v && x.r > r.weight.set.r))) r.weight = { v: x.w, date: s.date, wid: s.wid, set: x };
+      if (x.w > 0 && (x.r > 0 || x.t || x.d) && (!r.weight || x.w > r.weight.v || (x.w === r.weight.v && x.r > r.weight.set.r))) r.weight = { v: x.w, date: s.date, wid: s.wid, set: x };
       if (x.w > 0) for (let n = 1; n <= Math.min(12, x.r); n++) if (!r.repMax[n] || x.w > r.repMax[n].v) r.repMax[n] = { v: x.w, date: s.date, wid: s.wid, set: x };
     }
   }

@@ -13,17 +13,19 @@ import { NextRun } from './programmes.js';
 import { RecordCard } from './record.js';
 import { NextEvent } from './events.js';
 import { EVENTS } from '../lib/events.js';
+import { daysLine, atOf } from '../lib/slots.js';
 import { COL } from '../ui/viz.js';
 import { Thumb } from '../ui/demo.js';
 const QuickCard = ({ first }) => html`<button class=${'card linkcard' + (first ? ' lead' : '')} onClick=${() => go('quick')}><span class="grow"><h2>What should I train today?</h2><span class="mut">A session built from what is rested, your time and your kit</span></span><${Icon} n="next" /></button>`;
 export function Train() {
-  useStore(); const now = today(), p = activePlan(), last = S.workouts[0], due = muscleStatus(S.workouts, exMap(), now).filter(s => MAIN_MUSCLES.includes(s.muscle) && s.due && s.since <= 90), r = activeRun(), ev = activeEvent(), rest = S.plans.filter(x => x !== p && x !== r && x !== ev);
+  useStore(); const now = today(), p = activePlan(), last = S.workouts[0], due = muscleStatus(S.workouts, exMap(), now).filter(s => MAIN_MUSCLES.includes(s.muscle) && s.due && s.since <= 90), mine = p?.on7 || S.profile.on7, r = activeRun(), ev = activeEvent(), rest = S.plans.filter(x => x !== p && x !== r && x !== ev);
   return html`<main><${Head} title="Train" sub=${last ? `Last trained ${ago(last.date, now)}` : ''} /><${TrainTabs} at="train" />
     ${S.active ? html`<div class="pad"><button class="btn primary xl" onClick=${() => reopen()}>Continue workout</button></div>` : ''}<${Stopped} />
     <${CoachCard} /><${RecoverCard} />${ev ? html`<${NextEvent} p=${ev} /><div class="pad-x two-a"><button class="btn" onClick=${() => go('plan/' + ev.id)}><${Icon} n="cal" s="20" />See the plan</button><button class="btn" onClick=${() => begin([], '')}><${Icon} n="plus" s="20" />Workout</button></div><${QuickCard} />` : p ? html`<${NextUp} p=${p} /><div class="pad-x two-a"><button class="btn" onClick=${() => go('plan/' + p.id)}><${Icon} n="cal" s="20" />See the plan</button><button class="btn" onClick=${() => begin([], '')}><${Icon} n="plus" s="20" />Workout</button></div><${QuickCard} />`
     : html`<${QuickCard} />
       <div class="card"><h2>Follow a programme</h2><p class="mut">Women’s and men’s splits, big lifts, phased programmes and classes, or have one built around you.</p><div class="thumbs">${['barbell squat', 'pull up', 'flat barbell bench press', 'running (outdoor)', 'deadlift'].map(x => html`<${Thumb} x=${ex(x)} s="60" />`)}</div><div class="two-a"><button class="btn primary" onClick=${() => go('find')}>Find my plan</button><button class="btn" onClick=${() => go('programmes')}>See them all</button></div></div><div class="pad-x"><button class="btn" onClick=${() => begin([], '')}><${Icon} n="plus" s="20" />Start an empty workout</button></div>`}
     ${r && html`<${NextRun} p=${r} />`}
+    <button class="card linkcard" onClick=${() => go('days')}><span class="lk"><${Icon} n="cal" /></span><span class="grow"><h2>Your training days</h2><span class="mut">${mine?.length ? daysLine(mine, atOf(p, S.profile)) : 'Say which days, and morning, afternoon or evening'}</span></span><${Icon} n="next" /></button>
     <${RecordCard} />
     ${!ev && html`<${Sec} title="Train for an event" right=${html`<button class="link" onClick=${() => go('programmes/event')}>See all</button>`}><div class="evrow">${EVENTS.slice(0, 6).map(e => html`<button class="evcard" style=${`--c:${COL[e.col]}`} onClick=${() => go('event/' + e.id)}><${Thumb} x=${ex(e.x)} s=${84} /><b>${e.name}</b><small>${e.sub}</small></button>`)}</div></${Sec}>`}
     ${due.length > 0 && html`<${Sec} title="Due"><div class="blk">${due.slice(0, 3).map(s => html`<${Line} m=${s.since} m2=${s.since === 1 ? 'day' : 'days'} hot=${s.ratio >= 2} title=${MUSCLES[s.muscle]} sub=${`You usually train it every ${s.usual === 1 ? 'day' : `${s.usual} days`}`} right=${html`<${Icon} n="next" s="18" />`} onClick=${() => go('progress/muscles/' + s.muscle)} />`)}</div></${Sec}>`}

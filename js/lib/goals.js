@@ -14,6 +14,19 @@ export function nowAt(k, ex, S, exMap, now) {
   if (way === 'keep') { const l = readings(S, k, now).filter(r => r.date > addDays(now, -28)); return l.length ? mean(l.map(r => r.v)) : null; }
   const l = rowsOf(qOf({ k, ex }), S, exMap, now).filter(r => r.date > addDays(now, -84)); return l.reduce((a, r) => a + r.v, 0) / 12; // a week, on average
 }
+/**
+ * Goals worth offering someone, from what they have logged: [{ k, to, weeks, ex, here }]. Each is a small step on from where they are.
+ * Weight is never suggested. best: their most trained lift, if they have one.
+ */
+export function ideas({ S, exMap, now, best, targets = {} }) {
+  const out = [], at = (k, ex) => nowAt(k, ex, S, exMap, now), up = (v, by, to) => Math.ceil(v * by / to) * to;
+  if (best) { const h = at('lift', best); if (h >= 10) { const s = h >= 60 ? 5 : 2.5, to = Math.floor(h / 2.5) * 2.5 + s; out.push({ k: 'lift', ex: best, to, weeks: 12, here: h }); } }
+  const days = at('days'); if (days >= .5) { const w = Math.min(5, Math.max(Math.round(days), Math.ceil(days + .25))); out.push({ k: 'days', to: w * 8, weeks: 8, here: days }); }
+  const run = at('run'); if (run >= 3) out.push({ k: 'run', to: up(run * 8, 1.1, 5), weeks: 8, here: run }); else { const ride = at('ride'); if (ride >= 8) out.push({ k: 'ride', to: up(ride * 8, 1.1, 10), weeks: 8, here: ride }); }
+  const sleep = at('sleep'); if (sleep && sleep < 7.25) out.push({ k: 'sleep', to: Math.min(7.5, Math.floor(sleep * 4 + 2) / 4), here: sleep });
+  const steps = at('steps'); if (steps && steps < 12000) out.push({ k: 'steps', to: up(steps, 1.1, 500), here: steps });
+  const prot = at('prot'); if (prot && targets.prot > prot * 1.05) out.push({ k: 'prot', to: Math.round(targets.prot / 5) * 5, here: prot }); return out;
+}
 /** How a goal is going. `f` runs 0 to 1, `plan` is where an even path would be today, `line` is what has happened so far. */
 export function stand(g, S, exMap, now) {
   const way = wayOf(g), end = g.by || addDays(g.from, 83), days = Math.max(1, daysBetween(g.from, end)), gone = Math.max(0, Math.min(days, daysBetween(g.from, now))), t = gone / days, over = now > end; let line = [], v = null, f = 0, plan = null, due = null;

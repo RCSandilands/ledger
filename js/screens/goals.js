@@ -2,17 +2,17 @@
 import { html, useState, useEffect, useStore, Icon, Head, Sec, Chips, Empty, go, toast, openSheet, closeSheet } from '../ui/kit.js';
 import { S, exMap, ex, saveProfile, uid } from '../lib/store.js';
 import { today, addDays, daysBetween, fFull, fDayMonth, toDay } from '../lib/dates.js';
-import { KINDS, kindOf, wayOf, stand, nowAt, weightStop, weekOn, fresh } from '../lib/goals.js';
+import { KINDS, kindOf, wayOf, stand, nowAt, weightStop, weekOn, fresh, ideas } from '../lib/goals.js';
 import { weightText, hours } from '../lib/well.js';
 import { kg, thousands } from '../lib/stats.js';
 import { useWidth, Meter } from '../ui/charts.js';
-import { COL } from '../ui/viz.js';
+import { COL, AREA } from '../ui/viz.js';
 import { feel } from '../ui/feel.js';
 import { pickExercise } from './picker.js';
 import { WeightInput } from './targets.js';
 import { demo } from '../lib/demo.js';
 const SHOW = { lift: v => `${kg(v)} kg`, kg: v => weightText(v, S.profile.weightUnit), run: v => `${v >= 100 ? Math.round(v) : Math.round(v * 10) / 10} km`, ride: v => `${v >= 100 ? Math.round(v) : Math.round(v * 10) / 10} km`, days: v => `${Math.round(v)} ${Math.round(v) === 1 ? 'day' : 'days'}`, steps: v => thousands(v), sleep: hours, prot: v => `${Math.round(v)} g`, water: v => `${Math.round(v / 100) / 10} litres` };
-const HUE = { lift: 'var(--hot)', kg: COL.gold, run: COL.blue, ride: COL.blue, days: COL.green, steps: COL.blue, sleep: COL.violet, prot: COL.orange, water: COL.blue };
+const HUE = { lift: 'var(--hot)', kg: AREA.kg, run: COL.orange, ride: COL.blue, days: AREA.train, steps: AREA.steps, sleep: AREA.sleep, prot: AREA.prot, water: AREA.water };
 export const nameOf = g => ({ lift: () => `${ex(g.ex).name}, ${kg(g.to)} kg`, kg: () => `Weigh ${SHOW.kg(g.to)}`, run: () => `Run ${SHOW.run(g.to)}`, ride: () => `Cycle ${SHOW.ride(g.to)}`, days: () => `Train on ${SHOW.days(g.to)}`, steps: () => `${SHOW.steps(g.to)} steps a day`, sleep: () => `${hours(g.to)} of sleep a night`, prot: () => `${Math.round(g.to)} g of protein a day`, water: () => `${SHOW.water(g.to)} of water a day` })[g.k]();
 export const list = () => S.profile.aims || [], live = () => list().filter(g => !g.put);
 const save = l => saveProfile({ aims: l }), at = g => stand(g, S, exMap(), today());
@@ -73,9 +73,19 @@ export function GoalWeek({ from, to }) {
 }
 /** The first few goals as plain figures, for widgets and the watch. */
 export const glance = () => live().slice(0, 4).map(g => { const s = at(g); return { name: nameOf(g), k: g.k, f: Math.round(s.f * 1000) / 1000, now: s.v == null ? '' : SHOW[g.k](s.v), to: SHOW[g.k](g.to), done: !!s.done, say: s.done ? 'Reached' : s.way === 'keep' ? 'Average, last 4 weeks' : s.over ? 'The date has passed' : s.left === 0 ? 'Last day' : `${s.left} ${s.left === 1 ? 'day' : 'days'} left` }; });
+/** The lift someone does most with a weight. */
+const topLift = () => [...S.workouts.slice(0, 80).flatMap(w => w.entries).reduce((m, e) => (ex(e.ex).category !== 'Cardio' && e.sets.some(s => s.w) && m.set(e.ex, (m.get(e.ex) || 0) + 1), m), new Map())].sort((a, b) => b[1] - a[1])[0]?.[0];
+/** Goals to take up as they are, worked out from the log. */
+function Ideas() {
+  const have = live(), l = ideas({ S, exMap: exMap(), now: today(), best: topLift(), targets: { prot: S.profile.target?.prot } }).filter(x => !have.some(g => g.k === x.k)).slice(0, have.length ? 3 : 5); if (!l.length) return null;
+  const set = x => { const was = list(); save([...was, { id: uid(), k: x.k, to: x.to, from: today(), ...(x.k === 'lift' && { ex: x.ex }), ...(wayOf(x) === 'reach' && { start: x.here }), ...(wayOf(x) !== 'keep' && { by: addDays(today(), x.weeks * 7) }) }]); feel.tap(); toast('Goal set', { action: 'Undo', run: () => save(was) }); };
+  const why = x => { const f = SHOW[x.k], w = wayOf(x); return w === 'reach' ? `You have done ${f(x.here)} of late. ${x.weeks} weeks.` : w === 'total' ? `In ${x.weeks} weeks. ${x.k === 'days' ? `About ${Math.round(x.to / x.weeks)} a week, and you do ${Math.round(x.here * 10) / 10}` : `You do about ${f(x.here)} a week`}.` : `You average ${f(x.here)}.`; };
+  return html`<${Sec} title=${have.length ? 'More to aim at' : 'From your own log'} note="Each is a small step on from what you do now.">${l.map(x => html`<div class="idear" key=${x.k} style=${`--c:${HUE[x.k]}`}><span class="lk"><${Icon} n=${kindOf(x.k)[3]} /></span><span class="grow"><b>${nameOf(x)}</b><small>${why(x)}</small></span><button class="btn sm" aria-label=${`Set the goal: ${nameOf(x)}`} onClick=${() => set(x)}>Set</button></div>`)}</${Sec}>`;
+}
 export function Goals() {
   useStore(); const l = live(), put = list().filter(g => g.put).reverse();
   return html`<main><${Head} back="progress" title="Your goals" right=${l.length > 0 && html`<button class="iconbtn" aria-label="New goal" onClick=${newGoal}><${Icon} n="plus" /></button>`} />${l.map(g => html`<${GoalCard} key=${g.id} g=${g} />`)}${!l.length && html`<${Empty} title="Something to aim at" body="A lift, a distance, a weight, or a habit you would like to keep. Ledger fills it in from what you log and shows how you are getting on." action="Set a goal" run=${newGoal} />`}
+    ${l.length < 4 && html`<${Ideas} />`}
     ${put.length > 0 && html`<${Sec} title="Reached"><div class="tline far">${put.map(g => html`<button key=${g.id} onClick=${() => openSheet(() => html`<${More} id=${g.id} />`, { label: nameOf(g) })}><span class="num">${fDayMonth(g.got || g.put)}</span><span class="grow"><b>${nameOf(g)}</b><small>${`In ${Math.max(1, daysBetween(g.from, g.got || g.put))} days`}</small></span></button>`)}</div></${Sec}>`}</main>`;
 }
 /** Short rows for Today, and one card for Progress. */

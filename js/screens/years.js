@@ -6,10 +6,10 @@ import { today, addDays, fFull, fMonth, fDayMonth, fWeekday, fMonthShort } from 
 import { weightText, LB } from '../lib/well.js';
 import { eUnit, KJ } from '../lib/food.js';
 import { span } from '../lib/sleep.js';
-import { LineChart, Meter, YearGrid } from '../ui/charts.js';
+import { LineChart, YearGrid } from '../ui/charts.js';
 import { Roll } from '../ui/motion.js';
 import { StoryCard } from './story.js';
-import { Columns, COL } from '../ui/viz.js';
+import { Columns, AREA } from '../ui/viz.js';
 import * as Y from '../lib/years.js';
 import { MEASURES } from '../lib/comp.js';
 const MASS = new Set(['kg', 'fatkg', 'smm', 'lean', 'bw', 'bone']), ENERGY = new Set(['act', 'burn', 'bmr', 'kcal']), UNIT = { rhr: ' bpm', nhr: ' bpm', hrv: ' ms', spo2: '%', fat: '%', br: ' a minute', skin: ' °C', sys: ' mmHg', dia: ' mmHg' }, one = v => (Math.round(v * 10) / 10).toLocaleString('en-GB'), whole = v => Math.round(v).toLocaleString('en-GB');
@@ -19,7 +19,7 @@ export function show(k, v) {
 }
 /** What the line chart is drawn in. */
 export const drawn = k => MASS.has(k) && S.profile.weightUnit === 'st' ? [v => Math.round(v * LB * 10) / 10, ' lb'] : MASS.has(k) ? [v => Math.round(v * 10) / 10, ' kg'] : ENERGY.has(k) && eUnit(S.profile) === 'kJ' ? [v => Math.round(v * KJ), ' kJ'] : [v => Math.round(v * 10) / 10, ENERGY.has(k) ? ' kcal' : UNIT[k] || ''];
-const HUE = { sleep: COL.violet, water: COL.blue, prot: COL.orange, kcal: COL.orange };
+const HUE = AREA;
 const SPANS = [['0', 'All'], ['1095', '3 years'], ['365', '1 year'], ['90', '3 months']];
 export const YearsLink = ({ k }) => html`<button class="link" onClick=${() => go('years/' + k)}>All of it</button>`;
 /** Two fingers on the chart, or the wheel with Ctrl held, change how much of it shows. */
@@ -29,6 +29,8 @@ function usePinch(ref, on) {
     const o = { passive: false }; e.addEventListener('touchstart', start, o); e.addEventListener('touchmove', move, o); e.addEventListener('touchend', end); e.addEventListener('wheel', wheel, o); return () => { e.removeEventListener('touchstart', start, o); e.removeEventListener('touchmove', move, o); e.removeEventListener('touchend', end); e.removeEventListener('wheel', wheel, o); }; }, [ref.current]);
 }
 const LOW = { rhr: 1, nhr: 1 };
+/** One year against someone's own average, so a small difference can be seen. d runs from -1 to 1. */
+const Off = ({ d, col }) => html`<span class="offb" aria-hidden="true" style=${`--c:${col || 'var(--hot)'}`}><i class=${d < 0 ? 'lo' : ''} style=${`width:${Math.max(1, Math.abs(d) * 50)}%`}></i></span>`;
 /** Every day of a year in its own square. Brightness runs across this person's own usual range. */
 function Heat({ k, name, list, ys, year }) {
   const [pick, set] = useState(null), y = year || (ys.includes(pick) ? pick : ys[0]), [lo, hi] = useMemo(() => { const v = list.map(x => x.v).sort((a, b) => a - b); return [v[Math.floor(v.length * .05)], v[Math.floor((v.length - 1) * .95)]]; }, [list]), counts = useMemo(() => new Map(list.filter(x => x.date.startsWith(y)).map(x => [x.date, x.v])), [list, y]);
@@ -40,7 +42,7 @@ export function Years({ k: k0 }) {
   if (!k) return html`<main><${Head} back="wellbeing" title="Over the years" /><${Empty} title="Nothing recorded yet" body="Bring in your watch’s history and every year of it shows here." action="Bring in watch data" run=${() => go('devices')} /></main>`;
   const [, name, bars] = kinds.find(x => x[0] === k), first = list[0].date, ys = Y.years(list), month = /^\d{4}-\d\d$/.test(r), year = /^\d{4}$/.test(r) && +r > 1900 && ys.some(y => y.y === r), near = r[0] === 'z' ? r.slice(1).split(':') : null;
   const from = near ? near[0] : month ? r + '-01' : year ? r + '-01-01' : +r && addDays(now, 1 - r) > first ? addDays(now, 1 - r) : first, end = near ? near[1] : month ? addDays(addDays(r + '-01', 32).slice(0, 8) + '01', -1) : year ? r + '-12-31' : now, till = end > now ? now : end;
-  const g = Y.grouped(list, from, till), rows = g.rows, sel = at == null ? null : rows[at], inside = list.filter(x => x.date >= from && x.date <= till), avg = inside.length ? inside.reduce((a, x) => a + x.v, 0) / inside.length : 0, had = rows.filter(x => x.v != null), top = Math.max(...ys.map(y => y.v)), [draw, unit] = drawn(k);
+  const g = Y.grouped(list, from, till), rows = g.rows, sel = at == null ? null : rows[at], inside = list.filter(x => x.date >= from && x.date <= till), avg = inside.length ? inside.reduce((a, x) => a + x.v, 0) / inside.length : 0, had = rows.filter(x => x.v != null), full = ys.some(y => y.n >= 30) ? ys.filter(y => y.n >= 30) : ys, mid = full.reduce((a, y) => a + y.v, 0) / full.length, wide = Math.max(Math.abs(mid) * .05, ...full.map(y => Math.abs(y.v - mid))), off = y => Math.max(-1, Math.min(1, (y.v - mid) / wide)), [draw, unit] = drawn(k);
   const when = x => g.by === 'day' ? `${fWeekday(x.from)} ${fFull(x.from)}` : g.by === 'week' ? `week of ${fFull(x.from)}` : fMonth(x.from), long = g.by === 'month' && rows.length > 14, every = long ? 1 : Math.max(1, Math.ceil(rows.length / 5)), gapY = Math.ceil(ys.length / 7), each = k === 'sleep' ? 'a night' : ['steps', 'act', 'burn', 'floors', 'water'].includes(k) ? 'a day' : 'on average', counted = k === 'sleep' ? 'night' : bars ? 'day' : 'reading';
   const count = n => `${n.toLocaleString('en-GB')} ${n === 1 ? counted : counted + 's'}`, label = near ? `${fFull(from)} to ${fFull(till)}` : month ? fMonth(r + '-01') : year ? r : `${fMonthShort(first > from ? first : from)} to ${fMonthShort(till)}`, note = MEASURES.find(m => m[0] === k)?.[4];
   zoom.current = (f, c = .5) => { const z = Y.zoomed(from, till, f, c, first, now); setAt(null); setR(z ? `z${z[0]}:${z[1]}` : '0'); }; const slide = d => { const n = Math.max(1, Math.round((Date.parse(till) - Date.parse(from)) / 864e5 * .6)) * d, a = addDays(from, n) < first ? first : addDays(till, n) > now ? addDays(from, (Date.parse(now) - Date.parse(till)) / 864e5) : addDays(from, n); setAt(null); setR(`z${a}:${addDays(a, (Date.parse(till) - Date.parse(from)) / 864e5)}`); };
@@ -55,7 +57,7 @@ export function Years({ k: k0 }) {
       <div class="yrs-go">${sel?.v != null && g.by !== 'day' ? html`<button class="btn sm" onClick=${() => to(sel.from.slice(0, 7))}>${`See ${fMonth(sel.from)} day by day`}</button>` : sel?.v != null && k === 'sleep' ? html`<button class="btn sm" onClick=${() => go('sleep/' + sel.from)}>See this night</button>` : sel?.v != null ? html`<button class="btn sm" onClick=${() => go('wellbeing/' + sel.from)}>See this day</button>` : month ? html`<button class="btn sm" onClick=${() => to(r.slice(0, 4))}>${`Back to ${r.slice(0, 4)}`}</button>` : bars && html`<span class="note flush">Tap the chart to read it, or pinch to zoom.</span>`}</div></div>`
       : html`<p class="chart-empty pad-x">Nothing recorded in this period.</p>`}</section>
     <${Heat} k=${k} name=${name} list=${list} ys=${ys.map(y => y.y)} year=${year ? r : month ? r.slice(0, 4) : null} />
-    <${Sec} title="Year by year" note=${`Averages for each year. Tap one to see it.`}>${ys.map((y, i) => { const was = ys[i + 1], d = was && y.v - was.v, same = was && Math.abs(d) < Math.abs(was.v) * .005; return html`<button key=${y.y} class=${'lift' + (r.slice(0, 4) === y.y ? ' on' : '')} aria-pressed=${r.slice(0, 4) === y.y} onClick=${() => { to(y.y); scrollTo({ top: 0, behavior: 'smooth' }); }}><span class="lift-t"><span>${y.y}</span><span class="num"><b>${show(k, y.v)}</b></span></span>${bars && html`<${Meter} v=${y.v / top} label=${show(k, y.v)} />`}<small class="yrs-s">${`${count(y.n)}${was ? same ? `, about the same as ${was.y}` : `, ${show(k, Math.abs(d))} ${d > 0 ? 'more' : 'less'} than ${was.y}` : ''}`}</small></button>`; })}</${Sec}>
+    <${Sec} title="Year by year" note=${ys.length > 1 ? `Each bar is set against ${show(k, mid)}, the middle of your years. Right is more and left is less. Tap a year to see it.` : 'Your average for the year. Tap it to see it.'}>${ys.map((y, i) => { const was = ys[i + 1], d = was && y.v - was.v, same = was && Math.abs(d) < Math.abs(was.v) * .005; return html`<button key=${y.y} class=${'lift' + (r.slice(0, 4) === y.y ? ' on' : '')} aria-pressed=${r.slice(0, 4) === y.y} onClick=${() => { to(y.y); scrollTo({ top: 0, behavior: 'smooth' }); }}><span class="lift-t"><span>${y.y}</span><span class="num"><b>${show(k, y.v)}</b></span></span>${ys.length > 1 && html`<${Off} d=${off(y)} col=${HUE[k]} />`}<small class="yrs-s">${`${count(y.n)}${was ? same ? `, about the same as ${was.y}` : `, ${show(k, Math.abs(d))} ${d > 0 ? 'more' : ['steps', 'floors'].includes(k) ? 'fewer' : 'less'} than ${was.y}` : ''}`}</small></button>`; })}</${Sec}>
     ${note && html`<p class="note pad-x mt">${note}</p>`}
     <div class="pad"><button class="btn" onClick=${() => go('devices')}><${Icon} n="watch" />Bring in more history</button></div></main>`;
 }

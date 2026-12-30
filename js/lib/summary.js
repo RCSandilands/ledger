@@ -59,6 +59,8 @@ export function columns(p) {
   else for (let d = p.from; d <= p.end; d = addDays(d, 1)) out.push([d, d]);
   return { unit: years ? 'year' : p.by === 'year' || p.by === 'all' ? 'month' : 'day', cols: out };
 }
+/** Days put into weeks, counted back from the last one, so a short chart shows a trend and not every wobble. */
+export const weekly = cols => { const out = []; for (let i = cols.length; i > 0; i -= 7) { const l = cols.slice(Math.max(0, i - 7), i); if (l.length > 3 || !out.length) out.unshift([l[0][0], l.at(-1)[1]]); } return out; };
 export const across = (k, l, cols) => cols.map(([a, b]) => figure(k, l, a, b));
 /** The best single days of a period. */
 export function bests(o, p) {

@@ -15,6 +15,7 @@ import { searchExercises, SearchBox, NewExercise, pickExercise } from './picker.
 import { bestText, muscleWords, begin } from './common.js';
 import { RANGES } from './progress.js';
 import { RestPick } from './workout.js';
+import { TidyCard } from './tidy.js';
 const url = id => 'exercise/' + encodeURIComponent(id);
 let keep = { q: '', cat: null };
 export function Exercises() {
@@ -23,7 +24,7 @@ export function Exercises() {
   useEffect(() => { if (!more) return; const o = new IntersectionObserver(([x]) => x.isIntersecting && setN(k => k + 60), { rootMargin: '1200px' }); o.observe(end.current); return () => o.disconnect(); }, [more, n]);
   const row = ({ e, ss }) => html`<button class="pick" key=${e.id} onClick=${() => go(url(e.id))}><${Thumb} x=${e} /><span class="grow"><span>${e.name}</span><small>${ss ? `${ss.length} ${ss.length === 1 ? 'session' : 'sessions'}, ${ago(ss.at(-1).date)}` : e.category}</small></span><span class="num mut">${ss ? bestText(e, ss) : ''}</span></button>`;
   return html`<main><${Head} title="Exercises" right=${html`<button class="iconbtn" aria-label="New exercise" onClick=${() => openSheet(() => html`<${NewExercise} cat=${cat} done=${id => go(url(id))} />`, { label: 'New exercise' })}><${Icon} n="plus" /></button>`} /><${TrainTabs} at="exercises" />
-    <div class="pad-x"><${SearchBox} q=${q} set=${setQ} /></div><${Chips} label="Category" value=${cat} onChange=${setCat} options=${[[null, 'All'], ...CATEGORIES.map(c => [c, c])]} />
+    <div class="pad-x"><${SearchBox} q=${q} set=${setQ} /></div><${Chips} label="Category" value=${cat} onChange=${setCat} options=${[[null, 'All'], ...CATEGORIES.map(c => [c, c])]} />${!q && !cat && html`<${TidyCard} />`}
     ${done.slice(0, n).map(row)}${rest.length > 0 && n > done.length && html`<h2 class="month">${done.length ? 'Not tried yet' : 'Exercise library'}</h2>${rest.slice(0, n - done.length).map(row)}`}${more && html`<div ref=${end} class="note pad">Loading more</div>`}${!all.length && html`<p class="note pad">Nothing matches. Use the plus button to create it.</p>`}</main>`;
 }
 export function ExercisePage({ id }) {

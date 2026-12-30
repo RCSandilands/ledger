@@ -1,0 +1,37 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import * as T from '../js/lib/tidy.js'; import * as Sl from '../js/lib/slots.js'; import * as Eat from '../js/lib/eat.js'; import * as Sum from '../js/lib/summary.js'; import { ideas } from '../js/lib/goals.js'; import { load } from '../js/lib/score.js'; import { loads } from '../js/lib/ready.js'; import { timed } from '../js/lib/calendar.js'; import { library, makeExercise } from '../js/lib/muscles.js'; import { mergeExercises } from '../js/lib/model.js'; import { addDays } from '../js/lib/dates.js'; import { NEWS, VERSION } from '../js/lib/news.js'; import { readFileSync } from 'node:fs';
+const now = '2026-12-30';
+test('names: slips, short forms and word order are found, real differences are not', () => {
+  const real = new Set(library().flatMap(e => T.wordsOf(e.name))), of = (a, b) => T.alike(T.wordsOf(a), T.wordsOf(b), real);
+  assert.equal(of('Dumbell Shrug', 'Dumbbell Shrug'), 'same'); assert.equal(of('Incline DB Flys', 'Incline Dumbbell Fly'), 'same'); assert.equal(of('Deadlift Romanian', 'Romanian Deadlift'), 'same'); assert.equal(of('Lat Pull Down', 'Lat Pulldown'), 'same'); assert.equal(of('Seated Sholder Press', 'Seated Shoulder Press'), 'slip');
+  for (const [a, b] of [['Incline Bench Press', 'Decline Bench Press'], ['Leg Press', 'Bench Press'], ['Leg Curl', 'Leg Extension'], ['Seated Cable Row', 'Cable Row'], ['Front Raise', 'Lateral Raise'], ['Barbell Curl', 'Dumbbell Curl'], ['Machine 1', 'Machine 2']]) assert.equal(of(a, b), null, `${a} / ${b}`);
+});
+test('names: nothing in the library itself is ever offered', () => { const l = library(); assert.deepEqual(T.pairs(l, () => 5), []); });
+test('names: joins into the library one, once each, and never twice after keeping both', () => {
+  const l = library(), a = makeExercise('Dumbell Shrug', 'Back'), own = [makeExercise('My Odd Lift', 'Back'), makeExercise('My Odd Lifts', 'Back')], all = [...l, a, ...own], n = { [a.id]: 9, [own[0].id]: 2, [own[1].id]: 7 }, p = T.pairs(all, id => n[id] || 0);
+  assert.equal(p.length, 2); assert.equal(p[0].from.id, a.id); assert.ok(p[0].to.lib); assert.equal(p[1].from.id, own[0].id); assert.equal(p[1].to.id, own[1].id); assert.equal(T.pairs(all, id => n[id] || 0, [T.key(a.id, p[0].to.id)]).length, 1);
+  const w = [{ id: 'w', date: now, entries: [{ ex: a.id, sets: [{ w: 20, r: 10 }] }] }]; assert.equal(mergeExercises(a.id, p[0].to.id, w, []).workouts[0].entries[0].ex, p[0].to.id);
+});
+test('training days: one session beats the plan, which beats the usual', () => {
+  const date = '2026-12-28', prof = { at7: { 0: 'eve' }, hours: { eve: '19:15' } }; assert.equal(Sl.slotOf({}, prof, date), 'eve'); assert.equal(Sl.slotOf({ at7: { 0: 'am' } }, prof, date), 'am'); assert.equal(Sl.slotOf({ at7: { 0: 'am' }, slots: { '0-0': 'pm' } }, prof, date, '0-0'), 'pm'); assert.ok(!Sl.slotOf({}, prof, addDays(date, 1)));
+  assert.equal(Sl.startOf('eve', prof), '19:15'); assert.equal(Sl.startOf('am', prof), '07:00'); assert.equal(Sl.before('00:10'), '00:00'); assert.equal(Sl.before('18:00'), '17:30'); assert.deepEqual(Sl.tidyAt({ 0: 'am', 9: 'pm', 2: 'nope' }), { 0: 'am' }); assert.deepEqual(Sl.tidyAt(null), {});
+});
+test('calendar: sessions keep their own time', () => { const l = timed([{ date: now, name: 'B', mins: 45 }, { date: now, name: 'A', mins: 45, time: '07:00' }], '18:00'), at = n => l.find(x => x.name === n); assert.equal(at('A').at ?? at('A').time, '07:00'); assert.notEqual(at('B').at ?? at('B').time, '07:00'); });
+test('shopping: only the days still to eat', () => {
+  const days = Array.from({ length: 7 }, (_, i) => [{ slot: 'l', r: 'l' + i, x: 1, ...(i === 3 && { left: 1 }) }, { slot: 'd', r: 'd' + i, x: 1 }]), e = { start: addDays(now, -3), days }, l = Eat.ahead(e, now);
+  assert.equal(l.length, 4); assert.deepEqual(l[0].map(m => m.r), ['d3']); assert.equal(Eat.ahead({ start: addDays(now, 2), days }, now).length, 7); assert.deepEqual(Eat.ahead({ start: addDays(now, -9), days }, now), []); assert.deepEqual(Eat.ahead(null, now), []);
+});
+test('cheaper: saves money, keeps the protein, leaves the original alone and carries leftovers', () => {
+  const r = (id, meals, p, cost) => ({ id, name: id, meals, has: '', n: [500, 10, 3, 50, 5, 6, p, 1, 0], items: [[id, 100]], extra: [], veg: 1, mins: 20, cost }), R = [r('salmon', 'd', 30, 6), r('lentil', 'd', 28, 1), r('toast', 'd', 5, .2), r('beans', 'ld', 25, .8), r('oats', 'b', 15, .4), r('steak', 'd', 35, 7)];
+  const per = x => x.cost, by = new Map(R.map(x => [x.id, x])), total = d => d.flat().reduce((a, m) => a + by.get(m.r).cost * m.x, 0), days = [[{ slot: 'b', r: 'oats', x: 1 }, { slot: 'd', r: 'salmon', x: 1 }], [{ slot: 'l', r: 'salmon', x: 1, left: 1 }, { slot: 'd', r: 'steak', x: 1 }]], was = JSON.stringify(days);
+  const l = Eat.cheaper({ days, recipes: R, opts: { diet: '', avoid: [], dislike: [] }, per, total }); assert.ok(l.length >= 2); assert.ok(!l.some(x => x.r === 'toast'), 'too little protein'); assert.equal(JSON.stringify(days), was);
+  const next = Eat.trade(days, l), first = l.find(x => x.d === 0); assert.equal(next[1][0].r, first.r); assert.equal(next[1][0].left, 1); assert.ok(Math.abs(total(days) - total(next) - l.reduce((a, x) => a + x.save, 0)) < 1e-6);
+  assert.equal(Eat.cheaper({ days, recipes: R, opts: { diet: '', avoid: [], dislike: [] }, per, total, need: 1 }).length, 1); assert.deepEqual(Eat.cheaper({ days, recipes: R, opts: { diet: '', avoid: [], dislike: ['lentil', 'beans'] }, per, total }).filter(x => ['lentil', 'beans'].includes(x.r)), []);
+});
+test('summary: days go into whole weeks from the last one back', () => { const cols = Array.from({ length: 30 }, (_, i) => { const d = addDays('2026-12-01', i); return [d, d]; }), w = Sum.weekly(cols); assert.equal(w.length, 4); assert.deepEqual(w.at(-1), ['2026-12-24', '2026-12-30']); assert.equal(Sum.weekly(cols.slice(0, 3)).length, 1); });
+test('goals: ideas come from the log, and never weight', () => {
+  const days = Object.fromEntries(Array.from({ length: 28 }, (_, i) => { const date = addDays(now, -i); return [date, { date, sleep: 6.6, steps: 7000 }]; })), workouts = Array.from({ length: 12 }, (_, i) => ({ id: 'w' + i, date: addDays(now, -7 * i), entries: [{ ex: 'bench', sets: [{ w: 80, r: 5 }] }] })), S = { days, workouts, diary: {}, bodyweight: [{ date: now, v: 80 }] }, map = new Map([['bench', { id: 'bench', name: 'Bench', category: 'Chest', equip: 'barbell', muscles: { p: [], s: [] } }]]), l = ideas({ S, exMap: map, now, best: 'bench' }), of = k => l.find(x => x.k === k);
+  assert.ok(!of('kg')); assert.equal(of('lift').to, 85); assert.equal(of('days').to, 16); assert.equal(of('sleep').to, 7); assert.equal(of('steps').to, 8000); for (const x of l) if (x.k !== 'lift') assert.ok(x.to > x.here, x.k); assert.deepEqual(ideas({ S: { days: {}, workouts: [], diary: {}, bodyweight: [] }, exMap: map, now }), []);
+});
+test('recovery: today does not empty the last seven days', () => { const w = [{ id: 'a', date: addDays(now, -7), start: 0, end: 36e5, entries: [{ ex: 'x', sets: [{ w: 1, r: 1, done: true }] }] }], m = loads(w); assert.notDeepEqual(load(m, now, addDays(now, -90), true), load(m, now, addDays(now, -90), false)); });
+test('styles: no class made for one page is caught by another', () => { const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8'); assert.ok(!/(^|[\s}])\.cov \{ display: grid/.test(css)); assert.ok(!/\.lane-g/.test(css)); assert.equal(NEWS[0][0], VERSION); });

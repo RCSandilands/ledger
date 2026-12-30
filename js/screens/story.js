@@ -5,15 +5,15 @@ import { S, exMap, index } from '../lib/store.js';
 import { today, fMonth, fMonthShort } from '../lib/dates.js';
 import { timeline } from '../lib/story.js';
 import { useWidth } from '../ui/charts.js';
-import { COL } from '../ui/viz.js';
+import { AREA } from '../ui/viz.js';
 import { Roll, usePlay } from '../ui/motion.js';
 import { show } from './years.js';
-const HUE = { kg: COL.gold, sleep: COL.violet, steps: COL.blue, str: COL.green }, say = (k, v) => k === 'str' ? `${v}%` : show(k, v);
+const HUE = { kg: AREA.kg, sleep: AREA.sleep, steps: AREA.steps, str: AREA.train }, say = (k, v) => k === 'str' ? `${v}%` : show(k, v);
 let memo = { v: -1 }; export const lineOf = now => { if (memo.v !== S.v || memo.now !== now) memo = { v: S.v, now, t: timeline(S, exMap(), index(), now) }; return memo.t; };
 function Lane({ l, i, W, n }) {
   const has = l.v.filter(v => v != null), lo = Math.min(...has), hi = Math.max(...has), H = 58, X = j => 4 + j / (n - 1) * (W - 8), Y = v => 6 + (hi === lo ? .5 : (hi - v) / (hi - lo)) * (H - 12), path = to => { let d = '', up = true; for (let j = 0; j <= to; j++) { const v = l.v[j]; if (v == null) { up = true; continue; } d += `${up ? 'M' : 'L'}${X(j).toFixed(1)} ${Y(v).toFixed(1)}`; up = false; } return d; };
   let at = i; while (at >= 0 && l.v[at] == null) at--; const old = i - at > 2, v = at < 0 ? null : l.v[at];
-  return html`<div class="lane"><p><span>${l.name}</span><b class=${old ? 'mut' : ''}>${v == null ? html`<small>Not started</small>` : html`<${Roll} t=${say(l.k, v)} />`}</b></p><svg width=${W} height=${H} aria-hidden="true"><path d=${path(n - 1)} class="lane-g" /><path d=${path(i)} fill="none" stroke=${HUE[l.k]} stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />${v != null && !old && html`<circle cx=${X(at)} cy=${Y(v)} r="5.5" fill=${HUE[l.k]} stroke="var(--bg)" stroke-width="2" />`}</svg></div>`;
+  return html`<div class="slane"><p><span>${l.name}</span><b class=${old ? 'mut' : ''}>${v == null ? html`<small>Not started</small>` : html`<${Roll} t=${say(l.k, v)} />`}</b></p><svg width=${W} height=${H} aria-hidden="true"><path d=${path(n - 1)} class="slane-g" /><path d=${path(i)} fill="none" stroke=${HUE[l.k]} stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />${v != null && !old && html`<circle cx=${X(at)} cy=${Y(v)} r="5.5" fill=${HUE[l.k]} stroke="var(--bg)" stroke-width="2" />`}</svg></div>`;
 }
 export function Story() {
   useStore(); const now = today(), t = lineOf(now), n = t?.ms.length || 2, [ref, W] = useWidth(), each = Math.max(70, Math.min(420, 13000 / n)), p = usePlay(n, i => t?.at.has(t.ms[i]) ? 2100 : each), m = t?.ms[p.i], hit = t?.at.get(m), past = t ? t.ms.slice(0, p.i + 1).filter(x => t.at.has(x)).length : 0, stops = useMemo(() => t ? [...t.at].sort((a, b) => a[0] < b[0] ? -1 : 1) : [], [t]);

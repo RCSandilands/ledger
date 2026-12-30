@@ -41,6 +41,22 @@ export function swaps(recipes, o, day, i) {
   const R = new Map(recipes.map(r => [r.id, r])), m = day[i], now = R.get(m.r).n[0] * m.x, others = day.filter((_, j) => j !== i);
   return pools(recipes, o)[m.slot].filter(r => !day.some(x => x.r === r.id)).map(r => { const x = SIZES.reduce((a, b) => Math.abs(r.n[0] * b - now) < Math.abs(r.n[0] * a - now) - 20 ? b : a, 1); return { r, x, c: o.target ? miss(dayTotal([...others, { r: r.id, x }], R), o.target) : 0 }; }).sort((a, b) => a.c - b.c);
 }
+/**
+ * Trades the meals that cost most for ones like them that cost less, until enough is saved. [{ d, i, was, r, x, save }], biggest saving first.
+ * days: only those still to eat. per: r => £ a portion. total: days => £ for the shopping. target: d => that day's targets, or nothing.
+ */
+export function cheaper({ days, recipes, opts, per, total, target, need = Infinity, max = 6 }) {
+  const R = new Map(recipes.map(r => [r.id, r])), list = [], now = days.map(d => d.map(m => ({ ...m }))), out = [], used = new Map(); let cost = total(now); const start = cost;
+  days.forEach((day, d) => day.forEach((m, i) => { if (m.left) return; const t = target?.(d), old = R.get(m.r), pay = per(old) * m.x, base = t ? miss(dayTotal(day, R), t) : 0, more = m.slot === 'd' && days[d + 1]?.some(y => y.left) ? 2 : 1;
+    const l = swaps(recipes, { ...opts, target: t }, day, i).filter(s => (!t || s.c <= base + .6) && s.r.n[6] * s.x >= old.n[6] * m.x * .7).map(s => ({ d, i, was: m.r, r: s.r.id, x: s.x, save: (pay - per(s.r) * s.x) * more })).filter(s => s.save > .3).sort((a, b) => b.save - a.save).slice(0, 6); if (l.length) list.push(l); }));
+  for (const l of list.sort((a, b) => b[0].save - a[0].save)) {
+    if (out.length >= max || start - cost >= need) break; const s = l.find(q => (used.get(q.r) || 0) < 2 && !now[q.d].some(m => m.r === q.r)); if (!s) continue;
+    const next = trade(now, [s]), c = total(next); if (cost - c < .4) continue; now.splice(0, now.length, ...next); out.push({ ...s, save: cost - c }); used.set(s.r, (used.get(s.r) || 0) + 1); cost = c;
+  }
+  return out;
+}
+/** The days with some meals traded. A dinner cooked twice changes the next day's lunch as well. */
+export function trade(days, list) { const out = days.map(d => d.map(m => ({ ...m }))); for (const { d, i, r, x } of list) { const m = out[d][i]; out[d][i] = { slot: m.slot, r, x }; const nx = m.slot === 'd' && out[d + 1]?.find(y => y.left); if (nx) { nx.r = r; nx.x = x; } } return out; }
 const nice = g => g >= 1000 ? `${Math.round(g / 50) / 20} kg` : g >= 100 ? `${Math.round(g / 10) * 10} g` : g >= 20 ? `${Math.round(g / 5) * 5} g` : `${Math.max(1, Math.round(g))} g`;
 const LIQ = new Set(['milk', 'soyamilk', 'oil', 'vegoil', 'sesame', 'soy', 'coconut', 'passata', 'fishsauce', 'maple']);
 const half = n => { const w = Math.floor(n + .001), r = n - w; return (w || '') + (r >= .75 ? '¾' : r >= .5 ? '½' : r >= .25 ? '¼' : '') || '¼'; };
@@ -52,6 +68,8 @@ export function measure(k, g, ing) {
 export const ingName = (k, ing, gf) => gf && ing[k].gf ? `Gluten free ${ing[k].n[0].toLowerCase()}${ing[k].n.slice(1)}` : ing[k].n;
 // "Apples 7" rather than "Apples 7 apples"
 const count = (name, n, u) => name.toLowerCase().includes(u[2].toLowerCase()) ? `${n}` : `${n} ${n === 1 ? u[1] : u[2]}`;
+/** The days still to eat, today included. Food cooked before today is already in the fridge, so today's leftovers are not bought again. */
+export function ahead(e, now) { if (!e?.days) return []; const n = Math.max(0, Math.round((Date.parse(now) - Date.parse(e.start)) / 864e5)); return e.days.slice(n).map((d, i) => i || !n ? d : d.filter(m => !m.left)); }
 /** Everything for the week, by aisle. Things sold whole are rounded up. */
 export function shopping(days, recipes, ing, aisles, { people = 1, gf } = {}) {
   const R = new Map(recipes.map(r => [r.id, r])), sum = new Map(), extra = new Set();

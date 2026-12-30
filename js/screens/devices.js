@@ -58,7 +58,7 @@ function Preview({ r, done }) {
 const HUES = { sleep: '#9085E9', steps: '#199E70', food: '#BF9310' };
 function Cover({ days, k }) {
   const l = coverage(days, k, today()), unit = k === 'sleep' ? 'night' : 'day'; if (!l.length) return html`<p class="note flush">${`No ${unit}s yet.`}</p>`;
-  return html`<div class="cov" style=${`--c:${HUES[k]}`}>${l.map(({ y, n, all }) => html`<div key=${y}><b>${y}</b><i aria-hidden="true"><span style=${`width:${n ? Math.max(3, Math.min(100, n / all * 100)) : 0}%`}></span></i><small>${n ? `${n} ${n === 1 ? unit : unit + 's'}` : 'None'}</small></div>`)}</div>`;
+  return html`<div class="covl" style=${`--c:${HUES[k]}`}>${l.map(({ y, n, all }) => html`<div key=${y}><b>${y}</b><i aria-hidden="true"><span style=${`width:${n ? Math.max(3, Math.min(100, n / all * 100)) : 0}%`}></span></i><small>${n ? `${n} ${n === 1 ? unit : unit + 's'}` : 'None'}</small></div>`)}</div>`;
 }
 /** Every year in Ledger, and one button to ask for all of them again. */
 function Held({ bring }) {
