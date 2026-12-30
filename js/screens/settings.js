@@ -76,7 +76,7 @@ const Credits = () => html`<div class="pad prose"><h3>Not medical advice</h3><p>
 /** A setting that search can jump to and point out. */
 let spot; const A = ({ id, children }) => html`<div id=${'set-' + id} class=${'at' + (spot === id ? ' hit' : '')}>${children}</div>`;
 const lineOf = l => l.filter(Boolean).join(', ');
-const MODES = [['auto', 'Match my phone'], ['dark', 'Dark'], ['light', 'Light'], ['black', 'Black']], TEXT = [['normal', 'Standard'], ['large', 'Large'], ['largest', 'Largest']], OPEN = [['today', 'Today'], ['train', 'Train'], ['food', 'Food'], ['wellbeing', 'Wellbeing'], ['progress', 'Progress']];
+const MODES = [['auto', 'Match my phone'], ['dark', 'Dark'], ['light', 'Light'], ['black', 'Black']], TEXT = [['normal', 'Standard'], ['large', 'Large'], ['largest', 'Largest']], OPEN = [['today', 'Today'], ['train', 'Train'], ['food', 'Food'], ['wellbeing', 'Wellbeing'], ['progress', 'Summary']];
 const MOCK = { dark: '--b:#101A17;--k:#F2F1EA;--c:#263731', light: '--b:#F4F3EC;--k:#14201C;--c:#FFFFFF', black: '--b:#000;--k:#F2F1EA;--c:#1F2A26', auto: '--k:#8FA097;--c:#7C8D8566' };
 const erase = () => confirmSheet({ title: 'Erase everything?', body: `All ${thousands(S.workouts.length)} workouts, your food diary, plans and settings on this phone are removed. So are the copies kept here. Only a backup file somewhere else can bring them back.`, yes: 'Erase everything', run: async () => { await dropCopies().catch(() => {}); await native?.keep?.phone(false).catch(() => {}); eraseAll(); } });
 const Nav = ({ i, t, s, to }) => html`<button class="src conn" onClick=${() => go(to)}><span class="lk"><${Icon} n=${i} /></span><span class="grow"><b>${t}</b><small>${s}</small></span><${Icon} n="next" s="18" /></button>`;

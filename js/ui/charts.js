@@ -79,7 +79,7 @@ export function PlateDiagram({ plates, bar }) {
 /** A small line or row of bars with no axes, for beside a figure that says the number. */
 export function Spark({ v, bars, on, w = 120, h = 40 }) {
   const l = bars || v, hi = Math.max(...l, 1e-9), lo = bars ? 0 : Math.min(...l), n = l.length;
-  if (bars) { const s = w / n, b = Math.min(24, s - 3); return html`<svg class="spark" width=${w} height=${h} aria-hidden="true">${l.map((x, i) => { const t = Math.max(2, x / hi * h); return html`<rect x=${i * s + (s - b) / 2} y=${h - t} width=${b} height=${t} rx=${Math.min(3, b / 2)} class=${i === on ? 'bar' : 'bar dim'} />`; })}</svg>`; }
+  if (bars) { const s = w / n, b = Math.min(24, Math.max(1, s - (s > 6 ? 3 : .6))); return html`<svg class="spark" width=${w} height=${h} aria-hidden="true">${l.map((x, i) => { const t = Math.max(2, x / hi * h); return html`<rect x=${i * s + (s - b) / 2} y=${h - t} width=${b} height=${t} rx=${Math.min(3, b / 2)} class=${i === on ? 'bar' : 'bar dim'} />`; })}</svg>`; }
   if (n < 2) return null; const X = i => 5 + i / (n - 1) * (w - 10), Y = x => h - 5 - (hi === lo ? .5 : (x - lo) / (hi - lo)) * (h - 10);
   return html`<svg class="spark" width=${w} height=${h} aria-hidden="true"><path class="ln" d=${l.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(x).toFixed(1)}`).join('')} /><circle class="dot" cx=${X(n - 1)} cy=${Y(l.at(-1))} r="4" /></svg>`;
 }

@@ -21,8 +21,9 @@ export const MENU = {
     ['Look back', [['review', 'cal', 'Your week'], ['checkin', 'chart', 'Weekly check-in'], ['clock', 'timer', 'Your day as a clock'], ['good', 'smile', 'What good looks like'], ['years', 'history', 'Over the years'], ['story', 'play', 'Your story so far']]],
     ['Your data', [['devices', 'watch', 'Watches and health data']]],
   ],
-  Progress: [
-    ['Strength', [['progress', 'progress', 'Overview'], ['progress/strength', 'dumbbell', 'Strength'], ['progress/muscles', 'user', 'Muscles'], ['progress/records', 'trophy', 'Records']]],
+  Summary: [
+    ['Everything', [['progress', 'chart', 'Summary'], ['years', 'history', 'Over the years']]],
+    ['Training', [['progress/overview', 'progress', 'Training overview'], ['progress/strength', 'dumbbell', 'Strength'], ['progress/muscles', 'user', 'Muscles'], ['progress/records', 'trophy', 'Records']]],
     ['Goals and habits', [['goals', 'flag', 'Your goals'], ['progress/calendar', 'cal', 'Training calendar']]],
     ['Look back', [['photos', 'camera', 'Progress photos'], ['month', 'play', 'Your month'], ['year', 'play', 'Your year']]],
   ],

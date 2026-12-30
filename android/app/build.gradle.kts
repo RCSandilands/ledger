@@ -19,8 +19,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Always above the watch app's number. The two share a name, so the higher one wins if both files are opened on a phone.
-        versionCode = 2033
-        versionName = "3.10"
+        versionCode = 2034
+        versionName = "3.11"
         ndk { abiFilters += if (project.hasProperty("emu")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }
     if (key.isNotEmpty()) signingConfigs.create("release") {

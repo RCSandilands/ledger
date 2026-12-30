@@ -8,13 +8,14 @@ import { BodyPair, Scale } from '../ui/bodymap.js';
 import { LineChart, Bars, YearGrid, Meter, Spark } from '../ui/charts.js';
 import { Radar, Key, COL } from '../ui/viz.js';
 import { Overview } from './overview.js';
+import { Summary } from './summary.js';
 import { Against } from './lifted.js';
 import { levelsFor } from './today.js';
-const TABS = [['overview', 'Overview'], ['strength', 'Strength'], ['muscles', 'Muscles'], ['calendar', 'Calendar'], ['records', 'Records']];
-export function Progress({ tab = 'overview', arg }) {
+const TABS = [['', 'Summary'], ['overview', 'Training'], ['strength', 'Strength'], ['muscles', 'Muscles'], ['calendar', 'Calendar'], ['records', 'Records']];
+export function Progress({ tab = '', arg }) {
   useStore();
-  return html`<main><${Head} title="Progress" /><${Areas} of=${TABS.map(([k, t]) => ['progress/' + k, t])} at=${'progress/' + tab} label="Progress" />
-    ${!S.workouts.length ? html`<${Empty} title="No workouts to chart yet" body="Finish a workout, or bring your history from another app, and your progress appears here." action="Go to Train" run=${() => go('train')} />` : tab === 'muscles' ? html`<${Muscles} m=${arg} />` : tab === 'calendar' ? html`<${Calendar} />` : tab === 'records' ? html`<${Records} />` : tab === 'strength' ? html`<${Strength} />` : html`<${Overview} />`}</main>`;
+  return html`<main><${Head} title=${tab === 'overview' ? 'Training overview' : (TABS.find(t => t[0] === tab) || TABS[0])[1]} /><${Areas} of=${TABS.map(([k, t]) => [k ? 'progress/' + k : 'progress', t])} at=${tab ? 'progress/' + tab : 'progress'} label="Summary" />
+    ${!TABS.some(t => t[0] && t[0] === tab) ? html`<${Summary} />` : !S.workouts.length ? html`<${Empty} title="No workouts to chart yet" body="Finish a workout, or bring your history from another app, and your progress appears here." action="Go to Train" run=${() => go('train')} />` : tab === 'muscles' ? html`<${Muscles} m=${arg} />` : tab === 'calendar' ? html`<${Calendar} />` : tab === 'records' ? html`<${Records} />` : tab === 'strength' ? html`<${Strength} />` : html`<${Overview} />`}</main>`;
 }
 export const RANGES = [[90, '3 months'], [365, '1 year'], [1095, '3 years'], [0, 'All']];
 function Strength() {
