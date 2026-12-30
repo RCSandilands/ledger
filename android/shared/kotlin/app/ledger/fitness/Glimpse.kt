@@ -58,6 +58,8 @@ class Caf(private val had: List<Pair<Double, Double>>, private val half: Double,
 }
 /** A month of days. `first` is the weekday of the 1st, from Monday, and each day is 0, 1 for trained or 2 for trained hard. */
 class Month(val title: String, val first: Int, val days: List<Int>, val today: Int) { val on get() = days.count { it > 0 }; val said get() = if (on == 1) "1 day trained" else "$on days trained" }
+/** A workout that was stopped part way. */
+class Parked(val name: String, val done: Int, val all: Int)
 /** A workout that is going on. `sent` is how many sets were marked on the watch that the phone has not answered yet. */
 class Live(val title: String, val ex: String, val set: Int, val of: Int, val what: String, val next: String, val rest: Long, val done: Boolean, val sent: Int) {
     /** Every set of this exercise has been marked, so the phone has to say what follows. */
@@ -130,6 +132,24 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
         if (at > 0 && clock - at > 3 * 3_600_000L || at == 0L && !fresh) null else Live(l.word("title"), l.word("ex").ifEmpty { l.word("title") }, l.int("set").coerceAtLeast(1) + sets, l.int("of"), l.word("what"), l.word("next"), l.optLong("rest", 0), l.optBoolean("done"), sets)
     }
     val muscles = now?.optJSONArray("muscles").words()
+    /** The date being counted down to, until it has passed. */
+    val count: Pair<String, LocalDate>? = part("count")?.let { x -> x.day("date")?.takeIf { it >= today }?.let { x.word("name").ifEmpty { "The big day" } to it } }
+    val parked = part("parked")?.takeIf { it.word("name").isNotEmpty() }?.let { Parked(it.word("name"), it.int("done"), it.int("all")) }
+    /** The buttons they chose, by name. */
+    val quick = (now?.optJSONArray("quick") ?: j.optJSONArray("quick")).words().distinct().take(4).ifEmpty { listOf("train", "scan", "add", "record") }
+    /** What they want to read on the lock screen. Nothing unless they turned it on. */
+    val lock = (now?.optJSONArray("lock") ?: j.optJSONArray("lock")).words()
+    /** Each of those that has something to say, as a name and the words. The session has no name, as it goes first. */
+    val lines: List<Pair<String, String>> get() = lock.mapNotNull { k -> when (k) {
+        "next" -> day?.let { "" to (if (it.kind == "done") "${it.big}, done" else it.big) }
+        "water" -> water?.let { "Water" to if (it.goal > 0) "${litres(it.v)} of ${litres(it.goal)} l" else "${litres(it.v)} l" }
+        "food" -> kcal?.takeIf { it.goal > 0 }?.let { "Food" to if (it.v > it.goal) "${(it.v - it.goal).whole()} kcal over" else "${it.left.whole()} kcal left" }
+        "protein" -> prot?.let { "Protein" to if (it.goal > 0) "${it.v.whole()} of ${it.goal.whole()} g" else "${it.v.whole()} g" }
+        "steps" -> steps?.takeIf { it.v > 0 }?.let { "Steps" to "${it.v.whole()} steps" }
+        "sleep" -> sleep?.let { "Sleep" to "${(it.h * 60).roundToInt() / 60} h ${(it.h * 60).roundToInt() % 60} min asleep" }
+        "count" -> count?.let { (n, d) -> val x = d.toEpochDay() - today.toEpochDay(); n to if (x == 0L) "today" else "$x ${if (x == 1L) "day" else "days"} to go" }
+        "streak" -> streak?.let { "Streak" to "$it ${if (it == 1) "week" else "weeks"} in a row" }
+        else -> null } }
     /** Kept for two days after the pages last spoke, by when there is none left to show. */
     val caf = part("caf")?.takeIf { then != null && today.toEpochDay() - then.toEpochDay() in 0..2 }?.let { x ->
         val had = x.optJSONArray("d").let { l -> if (l == null) emptyList() else (0 until l.length()).mapNotNull { i -> l.optJSONArray(i)?.nums()?.takeIf { it.size == 2 && it[0] > 0 }?.let { it[0] to it[1] } } }

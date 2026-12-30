@@ -26,7 +26,7 @@ fun full(date: String = "2026-12-26", light: Boolean = false, first: String = da
      "month":{"title":"${d.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.UK)}","first":${d.withDayOfMonth(1).dayOfWeek.value - 1},"days":[${(1..d.lengthOfMonth()).joinToString { if (it > d.dayOfMonth) "0" else if (it % 7 == 3) "2" else if (it % 7 == 1 || it % 7 == 5) "1" else "0" }}],"today":${d.dayOfMonth}},
      "caf":{"d":[[140,-960],[140,480],[75,${java.time.LocalTime.now().toSecondOfDay() / 60 - 70}]],"half":5,"bed":1390},"goals":[{"name":"Squat, 100 kg","k":"lift","f":0.62,"now":"87.5 kg","to":"100 kg","done":false,"say":"41 days left"},{"name":"Run 100 km","k":"run","f":0.48,"now":"48 km","to":"100 km","done":false,"say":"22 days left"},{"name":"8,000 steps a day","k":"steps","f":1,"now":"8,240","to":"8,000","done":true,"say":"Reached"}],
      "live":${if (live) """{"title":"Full body A","ex":"Bench press","set":2,"of":4,"what":"60 kg for 8","next":"Row","rest":0,"done":false}""" else "null"}}""")
-    for (k in more.keys()) to.put(k, more.get(k)); return j.toString()
+    to.put("count", JSONObject().put("name", "Edinburgh half marathon").put("date", d.plusDays(47).toString())); if (!live) to.put("parked", JSONObject().put("name", "Push day").put("done", 5).put("all", 14)); for (k in more.keys()) to.put(k, more.get(k)); return j.toString()
 }
 
 @RunWith(RobolectricTestRunner::class)

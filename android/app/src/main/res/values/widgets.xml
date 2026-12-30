@@ -20,6 +20,8 @@
     <string name="w_plan">Plan progress</string><string name="w_plan_what">Which week of your plan you are in and how much is done</string>
     <string name="w_ready">Recovery</string><string name="w_ready_what">How ready you are today, in words, with last night’s sleep</string>
     <string name="w_caf">Caffeine</string><string name="w_caf_what">What is still in you now, and what will be left at bedtime</string>
+    <string name="w_live">Workout</string><string name="w_live_what">The rest countdown with buttons, or a stopped workout to resume</string>
+    <string name="w_count">Countdown</string><string name="w_count_what">Days to your race or any date you choose</string>
     <string name="w_goals">Your goals</string><string name="w_goals_what">How far along each of your goals is</string>
     <string name="look_name">Widget style</string>
 </resources>

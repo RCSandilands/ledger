@@ -66,7 +66,7 @@ export function soFar(w, index, exs, now = Date.now()) {
 /** What the phone shows outside Ledger while a workout is open. Null when there is nothing to show. */
 export function onLock(w, rest, name, say, now = Date.now()) {
   if (!w || w.duo || !w.entries.length) return null; const st = facing(w), s = st.now, set = q => q.k === 'warm' ? 'Warm-up' : `${placeText(q)}${say(q.e.sets[q.i]) ? `, ${say(q.e.sets[q.i])}` : ''}`, ex = q => name(q.k === 'warm' ? q.p.ex : q.e.ex), on = rest && rest.end > now;
-  return { to: w.guide ? 'guided' : 'workout', start: w.start, held: w.held || 0, n: st.n, of: st.list.length, t: s ? ex(s) : 'All your sets are done', s: s ? set(s) : 'Open Ledger to finish the workout', done: !s, rest: on && !rest.hold ? rest.end : 0, hold: on && rest.hold ? rest.end : 0, what: on && rest.hold ? rest.hold.name : '' };
+  return { to: w.guide ? 'guided' : 'workout', start: w.start, held: w.held || 0, n: st.n, of: st.list.length, t: s ? ex(s) : 'All your sets are done', s: s ? set(s) : 'Open Ledger to finish the workout', done: !s, rest: on && !rest.hold ? rest.end : 0, total: on ? rest.total : 0, hold: on && rest.hold ? rest.end : 0, what: on && rest.hold ? rest.hold.name : '' };
 }
 
 /* Stopping part way, and picking up again */

@@ -15,6 +15,15 @@ import { facing } from './guide.js';
 import { topRate } from './health.js';
 import { runParts, runOf, nounOf } from './programmes.js';
 import { sess } from './events.js';
+import { counts } from './session.js';
+/** What can be a quick button, in the order they are offered: [name in full, short name, page] */
+export const QUICK = { train: ['Workout', 'Workout', 'train'], scan: ['Scan food', 'Scan', 'scan'], add: ['Add food', 'Food', 'add'], record: ['Record a run', 'Run', 'record'], heat: ['Sauna and steam', 'Sauna', 'heat'], calm: ['Breathe', 'Breathe', 'calm'], caffeine: ['Caffeine', 'Caffeine', 'caffeine'], shopping: ['Shopping list', 'Shopping', 'shopping'], wellbeing: ['Water and sleep', 'Wellbeing', 'wellbeing'], search: ['Search or log', 'Search', 'search'] };
+export const quickOf = p => { const l = (p?.quickw || []).filter((k, i, a) => Object.hasOwn(QUICK, k) && a.indexOf(k) === i).slice(0, 4); return l.length ? l : ['train', 'scan', 'add', 'record']; };
+/** What the daily line on the lock screen can say. */
+export const LOCKS = [['next', 'Today’s session'], ['water', 'Water'], ['food', 'Food left'], ['steps', 'Steps'], ['protein', 'Protein'], ['sleep', 'Last night’s sleep'], ['count', 'Days to your event'], ['streak', 'Your streak']];
+export const lockOf = p => p?.lockDay?.on ? LOCKS.map(l => l[0]).filter(k => (p.lockDay.show || ['next', 'water', 'food', 'steps']).includes(k)) : [];
+/** The date to count down to: one chosen by hand, or the next event in a plan. */
+export function countTo(S, now) { const c = S.profile?.countTo; if (c?.date >= now) return { name: c.name || 'The big day', date: c.date, own: true }; const e = S.plans.filter(p => p.on && p.kind === 'event' && p.date >= now).sort((a, b) => a.date < b.date ? -1 : 1)[0]; return e ? { name: e.name, date: e.date } : null; }
 const r1 = v => Math.round(v * 10) / 10, some = o => { const q = Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length))); return Object.keys(q).length ? q : null; };
 const last = (l, n) => l.slice(-n).map(x => r1(x.v));
 /** Everything they need, as plain figures. o: { title, target, accent, light, muscles } */
@@ -45,7 +54,10 @@ export function runToday(S, now) {
 /** The parts that need recipes, a plan or a workout. Each is left out when there is nothing to say. */
 export function more(S, now, o) {
   const p0 = S.profile;
+  const to = countTo(S, now), park = p0.parked?.[0];
   const e = S.eat, B = o.book, p = S.plans.find(x => x.on && !x.kind) || S.plans.find(x => x.on && x.weeks && x.days?.length), g = p && progress(p, S.workouts), b = S.profile.budget, out = {}, m0 = now.slice(0, 8) + '01', len = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7), 0)).getUTCDate(), sets = d => S.workouts.filter(w => w.date === d).reduce((a, w) => a + w.entries.reduce((n, x) => n + x.sets.length, 0), 0);
+  if (to) out.count = { name: to.name, date: to.date }; if (lockOf(p0).length) out.lock = lockOf(p0); if (p0.quickw) out.quick = quickOf(p0);
+  if (park && !S.active) { const c = counts(park); out.parked = { name: park.name || (o.name && park.entries[0] ? o.name(park.entries[0].ex) : 'Workout'), done: c.done, all: c.all }; }
   out.month = { title: new Date(m0 + 'T12:00Z').toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }), first: (new Date(m0 + 'T12:00Z').getUTCDay() + 6) % 7, days: Array.from({ length: len }, (_, i) => { const d = addDays(m0, i); return !S.workouts.some(w => w.date === d) ? 0 : sets(d) >= 16 ? 2 : 1; }), today: +now.slice(8) };
   // Caffeine goes as the drinks themselves, so a widget can work out the hour it is looked at in. Minutes count from midnight today, and are below nought for the days before.
   const caf = [2, 1, 0].flatMap(k => doses(S, addDays(now, -k)).map(d => [Math.round(d.mg), Math.round(d.at - k * 1440)])); if (caf.length) out.caf = { d: caf, half: S.profile.cafHalf || 5, bed: Math.min(1739, bedtime(S.days, now).at) };

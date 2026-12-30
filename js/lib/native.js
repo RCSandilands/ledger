@@ -52,7 +52,7 @@ export const native = N && !demo ? {
   /** What the watch recorded and sent over, until each is taken. */
   runs: N.watchRuns ? () => call('watchRuns').then(JSON.parse) : null, ran: id => N.ranTaken?.(id),
   /** The open workout, for the lock screen: what is next and when the rest ends. null takes it away. */
-  work: N.work ? o => N.work(o ? JSON.stringify(o) : '') : null, canNote: N.canNote ? () => N.canNote() : null,
+  work: N.work ? o => N.work(o ? JSON.stringify(o) : '') : null, noteSettings: N.noteSettings ? () => N.noteSettings() : null, canNote: N.canNote ? () => N.canNote() : null,
 } : null;
 // A web view has no screen lock or speech of its own, so the app stands in for both.
 if (N) {

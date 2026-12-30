@@ -1,4 +1,4 @@
-import { html, useStore, Icon, Line, Sec, openSheet, closeSheet, go, toast } from '../ui/kit.js';
+import { html, useStore, useEffect, Icon, Line, Sec, openSheet, closeSheet, go, toast } from '../ui/kit.js';
 import { S, ex, resume, saveParked, dropParked, bringBack, discardActive, reopenWorkout, shelve } from '../lib/store.js';
 import { canReopen, counts } from '../lib/session.js';
 import { iso, ago, today } from '../lib/dates.js';
@@ -23,5 +23,7 @@ const More = ({ w }) => { const { done } = counts(w); return html`<div class="pa
 export function Stopped() {
   useStore(); return parked().map(w => { const { done, all } = counts(w), next = w.entries.find(e => e.sets.some(s => !s.done)); return html`<section class="card stopd" key=${w.id}><div class="stopd-t"><div class="grow"><h2>${nameOf(w)}</h2><p class="mut">${`${done} of ${many(all, 'set')} done. Stopped ${when(w.held)}.`}</p></div><button class="iconbtn" aria-label=${`Options for ${nameOf(w)}`} onClick=${() => openSheet(() => html`<${More} w=${w} />`, { label: nameOf(w) })}><${Icon} n="more" /></button></div><span class="stopd-b" aria-hidden="true"><u style=${`width:${all ? done / all * 100 : 0}%`}></u></span>${next && done > 0 && html`<p class="stopd-n">Next is ${ex(next.ex).name}</p>`}<button class="btn primary" onClick=${() => { resume(w.id); reopen(); }}><${Icon} n="play" s="20" />Resume</button></section>`; });
 }
+/** Where the widget's Resume button leads: straight back into the one stopped last. */
+export function ResumeNow() { useEffect(() => { const w = parked()[0]; if (w && !S.active) resume(w.id); location.replace('#/workout'); }, []); return html`<main></main>`; }
 /** The last workout, when it was finished recently enough to open again. */
 export function JustDone() { useStore(); const w = S.workouts.find(free); return w ? html`<${Sec} title="Finished too soon?" note="Opens it again with any sets you had left. The time in between is not counted."><div class="blk"><${Line} m=${+w.date.slice(8)} m2=${ago(w.date)} title=${workoutTitle(w)} sub=${`${many(counts(w).all, 'set')} saved`} right=${html`<span class="btn sm">Carry on</span>`} onClick=${() => carryOnWith(w)} /></div></${Sec}>` : null; }

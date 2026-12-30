@@ -3,6 +3,7 @@ package app.ledger.fitness
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.ClipData
 import android.content.Intent
@@ -13,11 +14,14 @@ import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.util.Base64
+import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
@@ -195,7 +199,7 @@ class MainActivity : ComponentActivity() {
         }
         web.addJavascriptInterface(Bridge(), "LedgerNative")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (!gone && web.canGoBack()) web.goBack() else moveTaskToBack(true) }
+            override fun handleOnBackPressed() { if (face == null && !gone && web.canGoBack()) web.goBack() else moveTaskToBack(true) }
         })
         Alerts.channels(this)
         if (state == null) take(intent)
@@ -247,8 +251,35 @@ class MainActivity : ComponentActivity() {
 
     /** Still listens when it is out of sight, as the phone is often in a pocket while the watch is used. */
     private val hear: () -> Unit = { runOnUiThread { js("globalThis.ledgerTapped&&ledgerTapped()") } }
-    override fun onStart() { super.onStart(); Alerts.off(this); if (gone) recreate() }
-    override fun onStop() { super.onStop(); cool(); if (!isFinishing) Alerts.training(this) }
+    override fun onStart() { super.onStart(); Alerts.off(this); if (gone) return recreate(); lock() }
+    override fun onStop() { super.onStop(); cool(); if (!isFinishing) { Alerts.training(this); if (over) cover() } }
+    /** The page is hidden as soon as the screen goes dark, before anyone can wake it again. */
+    override fun onPause() { super.onPause(); if (over && !getSystemService(PowerManager::class.java).isInteractive) cover() }
+    override fun onResume() { super.onResume(); lock() }
+
+    /** The countdown that covers Ledger while the phone is locked. */
+    private var face: Face? = null
+    /** Whether Ledger may be seen over the lock screen at all: only in a workout or a timer, and only if they have not turned it off. */
+    private var over = false
+    private var awake = false
+    private val locked get() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    private fun lock() {
+        if (Build.VERSION.SDK_INT < 27) return
+        val on = Alerts.current(this)?.optBoolean("big") == true; if (locked) cover() else uncover()
+        if (on != over) { over = on; setShowWhenLocked(on) }
+    }
+    private fun cover() {
+        if (face != null || gone || Build.VERSION.SDK_INT < 27) return; val frame = web.parent as? FrameLayout ?: return
+        val f = Face(this, { Alerts.pressed(this, it, quiet = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }, { getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, null) }) { if (locked || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) true else { frame.post { uncover() }; false } }
+        face = f; web.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; web.clearFocus(); web.isFocusable = false
+        frame.addView(f, FrameLayout.LayoutParams(-1, -1)); stay()
+    }
+    private fun uncover() {
+        val f = face ?: return; if (locked) return; (f.parent as? FrameLayout)?.removeView(f); face = null
+        web.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO; web.isFocusable = true; web.isFocusableInTouchMode = true; stay()
+    }
+    /** The lock screen is left to go dark by itself, however long the workout is. */
+    private fun stay() { if (awake && face == null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 
     override fun onDestroy() { if (Widgets.heard === hear) Widgets.heard = null; if (wearing) strap.stop(); voice?.shutdown(); if (!gone) web.destroy(); super.onDestroy() }
 
@@ -291,7 +322,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun samState(): String = runCatching { Samsung.state(applicationContext) }.getOrDefault("none")
         @JavascriptInterface fun samAsk(id: String) { lifecycleScope.launch { reply(id, true, try { Samsung.ask(this@MainActivity).toString() } catch (e: CancellationException) { throw e } catch (e: Throwable) { Sam.bad("busy").toString() }) } }
         @JavascriptInterface fun samRead(id: String, from: String) { answer(id, "Samsung Health did not answer. Try again in a minute.") { Samsung.read(applicationContext, from.toLong()).toString() } }
-        @JavascriptInterface fun awake(on: Boolean) = runOnUiThread { if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        @JavascriptInterface fun awake(on: Boolean) = runOnUiThread { awake = on; stay() }
         @JavascriptInterface fun say(text: String) = runOnUiThread {
             if (voice == null) voice = TextToSpeech(this@MainActivity) { if (it == TextToSpeech.SUCCESS) { voice?.language = Locale.UK; if (text.isNotEmpty()) voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "l") } }
             else if (text.isEmpty()) voice?.stop() else voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "l")
@@ -364,7 +395,9 @@ class MainActivity : ComponentActivity() {
         /** Asks the home screen to add a widget. False if it does not take them this way. */
         @JavascriptInterface fun pinWidget(kind: String): Boolean = runCatching { Widgets.pin(applicationContext, kind) }.getOrDefault(false)
         /** The workout that is open, or nothing. It shows outside Ledger whenever the pages are out of sight. */
-        @JavascriptInterface fun work(json: String) = runOnUiThread { if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) Alerts.work(applicationContext, json) else Alerts.heard(applicationContext, json) }
+        @JavascriptInterface fun work(json: String) = runOnUiThread { if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) Alerts.work(applicationContext, json) else Alerts.heard(applicationContext, json); lock(); face?.draw() }
+        /** Ledger's own page in the phone's settings, where its notifications can be let onto the lock screen. */
+        @JavascriptInterface fun noteSettings() = runOnUiThread { runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) } }
         @JavascriptInterface fun canNote(): Boolean = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
         /** Something sent with the phone's Share button, given once: {kind: 'image', type, b64} or {kind: 'text', text}. */
         @JavascriptInterface fun shared(): String = sent.also { sent = "" }

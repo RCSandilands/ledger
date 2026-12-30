@@ -17,7 +17,7 @@ private class Bit(val v: RemoteViews, val h: Float, val drop: Int = 0, val gap: 
 /** Draws one widget at one size, in dp. */
 class Panel(private val c: Context, private val g: Glimpse, private val w: Float, private val h: Float, private val style: Style = Style(), pale: Boolean = false) {
     private val light = if (style.back == "none") pale else g.light
-    private val look = Look(light, g.accent, style.plain, style.back == "none")
+    private val look = Look(light, if (style.tint != 0) style.tint else g.accent, style.plain, style.back == "none")
     private val fs = c.resources.configuration.fontScale
     private val dots = c.resources.displayMetrics.density
     private val art = Draw(min(dots, 3f))
@@ -53,7 +53,7 @@ class Panel(private val c: Context, private val g: Glimpse, private val w: Float
         val e = px(edge); r.setViewPadding(b, e, px(top), e, px(top)); r.setOnClickPendingIntent(b, Widgets.open(c, k.to))
         when (k.id) {
             "today" -> today(r, b); "rings" -> rings(r, b); "next" -> next(r, b); "water" -> water(r, b); "food" -> food(r, b); "sleep" -> sleep(r, b); "body" -> body(r, b); "steps" -> steps(r, b); "week" -> week(r, b); "muscles" -> muscles(r, b); "quick" -> quick(r, b); "habits" -> habits(r, b)
-            "dash" -> dash(r, b); "shop" -> shop(r, b); "meals" -> meals(r, b); "budget" -> budget(r, b); "month" -> month(r, b); "plan" -> plan(r, b); "ready" -> ready(r, b); "caf" -> caf(r, b); "goals" -> goals(r, b)
+            "dash" -> dash(r, b); "shop" -> shop(r, b); "meals" -> meals(r, b); "budget" -> budget(r, b); "month" -> month(r, b); "plan" -> plan(r, b); "ready" -> ready(r, b); "caf" -> caf(r, b); "goals" -> goals(r, b); "live" -> live(r, b); "count" -> count(r, b)
         }
         return r
     }
@@ -205,7 +205,7 @@ class Panel(private val c: Context, private val g: Glimpse, private val w: Float
     }
 
     private fun next(r: RemoteViews, id: Int) {
-        val live = g.live; if (live != null && !live.done) return going(r, id, live)
+        Turn.of(c)?.takeIf { !it.heat && !it.done }?.let { return timer(r, id, it) }; val live = g.live; if (live != null && !live.done) return going(r, id, live)
         val d = g.next; val now = g.day
         if (d == null) return if (now != null) none(r, id, R.drawable.ic_train, now.big, "Nothing else is planned yet") else none(r, id, R.drawable.ic_train, "Next workout", SETUP)
         val mine = d.date == g.today; val tag = if (mine) d.top.ifEmpty { "Today" } else named(d.date, g.today); val icon = if (d.kind == "run") R.drawable.ic_run else R.drawable.ic_train
@@ -218,6 +218,34 @@ class Panel(private val c: Context, private val g: Glimpse, private val w: Float
         val say = if (today.isEmpty()) emptyList() else listOf(text(today, look.ink, 13f, 1, 8, 8f))
         stack(r, id, ih, (if (lead != null) listOf(lead) else words(iw, 23f)) + say + space + after + (if (mine) listOf(if (after.isEmpty()) Bit(v(R.layout.w_gap), 0f) else space, start(iw, 46f)) else emptyList()))
     }
+    /** The clock of the workout. The phone moves it by itself, so it is right between one drawing and the next. */
+    private fun chron(x: Turn, sp: Float, colour: Int = look.ink, gap: Float = 2f) = Bit(v(R.layout.w_chron).apply {
+        val now = System.currentTimeMillis(); val at = android.os.SystemClock.elapsedRealtime(); setTextColor(R.id.time, colour); setTextViewTextSize(R.id.time, TypedValue.COMPLEX_UNIT_SP, sp)
+        setChronometerCountDown(R.id.time, x.until > 0); setChronometer(R.id.time, at + (if (x.until > 0) x.until else x.start) - now, null, true)
+    }, line(sp), 0, gap)
+    /** The open workout with its countdown and buttons; or one that was stopped; or what is next. */
+    private fun live(r: RemoteViews, id: Int) {
+        Turn.of(c)?.let { return timer(r, id, it) }; g.live?.let { return going(r, id, it) }; val p = g.parked ?: return next(r, id)
+        val go = Widgets.open(c, "resume"); r.setOnClickPendingIntent(id, go); val say = "${p.done} of ${p.all} sets done"; val part = Goal(p.done.toDouble(), p.all.toDouble()).part
+        if (low) return across(r, id, if (iw >= 260) gauge(R.drawable.ic_train, look.accent, part) else null, spot, if (iw >= 170) btn("Resume", 84f, go, min(46f, ih), "Resume ${p.name}").v else null, 84f) { room -> listOf(text("Stopped", look.accent, 13f, drop = 1, gap = 0f, bold = true, room = room), title(p.name, 19f, room, 3f), text(say, drop = 2, gap = 3f, room = room)) }
+        stack(r, id, ih, listOf(text("Stopped part way", look.accent, 13f, drop = 1, gap = 0f, bold = true), title(p.name, 23f, iw, 4f), text(say, drop = 2, gap = 4f), bar(part, look.accent, drop = 3), space, btn("Resume", iw, go, 46f, "Resume ${p.name}")))
+    }
+    private fun timer(r: RemoteViews, id: Int, x: Turn) {
+        r.setOnClickPendingIntent(id, Widgets.open(c, if (x.heat) "heat" else "workout")); val tag = if (x.resting) "Rest" else if (x.holding) x.title else "Workout"; val under = if (x.holding) x.say else x.title
+        fun press(wide: Float, tall: Float, n: Int = 2) = x.acts.take(n).let { l -> if (l.isEmpty()) null else if (l.size == 1) btn(l[0].second, wide, Alerts.tap(c, l[0].first), tall) else Bit(v(R.layout.w_line).apply { removeAllViews(R.id.box); val each = (wide - 8) / 2; addView(R.id.box, btn(if (each < 110) "Skip" else l[0].second, each, Alerts.tap(c, l[0].first), tall, l[0].second).v); addView(R.id.box, side(8f)); addView(R.id.box, btn(if (each < 110) "+30 s" else l[1].second, each, Alerts.tap(c, l[1].first), tall, l[1].second).v) }, tall, 0, 10f) }
+        val time = { sp: Float, gap: Float -> if (x.held) big("Paused", sp = sp, gap = gap) else chron(x, sp, if (x.until > 0) look.accent else look.ink, gap) }
+        if (low) { val b = if (iw >= 190) press(86f, min(46f, ih), 1) else null; return across(r, id, null, 0f, b?.v, 86f) { room -> val all = if (x.holding) "$tag, ${x.say.replaceFirstChar { it.lowercase() }}" else if (x.resting) "Rest, ${x.title}" else x.title; listOf(time(27f, 0f), text(if (width(all, 13f, false) <= room) all else x.title, look.ink, 13f, drop = 1, gap = 2f, room = room), text(if (x.resting) "Next: ${x.plain}" else if (x.holding) x.say else x.plain, drop = 2, gap = 2f, room = room)) } }
+        val tall = h > 210; val more = if (x.holding) emptyList() else listOf(text(if (x.resting) "Next: ${x.plain}" else x.plain, drop = 3, gap = 4f, lines = if (tall) 2 else 1))
+        stack(r, id, ih, (if (tall && x.acts.isEmpty()) listOf(space) else emptyList()) + listOf(head(if (x.heat) R.drawable.ic_steam else R.drawable.ic_timer, tag, if (x.sum.isEmpty()) "" else "${x.n} of ${x.of} sets", look.accent, 4), time(if (tall) 46f else 34f, 4f), text(under, look.ink, 16f, if (x.holding) 2 else 1, 1, 4f, bold = !x.holding)) + more + space + listOfNotNull(press(iw, 46f)))
+    }
+    /** Days to go until a race or any date they chose. */
+    private fun count(r: RemoteViews, id: Int) {
+        val x = g.count ?: return none(r, id, R.drawable.ic_flag, "Countdown", if (g.empty) SETUP else "Choose a date in Settings, Widgets"); val far = x.second.toEpochDay() - g.today.toEpochDay(); val on = x.second.dayOfMonth.toString() + " " + x.second.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.UK)
+        val n = if (far == 0L) "Today" else far.toString(); val unit = if (far == 0L) "" else if (far == 1L) "day to go" else "days to go"; val weeks = if (far in 14..400) "${far / 7} weeks" + (if (far % 7 > 0) " and ${far % 7} ${if (far % 7 == 1L) "day" else "days"}" else "") else ""
+        if (low) return across(r, id, if (iw >= 200) badge(R.drawable.ic_flag, look.accent) else null, spot) { room -> listOf(big(n, unit, 26f, room, 0f), text(x.first, look.ink, 14f, drop = 1, gap = 2f, bold = true, room = room), text(on, drop = 2, gap = 2f, room = room)) }
+        stack(r, id, ih, listOf(Bit(badge(R.drawable.ic_flag, look.accent, 40f), 40f, 4), space, big(n, "", if (h > 230) 64f else (ih * 0.36f / fs).coerceIn(24f, 50f), iw, 4f), text(unit, look.accent, 15f, drop = 0, gap = 0f, bold = true), text(x.first, look.ink, 16f, if (h > 170) 2 else 1, 2, 8f, bold = true), text(on, drop = 3, gap = 3f)) + (if (h > 260 && weeks.isNotEmpty()) listOf(text(weeks, drop = 4, gap = 3f)) else emptyList()))
+    }
+
     /** The workout that is going on now. */
     private fun going(r: RemoteViews, id: Int, x: Live) {
         val go = { wide: Float, tall: Float -> btn("Go back to it", wide, Widgets.open(c, "workout"), tall) }; val what = if (x.over) (if (x.next.isEmpty()) "All sets done" else "Next: ${x.next}") else x.what
@@ -340,8 +368,8 @@ class Panel(private val c: Context, private val g: Glimpse, private val w: Float
     }
 
     private fun quick(r: RemoteViews, id: Int) {
-        val e = px(if (h < 84) 8f else 10f); r.setViewPadding(id, e, e, e, e); val gap = 8f; val row = w > h * 2.2f || h < 116; val iw = w - 20; val ih = h - if (h < 84) 16 else 20; val many = ((iw + gap) / (44 + gap)).toInt().coerceIn(2, 4); val cw = if (row) (iw - gap * (many - 1)) / many else (iw - gap) / 2; val ch = if (row) ih else (ih - gap) / 2
-        val all = listOf(listOf("train", "Workout", R.drawable.ic_train, "Workout"), listOf("scan", "Scan food", R.drawable.ic_scan, "Scan"), listOf("add", "Add food", R.drawable.ic_add, "Food"), listOf("record", "Record a run", R.drawable.ic_run, "Run"))
+        val e = px(if (h < 84) 8f else 10f); r.setViewPadding(id, e, e, e, e); val gap = 8f; val row = w > h * 2.2f || h < 116; val iw = w - 20; val ih = h - if (h < 84) 16 else 20; val many = ((iw + gap) / (44 + gap)).toInt().coerceIn(2, 4).coerceAtMost(g.quick.size); val cw = if (row) (iw - gap * (many - 1)) / many else (iw - gap) / 2; val ch = if (row) ih else (ih - gap) / 2
+        val all = QUICK.filter { it[0] in g.quick }.sortedBy { g.quick.indexOf(it[0]) }.ifEmpty { QUICK.take(4) }
         val l = all.take(if (row) many else 4); fun words(n: Int) = l.map { it[n] as String }
         /** The biggest that fits: every name in full on one line, in full on two, or in a word. */
         fun size(n: Int, lines: Int): Float { val s = words(n).flatMap { if (lines == 1) listOf(it) else it.split(' ') }.minOf { fit(it, 13f, cw - 10, 1f) }; return if (s >= 11f && ch >= 24 + 5 + line(s) * lines + 4) s else 0f }
@@ -351,7 +379,7 @@ class Panel(private val c: Context, private val g: Glimpse, private val w: Float
             setViewVisibility(R.id.name, if (name > 0) View.VISIBLE else View.GONE); setContentDescription(R.id.act, x[1] as String); setOnClickPendingIntent(R.id.act, Widgets.open(c, x[0] as String))
         }
         fun line(x: List<List<Any>>) = v(R.layout.w_rowfill).apply { removeAllViews(R.id.box); x.forEachIndexed { i, y -> if (i > 0) addView(R.id.box, side(gap)); addView(R.id.box, cell(y)) } }
-        if (row) r.addView(id, line(l)) else { r.addView(id, line(l.take(2))); r.addView(id, v(R.layout.w_gap).apply { setViewPadding(R.id.gap, 0, px(gap), 0, 0) }); r.addView(id, line(l.drop(2))) }
+        if (row || l.size < 3) r.addView(id, line(l)) else { r.addView(id, line(l.take(2))); r.addView(id, v(R.layout.w_gap).apply { setViewPadding(R.id.gap, 0, px(gap), 0, 0) }); r.addView(id, line(l.drop(2))) }
     }
 
     private fun habits(r: RemoteViews, id: Int) {
@@ -454,5 +482,10 @@ class Panel(private val c: Context, private val g: Glimpse, private val w: Float
         if (ih < hh + s + 12) return stack(r, id, ih, listOf(head, space) + (day(if (iw > 270) 4 else 3).takeIf { it.isNotEmpty() }?.let { listOf(days(it, 1)) } ?: emptyList()))
         stack(r, id, ih, listOf(head, space, rings, Bit(v(R.layout.w_gap), 0f), space) + more)
     }
-    companion object { const val SETUP = "Open Ledger to set this up" }
+    companion object {
+        const val SETUP = "Open Ledger to set this up"
+        /** The page it opens, its name, its picture and its name in a word. The pages keep the same list, in js/lib/widget.js. */
+        val QUICK = listOf(listOf("train", "Workout", R.drawable.ic_train, "Workout"), listOf("scan", "Scan food", R.drawable.ic_scan, "Scan"), listOf("add", "Add food", R.drawable.ic_add, "Food"), listOf("record", "Record a run", R.drawable.ic_run, "Run"),
+            listOf("heat", "Sauna and steam", R.drawable.ic_steam, "Sauna"), listOf("calm", "Breathe", R.drawable.ic_calm, "Breathe"), listOf("caffeine", "Caffeine", R.drawable.ic_caf, "Caffeine"), listOf("shopping", "Shopping list", R.drawable.ic_shop, "Shopping"), listOf("wellbeing", "Water and sleep", R.drawable.ic_water, "Wellbeing"), listOf("search", "Search or log", R.drawable.ic_find, "Search"))
+    }
 }

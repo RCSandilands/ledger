@@ -41,13 +41,13 @@ object Store {
     /** Counts up each time the pages say how things stand, so a tap from the watch can wait for its answer. */
     val heard = java.util.concurrent.atomic.AtomicInteger()
     /** How one widget was chosen to look. */
-    fun style(c: Context, id: Int): Style { val p = c.getSharedPreferences("looks", Context.MODE_PRIVATE); return Style(p.getString("bg$id", null) ?: "solid", p.getBoolean("plain$id", false)) }
-    fun style(c: Context, id: Int, s: Style?) { c.getSharedPreferences("looks", Context.MODE_PRIVATE).edit().run { if (s == null) remove("bg$id").remove("plain$id") else putString("bg$id", s.back).putBoolean("plain$id", s.plain) }.commit() }
+    fun style(c: Context, id: Int): Style { val p = c.getSharedPreferences("looks", Context.MODE_PRIVATE); return Style(p.getString("bg$id", null) ?: "solid", p.getBoolean("plain$id", false), p.getInt("tint$id", 0)) }
+    fun style(c: Context, id: Int, s: Style?) { c.getSharedPreferences("looks", Context.MODE_PRIVATE).edit().run { if (s == null) remove("bg$id").remove("plain$id").remove("tint$id") else putString("bg$id", s.back).putBoolean("plain$id", s.plain).putInt("tint$id", s.tint) }.commit() }
     fun muscles(c: Context): Bitmap? = map(c).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
 }
 
-/** The background is solid, clear or none. Plain leaves out the chosen colour. */
-class Style(val back: String = "solid", val plain: Boolean = false)
+/** The background is solid, clear or none. Plain leaves out the chosen colour, and a tint takes its place on this widget alone. */
+class Style(val back: String = "solid", val plain: Boolean = false, val tint: Int = 0)
 
 /** One of the widgets: the name the pages know it by, its class and the size it is to begin with. */
 class Kind(val id: String, val at: Class<out Board>, val w: Float, val h: Float, val to: String)
@@ -60,6 +60,7 @@ object Widgets {
         Kind("dash", DashWidget::class.java, 340f, 380f, "today"), Kind("shop", ShopWidget::class.java, 250f, 280f, "shopping"), Kind("meals", MealsWidget::class.java, 250f, 180f, "food"), Kind("budget", BudgetWidget::class.java, 160f, 180f, "budget"),
         Kind("month", MonthWidget::class.java, 250f, 280f, "progress"), Kind("plan", PlanWidget::class.java, 250f, 180f, "train"), Kind("ready", ReadyWidget::class.java, 250f, 180f, "ready"),
         Kind("caf", CafWidget::class.java, 250f, 180f, "caffeine"), Kind("goals", GoalsWidget::class.java, 250f, 180f, "goals"),
+        Kind("live", LiveWidget::class.java, 250f, 180f, "workout"), Kind("count", CountWidget::class.java, 160f, 180f, "train"),
     )
     /** Called when Ledger is open and something is tapped on the watch, so the pages can take it at once. */
     @Volatile var heard: (() -> Unit)? = null
@@ -68,7 +69,7 @@ object Widgets {
     fun redraw(c: Context, only: String? = null, first: String? = null) {
         val m = AppWidgetManager.getInstance(c) ?: return; val g = Store.glimpse(c); var any = false
         for (k in KINDS.sortedBy { it.id != first }) { val ids = m.getAppWidgetIds(ComponentName(c, k.at)); if (ids.isEmpty()) continue; any = true; if (only == null || only == k.id) ids.forEach { show(c, m, k, it, g) } }
-        midnight(c, any)
+        if (only != null) return; midnight(c, any || g.lock.isNotEmpty()); Alerts.channels(c); Alerts.today(c)
     }
     fun show(c: Context, m: AppWidgetManager, k: Kind, id: Int, g: Glimpse) {
         runCatching { m.updateAppWidget(id, views(c, k, g, sizes(m.getAppWidgetOptions(id), k), Store.style(c, id))) }.onFailure { android.util.Log.w("Ledger", "The ${k.id} widget was not drawn", it) }
@@ -137,3 +138,5 @@ class ReadyWidget : Board("ready")
 /** Drawn again every half hour, as what is left falls by itself. */
 class CafWidget : Board("caf")
 class GoalsWidget : Board("goals")
+class LiveWidget : Board("live")
+class CountWidget : Board("count")
