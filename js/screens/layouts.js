@@ -27,6 +27,7 @@ import { useBook } from './eat.js';
 import { openScanner } from './scan.js';
 import { levelsFor } from './today.js';
 import { glance } from './goals.js';
+import { cafNow, cafSheet, CafMini, CafToday } from './caffeine.js';
 const cap = s => s[0].toUpperCase() + s.slice(1), low = s => s[0].toLowerCase() + s.slice(1), litres = ml => Math.round(ml / 100) / 10, water = (now, n) => { feel.tap(); setDay(now, { water: Math.max(0, (dayLog(now).water || 0) + n) }); };
 /** Everything the layouts need to know about today, worked out once. */
 function useDay() {
@@ -52,7 +53,7 @@ function MealLead({ D }) {
   const m = mealNow(D.h) === 's' ? 'd' : mealNow(D.h), x = D.planned(m), title = mealName(m);
   return html`<div class="card nlead"><small>Next</small><h2>${x ? x.rec.name : title}</h2><p class="mut">${x ? `${title}, on your eating plan` : D.items.length ? D.food : 'Type it, scan it or pick something you had before'}</p><div class="two-a">${x ? html`<button class="btn primary" onClick=${x.log}>Ate this</button><button class="btn" onClick=${x.go}>See the recipe</button>` : html`<button class="btn primary" onClick=${() => go(`add/${D.now}/${m}`)}>Add ${title.toLowerCase()}</button><button class="btn" onClick=${() => openScanner({ date: D.now, meal: m })}><${Icon} n="scan" s="20" />Scan</button>`}</div></div>`;
 }
-export function NowLayout() {
+export function NowLayout({ caf }) {
   const D = useDay(), aims = glance(), k = S.active ? 'none' : N.lead({ h: D.h, due: D.due.length > 0, did: D.did.length > 0, meals: D.meals, usual: D.usual }), dw = D.d.water || 0, free = !activePlan() && !activeRun() && !activeEvent(), w = D.did[0];
   return html`<${Brief} D=${D} />
     ${k === 'train' && html`<${TrainCard} s=${D.due[0]} />`}${k === 'meal' && html`<${MealLead} D=${D} />`}
@@ -64,13 +65,14 @@ export function NowLayout() {
       ${k !== 'done' && D.did.map(x => html`<${Row} key=${x.id} done i="check" t=${x.name} s=${x.mins ? `Done, ${x.mins} minutes` : 'Done'} to=${() => go('workout/' + x.id)} />`)}
       <${Row} i="food" t="Food" s=${D.food} to=${() => go('food')} act=${k !== 'meal' && ['Add', 'Add food', () => go(`add/${D.now}/${mealNow(D.h)}`)]} />
       <${Row} i="drop" done=${dw >= D.p.water} t="Water" s=${`${litres(dw)} of ${litres(D.p.water)} litres`} to=${() => go('wellbeing')} act=${[`+${D.p.glass} ml`, `Add ${D.p.glass} ml of water`, () => water(D.now, D.p.glass)]} />
+      ${caf && html`<${Row} i="bolt" t="Caffeine" s=${cafNow().line} to=${() => go('caffeine')} act=${['Add', 'Add a drink with caffeine', cafSheet]} />`}
       ${slept(D) ? html`<${Row} i="moon" t="Recovery" s=${readyWord(D) || `${slept(D)} of sleep`} to=${() => go(D.r.is === 'rest' ? 'sleep' : 'ready')} />` : html`<${Row} i="moon" t="Sleep" s="Nothing for last night yet" to=${() => go('wellbeing')} />`}
       ${aims[0] && html`<${Row} i="flag" t=${aims.length > 1 ? 'Your goals' : aims[0].name} s=${aims.length > 1 ? aims.map(a => `${a.name}: ${a.done ? 'reached' : a.now || 'not started'}`).slice(0, 2).join('. ') : aims[0].done ? 'Reached' : [aims[0].now && `${aims[0].now} so far`, aims[0].say].filter(Boolean).join(', ')} to=${() => go('goals')} />`}
       ${D.next && k !== 'rest' && html`<${Row} i="cal" t="Coming up" s=${nextLine(D)} to=${() => go('week')} />`}</div>`;
 }
 
 /* ---------- checklist ---------- */
-export function ListLayout() {
+export function ListLayout({ caf }) {
   const D = useDay(), dw = D.d.water || 0, l = N.dayList({ due: D.due.length > 0, did: D.did.length > 0, usual: D.usual, meals: D.meals, sleep: D.d.sleep, water: dw, goal: D.p.water }), n = l.filter(x => x.done).length, first = l.find(x => !x.done && x.k !== 'water' && x.k !== 'sleep' && x.at + 2 >= D.h);
   const meal = k => { const its = D.items.filter(i => i.meal === k), x = D.planned(k); return its.length ? { t: mealName(k), s: its.map(i => i.f.name).join(', '), to: () => go('food') } : x ? { t: x.rec.name, s: `${mealName(k)}, on your eating plan`, to: x.go, act: ['Ate this', `Log ${x.rec.name}`, x.log] } : { t: mealName(k), s: 'Not logged', to: () => go(`add/${D.now}/${k}`), act: ['Add', `Add ${mealName(k).toLowerCase()}`, () => go(`add/${D.now}/${k}`)] }; };
   const rows = l.flatMap(x => { if (x.k === 'sleep') return [{ ...x, i: 'moon', t: 'Sleep', s: D.d.sleep ? `${slept(D)}${readyWord(D) ? `. ${readyWord(D)}` : ''}` : 'Nothing for last night yet', to: () => go(D.d.sleep ? 'sleep' : 'wellbeing'), act: !D.d.sleep && ['Add', 'Add last night’s sleep', () => go('wellbeing')] }];
@@ -80,15 +82,15 @@ export function ListLayout() {
   const did = rows.filter(r => r.done).length;
   return html`<section class="chk" aria-label="Today’s list"><header class="chk-h"><b>${did} of ${rows.length}</b><span class="grow"><span class="mut">${did === rows.length ? 'Everything ticked. Nice day.' : did ? 'done so far' : 'A fresh page'}</span><span class="meter" aria-hidden="true"><i style=${`width:${did / rows.length * 100}%`}></i></span></span></header>
     ${rows.map(r => html`<div class=${'line two chkl' + (r.done ? ' did' : '') + (first && first.k === r.k && !r.done ? ' now' : '')} key=${r.k + r.t}><button class="line-main" onClick=${r.to}><span class="margin"><i class="chkb">${r.done ? html`<${Icon} n="check" s="20" />` : html`<${Icon} n=${r.i} s="20" />`}</i></span><span class="entry"><span class="t">${r.t}${r.done && html`<span class="vh">, done</span>`}</span><span class="s">${r.s}</span></span></button>${!r.done && r.act && html`<button class=${'btn sm' + (first && first.k === r.k ? ' primary' : '')} aria-label=${r.act[1]} onClick=${r.act[2]}>${r.act[0]}</button>`}</div>`)}
-    <p class="note pad-x chkn">${D.items.length ? `${D.food}. ` : ''}${D.next ? `Coming up: ${nextLine(D)}.` : ''}</p></section>`;
+    <p class="note pad-x chkn">${D.items.length ? `${D.food}. ` : ''}${D.next ? `Coming up: ${nextLine(D)}.` : ''}</p></section>${caf && html`<${CafToday} />`}`;
 }
 
 /* ---------- at a glance ---------- */
 const Tile = ({ k, t, to, children, act, wide }) => html`<div class=${`gt g-${k}` + (wide ? ' wide' : '')}><button class="gt-b" onClick=${to}><small>${t}</small>${children}</button>${act}</div>`;
-export function TilesLayout() {
+export function TilesLayout({ caf }) {
   const D = useDay(), s = D.due[0], w = D.did[0], dw = D.d.water || 0, q = s && S.plans.find(x => x.id === s.pid), day = q?.days?.[s.d], pic = s && leadOf((day?.items || []).map(i => ex(i.ex))), wk7 = levelsFor(7).levels, some = Object.values(wk7).some(v => v > 0), levels = some ? wk7 : levelsFor(28).levels, st = D.d.night?.st, kgs = C.readings(S, 'kg', addDays(D.now, -90), D.now), p = D.p;
   const kc = [D.n[6] * 4, D.n[3] * 4, D.n[1] * 9], sum = kc.reduce((a, b) => a + b, 0), goal = D.t ? D.t.kcal : 0, rows = [...['prot', 'carb', 'fat'].map((k, i) => ({ k, name: ['Protein', 'Carbs', 'Fat'][i], v: kc[i], text: `${Math.round(kc[i] / [4, 4, 9][i])} grams`, col: MACRO[k] })), { k: 'left', name: 'Left', v: Math.max(sum ? 0 : 1, goal - sum), text: '', col: 'var(--s2)' }];
-  const wk = weekOf(S, weekStart(D.now), D.now, workoutTitle), leftK = D.t && D.t.kcal - D.n[0];
+  const wk = weekOf(S, weekStart(D.now), D.now, workoutTitle), leftK = D.t && D.t.kcal - D.n[0], cf = cafNow();
   return html`<div class="gts">
     ${s && !S.active ? html`<button class="gt wide gtrain" style=${`--c:${tint(s.d)}`} onClick=${sessTo(s)}><span class="grow"><small>${whenIs(D.now, s.slot, D.now)}</small><b>${s.name}</b><span>About ${s.mins} minutes</span></span><${Cover} x=${pic} /></button>` : html`<button class="gt wide gtrain" style=${`--c:${COL.green}`} onClick=${w ? () => go('workout/' + w.id) : () => go(D.next ? 'week' : 'quick')}><span class="grow"><small>${w ? 'Done today' : D.next ? 'Rest day' : 'Training'}</small><b>${w ? w.name : D.next ? D.next.due[0].name : 'Fancy training?'}</b><span>${w ? w.mins ? `${w.mins} minutes` : 'See how it went' : D.next ? `Next, ${whenLow(D.next.date, D.next.due[0].slot, D.now)}` : 'Build a session to suit you'}</span></span><${Icon} n=${w ? 'check' : 'next'} s="26" /></button>`}
     <${Tile} k="food" t="Food" to=${() => go('food')} act=${html`<button class="gplus" aria-label="Add food" onClick=${() => go(`add/${D.now}/${mealNow(D.h)}`)}><${Icon} n="plus" s="20" /></button>`}><${Donut} rows=${rows} size=${116} big=${p.showEnergy ? energy(leftK != null ? Math.abs(leftK) : D.n[0], D.u) : `${Math.round(D.n[6])} g`} small=${p.showEnergy ? leftK != null ? `${D.u} ${leftK < 0 ? 'over' : 'left'}` : D.u : 'protein'} /></${Tile}>
@@ -96,7 +98,8 @@ export function TilesLayout() {
     <${Tile} k="water" t="Water" to=${() => go('wellbeing')} act=${html`<button class="gplus" aria-label=${`Add ${p.glass} ml of water`} onClick=${() => water(D.now, p.glass)}><${Icon} n="plus" s="20" /></button>`}><b>${litres(dw)} L</b><span>of ${litres(p.water)}</span><i class="gfill" style=${`height:${Math.min(100, dw / p.water * 100)}%`} aria-hidden="true"></i></${Tile}>
     <${Tile} k="sleep" t="Sleep" to=${() => go(D.d.sleep ? 'sleep' : 'wellbeing')}>${D.d.sleep ? html`<b>${slept(D)}</b><span>${D.d.night ? `${clockOf(D.d.night.on)} to ${clockOf(D.d.night.off)}` : `Goal ${span(p.sleep * 60)}`}</span>${st && html`<span class="vstage" aria-hidden="true">${[[3, st[3]], [2, st[2]], [1, st[1]], [0, st[0]]].map(([k, v]) => v > 0 && html`<i style=${`flex:${v};background:${SHADE[k]}`}></i>`)}</span>`}` : html`<b class="gnone">Not logged</b><span>Tap to add last night</span>`}</${Tile}>
     ${D.r.is !== 'rest' && html`<${Tile} k="ready" t="Recovery" to=${() => go('ready')}><b class=${'vrec is-' + D.r.is}>${readyWord(D)}</b><span>${D.r.is === 'go' ? 'In your usual range' : R.because(D.r).replace(/\.$/, '')}</span></${Tile}>`}
-    ${kgs.length > 0 && html`<${Tile} k="kg" t="Weight" wide=${D.r.is === 'rest'} to=${() => go('body/kg')}><b>${weightText(kgs.at(-1).v, p.weightUnit)}</b><span>${kgs.at(-1).date === D.now ? 'Today' : cap(ago(kgs.at(-1).date, D.now))}</span>${kgs.length > 2 && html`<${Spark} v=${kgs.slice(-20).map(x => x.v)} w=${120} h=${30} />`}</${Tile}>`}
+    ${kgs.length > 0 && html`<${Tile} k="kg" t="Weight" wide=${D.r.is === 'rest' && !caf} to=${() => go('body/kg')}><b>${weightText(kgs.at(-1).v, p.weightUnit)}</b><span>${kgs.at(-1).date === D.now ? 'Today' : cap(ago(kgs.at(-1).date, D.now))}</span>${kgs.length > 2 && html`<${Spark} v=${kgs.slice(-20).map(x => x.v)} w=${120} h=${30} />`}</${Tile}>`}
+    ${caf && html`<${Tile} k="caf" t="Caffeine" wide=${(D.r.is !== 'rest') === kgs.length > 0} to=${() => go('caffeine')} act=${html`<button class="gplus" aria-label="Add a drink with caffeine" onClick=${cafSheet}><${Icon} n="plus" s="20" /></button>`}><b>${cf.v} mg</b><span>${cf.l.length || cf.v ? `${cf.when}, ${cf.b} at bedtime` : 'Nothing so far today'}</span><${CafMini} w=${120} h=${30} /></${Tile}>`}
     <button class="gt wide gweek" onClick=${() => go('week')}><small>This week</small><span class="gdays">${wk.map(x => html`<span class=${(x.date === D.now ? 'on ' : '') + (x.done.length ? 'did' : x.due.length ? 'due' : '')}><i>${x.done.length ? html`<${Icon} n="check" s="16" />` : ''}</i><small>${fWeekday(x.date).slice(0, 1)}</small><span class="vh">${fLong(x.date)}: ${x.done.length ? 'trained' : x.due.length ? x.due[0].name + ' planned' : 'nothing planned'}</span></span>`)}</span></button></div>`;
 }
 

@@ -10,7 +10,7 @@ test('search puts the closest name first and forgives accents and apostrophes', 
   assert.equal(best('sleep', PLACES, p => p[1], p => p[3])[0][0], 'sleep'); assert.ok(fit(wordsOf('creme'), 'Crème fraîche')); assert.equal(fit(wordsOf(''), 'x'), 0); });
 test('a saved Today order keeps working when parts are added or taken away', () => {
   const all = HOME.map(h => h[0]); assert.deepEqual(homeOf({}), { order: all, off: ['ready', 'week', 'well'] });
-  const h = homeOf({ home: { order: ['food', 'gone', 'food', 'body'], off: ['rings', 'gone'] } }); assert.deepEqual(h.order.slice(0, 2), ['food', 'body']); assert.equal(h.order.length, all.length); assert.equal(new Set(h.order).size, all.length); assert.deepEqual(h.off, ['rings']); });
+  const h = homeOf({ home: { order: ['food', 'gone', 'food', 'body'], off: ['rings', 'gone'] } }); assert.deepEqual(h.order.slice(0, 3), ['food', 'caffeine', 'body']); assert.equal(h.order.length, all.length); assert.equal(new Set(h.order).size, all.length); assert.deepEqual(h.off, ['rings']); });
 test('the version in Settings is the version of the Android app', () => { assert.equal(NEWS[0][0], VERSION); assert.ok(src('android/app/build.gradle.kts').includes(`versionName = "${VERSION}"`)); });
 /* ---------- colours ---------- */
 const css = src('css/app.css'), pick = re => Object.fromEntries([...css.match(re)[1].matchAll(/--([a-z0-9]+): (#[0-9A-Fa-f]{3,8})/g)].map(m => [m[1], m[2]]));

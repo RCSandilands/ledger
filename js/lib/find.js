@@ -34,7 +34,7 @@ export function fit(q, name, more = '') {
 }
 export const best = (q, list, name, more = () => '') => { const w = wordsOf(q); return list.map(x => [fit(w, name(x), more(x)), x]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).map(x => x[1]); };
 /** Today's parts, in the order they come. `off` ones are left out. New parts join at the end of a saved order. */
-export const HOME = [['train', 'Next session'], ['run', 'Running plan'], ['rings', 'Rings'], ['body', 'Your body'], ['aims', 'Your goals'], ['food', 'Food'], ['habits', 'Habits'], ['challenge', 'Your challenge'], ['year', 'Your month and year, as each one ends'], ['ready', 'Readiness'], ['week', 'Week planner'], ['well', 'Wellbeing']];
+export const HOME = [['train', 'Next session'], ['run', 'Running plan'], ['rings', 'Rings'], ['body', 'Your body'], ['aims', 'Your goals'], ['food', 'Food'], ['caffeine', 'Caffeine'], ['habits', 'Habits'], ['challenge', 'Your challenge'], ['year', 'Your month and year, as each one ends'], ['ready', 'Readiness'], ['week', 'Week planner'], ['well', 'Wellbeing']];
 /** Left out until someone asks for them: each has a page of its own, one tap away. */
 const SPARE = ['ready', 'week', 'well'];
-export function homeOf(p) { const all = HOME.map(h => h[0]), l = (p?.home?.order || []).filter((k, i, a) => all.includes(k) && a.indexOf(k) === i); return { order: [...l, ...all.filter(k => !l.includes(k))], off: (p?.home?.off || (p?.home ? [] : SPARE)).filter(k => all.includes(k)) }; }
+export function homeOf(p) { const all = HOME.map(h => h[0]), l = (p?.home?.order || []).filter((k, i, a) => all.includes(k) && a.indexOf(k) === i); const fi = l.indexOf('food'); if (fi >= 0 && !l.includes('caffeine')) l.splice(fi + 1, 0, 'caffeine'); return { order: [...l, ...all.filter(k => !l.includes(k))], off: (p?.home?.off || (p?.home ? [] : SPARE)).filter(k => all.includes(k)) }; }
