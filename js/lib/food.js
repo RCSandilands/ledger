@@ -67,7 +67,7 @@ export function shopFood(line) {
 }
 /** Keep only what the diary needs, so years of days stay small. */
 export const slim = f => { const { id, src, code, name, brand, per, unit, drink, sv, pack, veg, v5, shops, qty, rid } = f, o = { id, src, name, per, unit }; for (const [k, v] of Object.entries({ code, brand, drink, sv, pack, veg, v5, shops, qty, rid })) if (v) o[k] = v; return o; };
-export const amountText = (f, g) => { if (f.unit === 'portion') { const n = Math.round(g) / 100; return `${g1(n)} ${n === 1 ? 'portion' : 'portions'}`; } const s = f.sv, k = s && g / s.g; return s && k > .2 && Math.abs(k * 4 - Math.round(k * 4)) < .02 ? `${times(k, s.label)}, ${g1(g)} ${f.unit}` : `${g1(g)} ${f.unit}`; };
+export const amountText = (f, g) => { const unit = f.unit || 'g'; if (f.unit === 'portion') { const n = Math.round(g) / 100; return `${g1(n)} ${n === 1 ? 'portion' : 'portions'}`; } const s = f.sv, k = s && g / s.g; return s && k > .2 && Math.abs(k * 4 - Math.round(k * 4)) < .02 ? `${times(k, s.label)}, ${g1(g)} ${unit}` : `${g1(g)} ${unit}`; };
 const FR = { .25: '¼', .5: '½', .75: '¾' };
 export const frac = k => { const w = Math.floor(k + .001), r = Math.round((k - w) * 4) / 4; return r === 1 ? String(w + 1) : (w || !r ? String(w) : '') + (FR[r] || ''); };
 export const times = (k, label) => k === 1 ? (/^\d/.test(label) ? label : `1 ${label}`) : `${frac(k)} × ${label}`;

@@ -1,5 +1,5 @@
 // Reminders and the home-screen widget. Only the Android app can do these, so nothing shows in a browser.
-import { html, useState, useStore, Icon, Sec, Seg, Toggle, Fold, toast } from '../ui/kit.js';
+import { html, useState, useStore, Icon, Sec, Seg, Toggle, Fold, Empty, go, toast } from '../ui/kit.js';
 import { S, ex, saveProfile } from '../lib/store.js';
 import { onLock } from '../lib/session.js';
 import { setText } from '../lib/stats.js';
@@ -48,7 +48,7 @@ export function LockCard() {
 const ROWS = [['train', 'Training days', 'Names the session, only when one is planned', '17:30'], ['food', 'Food diary', 'Skipped once you have logged something', '20:30'], ['weigh', 'Weigh in', 'Once a week', '08:00'], ['bed', 'Wind down', 'Before bed', '22:00'], ['check', 'Weekly check-in', 'On Sundays', '18:30'], ['backup', 'Save a backup', 'Only when one is due, and not while your phone saves copies by itself', '19:00']];
 const Bare = ({ children }) => html`<div>${children}</div>`;
 export function Reminders({ bare }) {
-  useStore(); const [no, setNo] = useState(0); if (!native?.remind) return null; const r = S.profile.remind || {}, up = async (k, v) => { if (v && !await native.askNotify().catch(() => false)) return setNo(n => n + 1), toast('Notifications are off for Ledger. Turn them on in your phone’s settings, then try again.', { ms: 7000 }); saveProfile({ remind: { ...S.profile.remind, [k]: v || null } }); };
+  useStore(); const [no, setNo] = useState(0); if (!native?.remind) return bare ? html`<${Empty} title="Reminders need the Android app" body="A web app on an iPhone cannot send them by itself. Put your sessions in your calendar instead, and let that remind you." action="Open Connections" run=${() => go('connections')} />` : null; const r = S.profile.remind || {}, up = async (k, v) => { if (v && !await native.askNotify().catch(() => false)) return setNo(n => n + 1), toast('Notifications are off for Ledger. Turn them on in your phone’s settings, then try again.', { ms: 7000 }); saveProfile({ remind: { ...S.profile.remind, [k]: v || null } }); };
   const W = bare ? Bare : Sec; return html`<${W} title="Reminders">${ROWS.map(([k, t, s, d]) => html`<${Toggle} key=${k + !!r[k] + no} label=${t} sub=${s} on=${!!r[k]} onChange=${on => up(k, on && d)} />${r[k] && html`<div class="row sub"><label class="grow" for=${'rt' + k}>Time</label><input id=${'rt' + k} type="time" value=${r[k]} onChange=${e => e.target.value && up(k, e.target.value)} /></div>`}${k === 'weigh' && r.weigh && html`<div class="pad-x"><${Seg} label="Day" value=${r.weighDay ?? 0} options=${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x, i) => [i, x])} onChange=${v => saveProfile({ remind: { ...S.profile.remind, weighDay: v } })} /></div>`}`)}
     <${Toggle} key=${'water' + !!r.water + no} label="Water" sub="At 11, 2 and 5, until you reach your goal" on=${!!r.water} onChange=${on => up('water', on)} />
     <p class="note pad-x">Reminders stop by themselves if you do not open Ledger for two weeks.</p></${W}>`;

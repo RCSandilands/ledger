@@ -14,12 +14,14 @@ export const FULL = [
   ['Today', 'today', '.gobar', 'One bar for everything', 'Type “bench” or “dark mode” and it finds the page. It takes whole sentences too, so press the microphone on your keyboard and just talk.'],
   ['Today', 'search', '.trys', 'Say it, or ask it', '“Slept 7 hours and ran 5k” saves both. “How far did I run last month?” gets a figure, a chart and what to ask next. Tap an example to try it.'],
   ['Train', 'train', '.evnext, .card', 'Your next session', 'Whatever plan you follow, the next session waits here with the weights worked out. This one is for a Hyrox race.'],
-  ['Train', 'workout', '.ent', 'Logging a workout', 'Set the weight and reps, then log it with one tap. Your rest counts down by itself and the next exercise opens when you finish. Add, reorder, or see how it is going from the bar at the bottom.', 'lift'],
+  ['Train', 'workout', '.ent:not(.foldw)', 'Logging a workout', 'Set the weight and reps, then log it with one tap. Your rest counts down by itself and the next exercise opens when you finish. Add, reorder, or see how it is going from the bar at the bottom.', 'lift'],
   ['Train', 'exercise/barbell%20squat', '.demo', 'See how each move is done', 'More than 300 exercises move like this, with pointers on form. Drag the figure to turn it.'],
+  ['Train', 'days', null, 'Your days, your times', 'Say which mornings or evenings you train. Your plan, your calendar and your reminders follow.'],
   ['Train', 'quick', null, 'No plan today?', 'Say how long you have and what kit is around. Ledger builds a session from whatever is rested.'],
   ['Train', 'programmes', null, 'Programmes and events', 'Strength, muscle, running, kettlebells and more, plus countdown plans for races and big days out.'],
   ['Train', 'classes', null, 'Classes to follow', 'Short sessions at home, with each move shown and timed for you.'],
   ['Train', () => 'workout/' + lastRun(), '.route, .rmap, .track', 'Runs, rides and walks', 'Record with your phone, or bring them in from a watch. You get the map, your splits and the hills.'],
+  ['Train', 'runs', '"Your best times', 'Your 5K, 10K and more', 'Your quickest time at every distance, found inside any run you have recorded, and what to expect on a good day now.'],
   ['Train', 'week', null, 'Your week, laid out', 'Training, meals and notes day by day. On a lifting plan, a coach also looks back each week and suggests small changes for you to accept or not.'],
   ['Recover', 'recover', null, 'Coming back from injury or birth', 'Step-by-step plans for common injuries and for after a baby. You move on when your body is ready, not by the calendar.'],
   ['Together', 'together', null, 'Train with someone', 'Take turns on one phone, or put the same plan on two.'],
@@ -28,25 +30,31 @@ export const FULL = [
   ['Food', 'food', '.bal, .balb', 'Your food diary', 'Meals, energy and nutrients for the day. If numbers do not suit you, calories can be switched off.'],
   ['Food', () => 'add/' + new Date().toLocaleDateString('sv') + '/d', null, 'Adding food', 'Search UK supermarket foods, scan a barcode, or photograph a label or recipe.'],
   ['Food', 'recipes', null, 'Recipes and meal plans', 'Cook from the recipe book, plan a week of meals and get the shopping list in supermarket order.'],
+  ['Food', 'chefs', null, 'The chefs’ shelf', 'Search well-known cooks and their books in one place. Each recipe opens on its own website.'],
+  ['Food', 'shopping', null, 'A list for your supermarket', 'It fills in from your meals. Pick a shop to see roughly what the whole list costs there, and at the others.'],
   ['Food', 'budget', null, 'What food costs', 'Set a weekly amount, read receipts, and see roughly what each recipe and your shopping list will come to.'],
   ['Wellbeing', 'wellbeing', null, 'Beyond the gym', 'Water, sleep, steps and mood take a few taps. There are breathing exercises and a period log too, if you want them.'],
   ['Wellbeing', 'sleep', null, 'Sleep and heart', 'Your nights, resting heart rate and how they move over the weeks.'],
   ['Wellbeing', 'caffeine', null, 'When coffee wears off', 'What is likely still in you now and at bedtime. Tap a drink to see what one more would do, before you have it.'],
+  ['Wellbeing', 'heat', null, 'Saunas, steam and cold', 'Time a sauna, steam room or cold plunge, round by round, with what to do before and after.'],
   ['Wellbeing', 'ready', null, 'How ready are you?', 'Sleep, heart and recent training in one score, with the reasons behind it.'],
   ['Wellbeing', 'checkin', null, 'A check-in once a week', 'Training, food, sleep and weight on one screen, and one small change to take into the next week.'],
   ['Wellbeing', 'connections', null, 'Connect your watch and apps', 'Samsung, Google, Garmin, Apple and Oura data can come in, some of it by itself and some from a file.'],
+  ['Wellbeing', 'years', null, 'Every year you have', 'Sleep, steps, heart and weight for as long as you have been wearing a watch, side by side.'],
   ['Summary', 'progress', null, 'Everything on one page', 'Training, steps, sleep, food, body and heart together, for a week, a month, a year or all of it. Slide across the chart to read any day.'],
   ['Summary', 'progress/strength', null, 'Your strength over time', 'Follow each lift, your best sets and where you are heading.'],
   ['Summary', 'goals', null, 'Something to aim at', 'A lift, a distance, a weight or a habit, drawn as a path with where you are on it. It fills in from what you log.'],
   ['Make it yours', 'settings/look', null, 'Light, dark or black', 'Pick how Ledger looks, the size of the text and your plate colour. Try one now.'],
+  ['Make it yours', 'settings/today', null, 'Your own Today', 'Four layouts, from everything at once to only what matters right now. Choose what shows and what does not.'],
+  ['Make it yours', 'settings/widgets', null, 'On your home screen and wrist', 'Widgets, a rest timer on the lock screen and an app for Galaxy watches, all with the steps to set them up. These need the Android app.'],
   ['Make it yours', 'settings/data', null, 'Keep your log safe', 'Everything lives on your phone, with no account. Save a backup now and then so a lost phone is not a lost log.'],
-  ['Make it yours', 'today', null, 'That is the tour', 'Go to your own log to begin. You can take the tour again from Settings, under About Ledger.'],
+  ['Make it yours', 'help', null, 'If you get stuck', 'The help guide answers most questions in a few steps, and takes you to the right place. It is in Settings, and in search. That is the tour.'],
 ];
 /** The five that matter on day one. The rest is explained as each page is opened. */
 export const SHORT = [
   ['Today', 'today', null, 'Have a look round', 'This is the real app with a made-up log. Tap, scroll and try whatever you like. None of it is saved, and nothing of yours is touched.'],
   ['Train', 'train', '.evnext, .card', 'Your next session', 'Whatever plan you follow, the next session waits here with the weights worked out.'],
-  ['Train', 'workout', '.ent', 'Logging a workout', 'Set the weight and reps, then log it with one tap. Your rest counts down by itself, and you can add or swap exercises from the bar at the bottom.', 'lift'],
+  ['Train', 'workout', '.ent:not(.foldw)', 'Logging a workout', 'Set the weight and reps, then log it with one tap. Your rest counts down by itself, and you can add or swap exercises from the bar at the bottom.', 'lift'],
   ['Food', 'food', '.logbar', 'Your food diary', 'Type what you ate, scan a barcode or search. If numbers do not suit you, calories can be switched off.'],
   ['Today', 'today', '.gobar', 'Find, log or ask from here', 'Type or say “slept 7 hours”, “bench 80 for 5” or “how far did I run last month?”. The rest of Ledger explains itself the first time you open each page.'],
 ];
@@ -63,6 +71,8 @@ export function TourCard({ r }) {
   useEffect(() => { if (s[5] === 'lift') { if (!S.active) startWorkout(midway(uid), 'Squat and press'); } else if (S.active) discardActive(); closeAll(() => { if (!same(route(), pageOf(STOPS[n]))) location.hash = '#/' + pageOf(STOPS[n]); }); }, [n]);
   usePoint(s[2], here, [n, here]);
   useEffect(() => { document.documentElement.classList.add('touring'); return () => document.documentElement.classList.remove('touring'); });
+  // The bars at the foot of a workout sit above this card, never on it.
+  useEffect(() => { const d = document.querySelector('.dock'); if (!d) return; const f = () => document.documentElement.style.setProperty('--dockh', d.offsetHeight + 'px'), o = new ResizeObserver(f); f(); o.observe(d); return () => o.disconnect(); }, []);
   const list = () => openSheet(() => html`<div class="pad"><h2>Stops on the tour</h2><div class="tstops">${STOPS.map((x, i) => html`${(!i || STOPS[i - 1][0] !== x[0]) && html`<h3>${x[0]}</h3>`}<button aria-current=${i === n ? 'step' : undefined} onClick=${() => closeSheet(() => show(i))}><span>${x[3]}</span>${i === n && html`<small>You are here</small>`}</button>`)}</div>${!whole && html`<button class="btn mt" onClick=${() => startTour(0, true)}>See everything instead, ${FULL.length} stops</button>`}<button class="btn mt" onClick=${endTour}>Leave the tour</button></div>`, { label: 'Stops on the tour' });
   if (small) return html`<div class="tour mini"><button class="grow" onClick=${() => setSmall(false)}><${Icon} n="up" s="20" /><span><b>Tour, stop ${n + 1} of ${STOPS.length}</b><small>Made-up log. Nothing is saved</small></span></button><button class="link" onClick=${endTour}>Leave</button></div>`;
   return html`<section class="tour" aria-label="Guided tour"><i class="tbar" aria-hidden="true"><u style=${`width:${(n + 1) / STOPS.length * 100}%`}></u></i><div class="t-top"><button class="t-ch" onClick=${list}><${Icon} n="list" s="18" />${s[0]}, ${n + 1} of ${STOPS.length}</button><button class="iconbtn" aria-label="Tuck the tour away and explore" onClick=${() => setSmall(true)}><${Icon} n="down" s="20" /></button><button class="iconbtn" aria-label="Leave the tour" onClick=${endTour}><${Icon} n="x" s="20" /></button></div>

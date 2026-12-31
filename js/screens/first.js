@@ -24,6 +24,13 @@ export const TIPS = {
   together: [[null, 'Train with someone', 'Take turns on one phone, or put the same plan on two and compare.']],
   recover: [[null, 'Step by step', 'You move on when your body is ready, not by the calendar.']],
   connections: [[null, 'Bring in what you already have', 'Samsung, Google, Garmin, Apple and Oura. Some come in by themselves, some from a file.']],
+  heat: [[null, 'Time it, round by round', 'Pick a sauna, steam room or cold plunge and start the timer. Keep your phone outside, as heat damages it.']],
+  runs: [[null, 'Best times, found for you', 'Your quickest 5K counts even if it was the middle of a longer run.']],
+  chefs: [[null, 'Search every cook at once', 'Type a dish, a cook or a book. Recipes open on their own website.']],
+  shopping: [[null, 'What will it cost?', 'Pick a shop for a rough total. Tap a price to put in what you really pay.']],
+  days: [[null, 'Mornings or evenings?', 'Set when you train on each day. Your plan and calendar follow.']],
+  record: [[null, 'Before you set off', 'Allow location when asked. It is used only while you record.']],
+  devices: [[null, 'More than this month', 'Connect for the latest, then bring in older years from the same page.']],
   checkin: [[null, 'Once a week, two minutes', 'See the week, then take one small change into the next. Today keeps count for you.']],
 };
 export const wants = (p, a) => p?.hints === true && !!TIPS[a] && !p.met?.[a];

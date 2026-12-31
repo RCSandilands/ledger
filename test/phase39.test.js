@@ -37,7 +37,7 @@ test('years are joined and counted, with the empty ones shown', () => {
 test('every section in the menus exists, has an icon, and nothing search knows is left out', () => {
   const app = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), kit = fs.readFileSync(new URL('../js/ui/kit.js', import.meta.url), 'utf8'), all = Object.values(MENU).flatMap(a => a.flatMap(g => g[1]));
   for (const [r, i, n] of all) { assert.match(app, new RegExp(`\\b${r.split('/')[0]}: `), r); assert.match(kit, new RegExp(`[\\s{]${i}: ['\`]`), i); assert.ok(n.length < 27, n); }
-  const routes = new Set(all.map(x => x[0])); for (const p of PLACES) assert.ok(routes.has(p[0]) || p[0] === 'heat', p[0]); for (const a of Object.values(MENU)) { const l = a.flatMap(g => g[1].map(x => x[0])); assert.equal(new Set(l).size, l.length); }
+  const routes = new Set(all.map(x => x[0])); for (const p of PLACES) assert.ok(routes.has(p[0]) || p[0] === 'heat' || p[0] === 'help', p[0]); for (const a of Object.values(MENU)) { const l = a.flatMap(g => g[1].map(x => x[0])); assert.equal(new Set(l).size, l.length); }
 });
 test('shortcuts start sensibly, keep the order chosen, and forget what no longer exists', () => {
   assert.deepEqual(pinsOf({}).map(x => x[0]), FIRST); assert.deepEqual(pinsOf({ wellPins: ['years', 'gone', 'calm'] }).map(x => x[0]), ['years', 'calm']); assert.deepEqual(pinsOf({ wellPins: [] }), []); assert.equal(pinsOf({ cycle: true, wellPins: PINS.map(x => x[0]) }).length, MOST);

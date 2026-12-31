@@ -8,7 +8,7 @@ const EXTRA = { clock: 'Day clock', review: 'Week', years: 'Years', calm: 'Breat
 /** Every section of one area, in named groups. */
 export const Sections = ({ area, at, on }) => html`${menuOf(area, S.profile).map(([g, l]) => html`<h3 class="menuh">${g}</h3><div class="menug">${l.map(([r, i, t]) => html`<button key=${r} aria-current=${r === at ? 'page' : undefined} onClick=${() => on(r)}><${Icon} n=${i} s="22" /><span>${t}</span></button>`)}</div>`)}`;
 const here = () => location.hash.replace(/^#\/?/, '') || 'today';
-export const allOf = area => openSheet(() => html`<div class="menus"><h2>${area}</h2><${Sections} area=${area} at=${here()} on=${r => closeSheet(() => go(r))} /><button class="btn menu-s" onClick=${() => closeSheet(() => go('search'))}><${Icon} n="search" s="20" />Search all of Ledger</button></div>`, { label: `Everything in ${area}` });
+export const allOf = area => openSheet(() => html`<div class="menus"><h2>${area}</h2><${Sections} area=${area} at=${here()} on=${r => closeSheet(() => go(r))} /><button class="btn menu-s" onClick=${() => closeSheet(() => go('search'))}><${Icon} n="search" s="20" />Search all of Ledger</button><button class="btn ghost" onClick=${() => closeSheet(() => go('help'))}>Help guide</button></div>`, { label: `Everything in ${area}` });
 export function Areas({ of: main, at, label }) {
   const of = main.some(x => x[0] === at) || !EXTRA[at] ? main : [...main, [at, EXTRA[at]]];
   const r = useRef(); useLayoutEffect(() => { const e = r.current, b = e?.querySelector('[aria-current]'); if (b) e.scrollLeft = b.offsetLeft - (e.clientWidth - b.offsetWidth) / 2; }, [at]);

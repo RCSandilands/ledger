@@ -56,7 +56,7 @@ function Story({ list, title, none }) {
   const [at, setAt] = useState(0), box = useRef(), move = n => setAt(a => Math.max(0, Math.min(list.length - 1, a + n)));
   useEffect(() => { box.current?.focus({ preventScroll: true }); }, []);
   const x0 = useRef(null), end = e => { const d = x0.current == null ? 0 : e.clientX - x0.current; x0.current = null; if (e.target.closest('button,a,canvas')) return; if (Math.abs(d) > 40) move(d < 0 ? 1 : -1); else move(e.clientX < innerWidth * .3 ? -1 : 1); };
-  if (!list.length) return html`<main class="ys"><button class="iconbtn" aria-label="Close" onClick=${() => goBack('progress')}><${Icon} n="x" /></button><div class="ys-p"><h1 class="w">${none}</h1></div></main>`;
+  if (!list.length) return html`<main class="ys"><button class="iconbtn" aria-label="Close" onClick=${() => goBack('progress')}><${Icon} n="x" /></button><div class="ys-p"><h1 class="w">${none}</h1><p>Finish a workout and the story starts to fill in.</p><button class="btn primary" onClick=${() => go('train')}>Go to Train</button></div></main>`;
   return html`<main class="ys" ref=${box} tabindex="-1" onKeyDown=${e => { const d = { ArrowRight: 1, ArrowLeft: -1, ' ': 1 }[e.key]; if (d && !e.target.closest('button')) { e.preventDefault(); move(d); } }} onPointerDown=${e => { x0.current = e.clientX; }} onPointerUp=${end}>
     <div class="ys-bar" aria-hidden="true">${list.map((_, i) => html`<i class=${i <= at ? 'on' : ''}></i>`)}</div><header><${Mark} s="26" /><b class="grow">${title}</b><button class="iconbtn" aria-label="Close" onClick=${() => goBack('progress')}><${Icon} n="x" /></button></header>
     <section class="ys-p" key=${at} aria-live="polite" aria-label=${`Page ${at + 1} of ${list.length}`}>${list[at]}</section>

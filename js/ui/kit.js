@@ -114,7 +114,7 @@ export const Line = ({ m, m2, title, sub, right, onClick, label, hot }) => {
   const inner = html`<span class=${'margin' + (hot ? ' hot' : '')}><b>${m}</b>${m2 && html`<small>${m2}</small>`}</span><span class="entry"><span class="t">${title}</span>${sub && html`<span class="s">${sub}</span>`}</span>${right && html`<span class="r">${right}</span>`}`;
   return onClick ? html`<button class="line" onClick=${onClick} aria-label=${label}>${inner}</button>` : html`<div class="line">${inner}</div>`;
 };
-export const Empty = ({ title, body, action, run }) => html`<div class="empty"><h2>${title}</h2><p>${body}</p>${action && html`<button class="btn primary" onClick=${run}>${action}</button>`}</div>`;
+export const Empty = ({ title, body, action, run, also, then }) => html`<div class="empty"><h2>${title}</h2><p>${body}</p>${action && html`<button class="btn primary" onClick=${run}>${action}</button>`}${also && html`<button class="btn" onClick=${then}>${also}</button>`}</div>`;
 export const Toggle = ({ on, onChange, label, sub }) => html`<label class="row"><span class="grow"><span>${label}</span>${sub && html`<small>${sub}</small>`}</span><input type="checkbox" role="switch" checked=${on} onChange=${e => onChange(e.target.checked)} /></label>`;
 
 /* ---------- files ---------- */

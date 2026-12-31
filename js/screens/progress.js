@@ -18,7 +18,7 @@ const TABS = [['', 'Summary'], ['overview', 'Training'], ['strength', 'Strength'
 export function Progress({ tab = '', arg }) {
   useStore();
   return html`<main><${Head} title=${tab === 'overview' ? 'Training overview' : (TABS.find(t => t[0] === tab) || TABS[0])[1]} /><${Areas} of=${TABS.map(([k, t]) => [k ? 'progress/' + k : 'progress', t])} at=${tab ? 'progress/' + tab : 'progress'} label="Summary" />
-    ${!TABS.some(t => t[0] && t[0] === tab) ? html`<${Summary} />` : !S.workouts.length ? html`<${Empty} title="No workouts to chart yet" body="Finish a workout, or bring your history from another app, and your progress appears here." action="Go to Train" run=${() => go('train')} />` : tab === 'muscles' ? html`<${Muscles} m=${arg} />` : tab === 'calendar' ? html`<${Calendar} />` : tab === 'records' ? html`<${Records} />` : tab === 'strength' ? html`<${Strength} id=${arg} />` : html`<${Overview} />`}</main>`;
+    ${!TABS.some(t => t[0] && t[0] === tab) ? html`<${Summary} />` : !S.workouts.length ? html`<${Empty} title="No workouts to chart yet" body="Finish a workout, or bring your history from another app, and your progress appears here." action="Go to Train" run=${() => go('train')} also="Bring in my history" then=${() => go('connections')} />` : tab === 'muscles' ? html`<${Muscles} m=${arg} />` : tab === 'calendar' ? html`<${Calendar} />` : tab === 'records' ? html`<${Records} />` : tab === 'strength' ? html`<${Strength} id=${arg} />` : html`<${Overview} />`}</main>`;
 }
 export const RANGES = [[90, '3 months'], [365, '1 year'], [1095, '3 years'], [0, 'All']];
 let lastLift = null;

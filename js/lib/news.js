@@ -1,6 +1,13 @@
 // The version shown in Settings, and what changed. Keep it in step with versionName in android/app/build.gradle.kts.
-export const VERSION = '3.17';
+export const VERSION = '3.18';
 export const NEWS = [
+  ['3.18', [
+    'A proper help guide. Short, step-by-step answers with a button that takes you there. Open it from Settings, or type a question into search.',
+    'Search understands more of what you type, such as “log a workout”, “5k time” or “scan barcode”.',
+    'The guided tour no longer gets stuck on the workout page, and shows the newer parts of Ledger too.',
+    'Empty pages now say what goes there and how to start.',
+    'Clearer buttons after a set, easier reading at the largest text size, and tidier wording throughout.',
+  ]],
   ['3.17', ['The Right now layout of Today does more. Your week sits at the top, food, water and steps have bars, and finished sessions tuck away into one line.', 'It offers the foods you often have at that meal, each added with one tap. The greeting knows when you have already trained.']],
   ['3.16', ['Caffeine is on Today. See what is in you now and at bedtime, and add a coffee or tea with one tap. The drinks you have most come first. You can hide or move it in Settings, under Today screen.']],
   ['3.15', ['The chefs’ shelf has grown from 79 recipes to over 2,300, from 53 cooks and 162 cookbooks. Jamie Oliver has over 500, including Ministry of Food and 5 Ingredients. New cooks include James Martin, Mary Berry, Nigella Lawson, Rick Stein, Ken Hom and Anna Jones.', 'One search now finds dishes, cooks and cookbooks together, copes with small spelling slips, and can be narrowed to breakfast, lunch, dinner or vegetarian. You can also browse every cookbook from A to Z.', 'Saving a recipe from a website works on more sites, with amounts and method.', 'Got a cookbook at home? Add a page from it with a photo, straight from the shelf.']],
