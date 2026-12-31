@@ -1,7 +1,7 @@
 // Sends Ledger to a Galaxy Watch from the phone itself: get the watch ready, type its code, and wait.
 import { html, Icon, useState, useEffect, useRef, Sec, toast } from '../ui/kit.js';
 import { native } from '../lib/native.js';
-import { sendWord, splitAt } from '../lib/sendwatch.js';
+import { sendWord, sendTried, splitAt } from '../lib/sendwatch.js';
 const READY = [
   'Put the watch on its charger, so it stays awake and on wifi.',
   'On the watch, open Settings, then Connection. Turn Bluetooth off, then check Wi-Fi is on the same network as this phone.',
@@ -11,7 +11,7 @@ export const canSend = () => { try { return !!native?.send && native.send.state(
 export function SendWatch({ done }) {
   const known = useState(() => native.send.state().knows)[0];
   const [step, setStep] = useState(known ? 'send' : 'ready'), [seen, setSeen] = useState({ pair: [], join: [], sent: 0 }), [code, setCode] = useState(''), [at, setAt] = useState(''), [typed, setTyped] = useState(false);
-  const [host, setHost] = useState(known), [busy, setBusy] = useState(''), [oops, setOops] = useState(null), [name, setName] = useState(''), [slow, setSlow] = useState(false), live = useRef(true), tried = useRef('');
+  const [host, setHost] = useState(known), [busy, setBusy] = useState(''), [oops, setOops] = useState(null), [tale, setTale] = useState(''), [name, setName] = useState(''), [slow, setSlow] = useState(false), live = useRef(true), tried = useRef('');
   const looking = step === 'pair' || step === 'send';
   useEffect(() => () => { live.current = false; native.send.look(false); }, []);
   useEffect(() => { if (!looking) return; native.send.look(true); const id = setInterval(() => { try { setSeen(native.send.seen()); } catch { /* it is asked again in a second */ } }, 1000); return () => clearInterval(id); }, [looking]);
@@ -21,17 +21,17 @@ export function SendWatch({ done }) {
   const p = seen.pair.at(-1), j = seen.join.find(x => x.host === host) || (known && !host ? seen.join.at(-1) : null), hand = typed || (slow && !(step === 'pair' ? p : j));
   const pair = async () => {
     const to = hand && at ? splitAt(at) : p; if (!/^\d{6}$/.test(code)) return setOops('six'); if (!to) return setOops(hand ? 'where' : 'wait');
-    setBusy('pair'); setOops(null); const r = await native.send.pair(to.host, to.port, code).catch(() => ({ why: 'fail' })); if (!live.current) return; setBusy(''); setCode('');
-    if (!r.ok) return setOops(r.why); setHost(to.host); tried.current = ''; move('send');
+    if (hand) setTyped(true); setBusy('pair'); setOops(null); const r = await native.send.pair(to.host, to.port, code).catch(() => ({ why: 'fail' })); if (!live.current) return; setBusy(''); if (r.ok || r.why === 'code') setCode('');
+    if (!r.ok) { setTale(sendTried({ ...r, port: to.port })); return setOops(r.why); } setHost(to.host); tried.current = ''; move('send');
   };
   const send = async to => {
-    if (!to) return setOops('where'); setBusy('send'); setOops(null); const r = await native.send.go(to.host, to.port).catch(() => ({ why: 'fail' })); if (!live.current) return; setBusy('');
-    if (!r.ok) { if (r.why === 'pair') { move('pair'); } return setOops(r.why); } setName(r.name || ''); setHost(to.host); setStep('done'); native.send.look(false); done?.();
+    if (!to) return setOops('where'); if (hand) setTyped(true); setBusy('send'); setOops(null); const r = await native.send.go(to.host, to.port).catch(() => ({ why: 'fail' })); if (!live.current) return; setBusy('');
+    if (!r.ok) { if (r.why === 'pair') { move('pair'); } setTale(sendTried({ ...r, port: to.port })); return setOops(r.why); } setName(r.name || ''); setHost(to.host); setStep('done'); native.send.look(false); done?.();
   };
   // Once they are paired nothing more is needed from anyone, so it goes by itself. Only once for each address, so a fault is not repeated for ever.
   useEffect(() => { if (step !== 'send' || busy || !j || known === host || tried.current === `${j.host}:${j.port}`) return; tried.current = `${j.host}:${j.port}`; send(j); }, [step, busy, j?.host, j?.port]);
   const pc = Math.round(100 * (seen.sent || 0)), n = { ready: 1, pair: 2, send: 3, done: 4 }[step];
-  const bad = oops && html`<p class="err" role="alert">${sendWord(oops, step)}</p>`, find = (ok, yes, no) => html`<p class=${'finds' + (ok ? ' on' : '')} role="status"><${Icon} n=${ok ? 'check' : 'watch'} s="20" /><span>${ok ? yes : no}</span></p>`;
+  const bad = oops && html`<p class="err" role="alert">${sendWord(oops, step)}</p>${tale && !['six', 'wait', 'where'].includes(oops) && html`<p class="mut tried">${tale}</p>`}`, find = (ok, yes, no) => html`<p class=${'finds' + (ok ? ' on' : '')} role="status"><${Icon} n=${ok ? 'check' : 'watch'} s="20" /><span>${ok ? yes : no}</span></p>`;
   const Hand = ({ label, eg }) => html`<label class="field"><span>${label}</span><input value=${at} onInput=${e => setAt(e.target.value)} placeholder=${eg} autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" /></label>`;
   return html`<${Sec} title=${step === 'done' ? 'Ledger is on your watch' : 'Send Ledger to your watch'}><div class="pad-x sendw">
     ${step !== 'done' && !(known && step === 'send') && html`<p class="mut">${`Step ${n} of 3`}</p>`}
@@ -40,7 +40,7 @@ export function SendWatch({ done }) {
       ${find(p, 'Found your watch', 'Listening for your watch')}
       <form onSubmit=${e => { e.preventDefault(); if (!busy) pair(); }}><label class="field"><span>Code on the watch</span><input class="codein" value=${code} onInput=${e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputmode="numeric" autocomplete="off" /></label>
       ${hand && Hand({ label: 'Address and port, from the same screen as the code', eg: '192.168.1.20:40123' })}${bad}
-      <div class="stack"><button class="btn primary" disabled=${!!busy}>${busy ? 'Pairing' : 'Pair'}</button>${!hand && !p && html`<button type="button" class="btn ghost" onClick=${() => setTyped(true)}>Type the address myself</button>`}<button type="button" class="btn ghost" disabled=${!!busy} onClick=${() => move('ready')}>Back to step 1</button></div></form>`
+      <div class="stack"><button class="btn primary" disabled=${!!busy}>${busy ? 'Trying to reach the watch' : 'Pair'}</button>${!hand && !p && html`<button type="button" class="btn ghost" onClick=${() => setTyped(true)}>Type the address myself</button>`}<button type="button" class="btn ghost" disabled=${!!busy} onClick=${() => move('ready')}>Back to step 1</button></div></form>`
     : step === 'send' ? html`<h3>${busy ? 'Sending' : known ? 'Update the watch' : 'Send it'}</h3>
       ${busy ? html`<p>${pc < 100 ? 'Keep Ledger open and the watch near by.' : 'All sent. The watch is checking the app now, which can take a few minutes. Keep it awake.'}</p><div class="sendbar" role="progressbar" aria-label="Sent to the watch" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${pc}><i style=${`width:${pc}%`}></i></div><p class="mut">${pc}%</p>`
       : html`<p>${known ? 'Put the watch on its charger, turn its Bluetooth off, and turn on Wireless debugging in Developer options.' : 'On the watch, go back one screen, to the main Wireless debugging page, and leave it open.'}</p>${find(j, 'Your watch is ready', 'Looking for your watch')}

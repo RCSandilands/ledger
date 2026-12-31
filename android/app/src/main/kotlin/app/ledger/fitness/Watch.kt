@@ -23,8 +23,10 @@ object Watch {
         }.onFailure { then() }
     }
     fun state(c: Context): JSONObject {
+        // A phone that once had the watch file on it by mistake can count itself as a watch.
+        val me = runCatching { Tasks.await(Wearable.getNodeClient(c).localNode, 5, TimeUnit.SECONDS).id }.getOrNull()
         val near = runCatching { Tasks.await(Wearable.getNodeClient(c).connectedNodes, 5, TimeUnit.SECONDS) }.getOrNull().orEmpty()
-        val have = runCatching { Tasks.await(Wearable.getCapabilityClient(c).getCapability(Post.CAN, CapabilityClient.FILTER_ALL), 5, TimeUnit.SECONDS).nodes }.getOrNull().orEmpty()
+        val have = runCatching { Tasks.await(Wearable.getCapabilityClient(c).getCapability(Post.CAN, CapabilityClient.FILTER_ALL), 5, TimeUnit.SECONDS).nodes }.getOrNull().orEmpty().filter { it.id != me }
         val on = have.firstOrNull { it.isNearby } ?: have.firstOrNull() ?: near.firstOrNull()
         return JSONObject().put("node", on != null).put("app", have.isNotEmpty()).put("name", on?.displayName ?: "")
     }

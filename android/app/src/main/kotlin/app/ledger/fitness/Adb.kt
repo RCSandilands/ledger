@@ -44,7 +44,7 @@ import org.conscrypt.Conscrypt
 // Written from the protocol as published in AOSP (packages/modules/adb) and BoringSSL (spake25519), both Apache 2.0.
 
 /** Why it did not work: reach, port, code, pair, gone, unsure, watch, room, sign, old or fail. The pages turn each into words. */
-class AdbOops(val why: String, detail: String = "", cause: Throwable? = null) : IOException("$why $detail", cause)
+class AdbOops(val why: String, val detail: String = "", cause: Throwable? = null) : IOException("$why $detail", cause)
 
 /** This phone's own key. The watch keeps the public half when the two are paired. */
 class AdbKey(private val priv: RSAPrivateCrtKey) {
@@ -154,10 +154,18 @@ class Spake(password: ByteArray, private val first: Boolean = true) {
 }
 
 object Adb {
-    private fun reach(host: String, port: Int): Socket = Socket().also { s ->
-        try { s.connect(InetSocketAddress(host, port), 7000); s.tcpNoDelay = true; s.soTimeout = 15_000 }
-        catch (e: ConnectException) { s.close(); throw AdbOops(if (e.message.orEmpty().contains("refused", true)) "port" else "reach", e.message.orEmpty(), e) }
-        catch (e: IOException) { s.close(); throw AdbOops("reach", e.message.orEmpty(), e) }
+    /** Puts a line on the right network before it is used. */
+    @Volatile var via: (Socket) -> Unit = {}
+    /** A watch lets its wifi doze, and the first try or two may only wake it. One that answers and says no is not asked again. */
+    private fun reach(host: String, port: Int): Socket {
+        var last: IOException? = null
+        for (n in 1..4) {
+            val s = Socket()
+            try { via(s); s.connect(InetSocketAddress(host, port), 5000); s.tcpNoDelay = true; s.soTimeout = 15_000; return s }
+            catch (e: IOException) { s.close(); last = e; if (e is ConnectException && e.message.orEmpty().contains("refused", true)) throw AdbOops("port", e.message.orEmpty(), e) }
+            if (n < 4) Thread.sleep(700)
+        }
+        throw AdbOops("reach", last?.message.orEmpty(), last)
     }
     private fun safe(key: AdbKey, tcp: Socket, host: String, port: Int) = (key.tls.socketFactory.createSocket(tcp, host, port, true) as SSLSocket).apply { useClientMode = true; enabledProtocols = arrayOf("TLSv1.3"); startHandshake() }
 

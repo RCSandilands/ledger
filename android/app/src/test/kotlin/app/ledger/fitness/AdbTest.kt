@@ -44,6 +44,19 @@ class AdbTest {
         for (h in listOf("8.8.8.8", "example.com", "127.0.0.1", "192.168.0", "192.168.0.300", "", "::1", "192.168.0.1.evil.com")) assertFalse(h, Send.near(h))
     }
 
+    @Test fun sameNetworkOrNot() {
+        assertTrue(Send.together("192.168.1.5", "192.168.1.20", 24)); assertFalse(Send.together("192.168.0.5", "192.168.1.20", 24)); assertTrue(Send.together("192.168.0.5", "192.168.1.20", 16))
+        assertTrue(Send.together("10.20.4.1", "10.20.7.9", 22)); assertFalse(Send.together("10.20.4.1", "10.20.8.9", 22)); assertFalse(Send.together("10.0.0.1", "10.0.0.2", 0))
+    }
+    @Test fun saysWhatStoodInTheWay() {
+        val c = RuntimeEnvironment.getApplication(); assertEquals("apart", Send.between(c, "169.254.253.251").getString("why"))
+        val shut = ServerSocket(0).use { it.localPort }; var n = 0
+        try {
+            Adb.via = { if (++n < 3) throw java.net.SocketTimeoutException("asleep") }; assertEquals("port", why { Adb.pair("127.0.0.1", shut, "123456", key()) }); assertEquals("It woke on the third try", 3, n)
+            n = 0; Adb.via = { n++; throw java.net.SocketTimeoutException("asleep") }; assertEquals("reach", why { Adb.pair("127.0.0.1", shut, "123456", key()) }); assertEquals(4, n)
+        } finally { Adb.via = {} }
+    }
+
     private fun msg(s: Socket, cmd: String, a: Int, b: Int, d: ByteArray = ByteArray(0)) { val c = ByteBuffer.wrap(cmd.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).int
         s.getOutputStream().apply { write(ByteBuffer.allocate(24 + d.size).order(ByteOrder.LITTLE_ENDIAN).putInt(c).putInt(a).putInt(b).putInt(d.size).putInt(0).putInt(c.inv()).put(d).array()); flush() } }
     private class In(val cmd: String, val a: Int, val b: Int, val d: ByteArray)

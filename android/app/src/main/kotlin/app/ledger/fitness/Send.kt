@@ -1,6 +1,9 @@
 package app.ledger.fitness
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
@@ -28,16 +31,36 @@ object Send {
     /** Only an address inside this home, written as numbers. */
     fun near(host: String): Boolean = Regex("\\d{1,3}(\\.\\d{1,3}){3}").matches(host) && runCatching { InetAddress.getByName(host).let { it.isSiteLocalAddress || it.isLinkLocalAddress } }.getOrDefault(false)
     fun bad(why: String) = JSONObject().put("ok", false).put("why", why)
-    private fun told(what: () -> JSONObject): JSONObject = try { what() } catch (e: AdbOops) { android.util.Log.w("Ledger", "The watch: ${e.message}", e); bad(e.why) } catch (e: Exception) { android.util.Log.w("Ledger", "The watch", e); bad("fail") }
+    /** This phone's own addresses inside a home, each with how much of it is the network's. A phone sharing its own wifi has one for that too. */
+    private fun homes(): List<Pair<Inet4Address, Int>> = runCatching { NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !it.isPointToPoint }.flatMap { it.interfaceAddresses }
+        .mapNotNull { a -> (a.address as? Inet4Address)?.takeIf { it.isSiteLocalAddress }?.let { it to a.networkPrefixLength.toInt() } } }.getOrDefault(emptyList())
+    fun together(a: String, b: String, bits: Int): Boolean {
+        fun n(x: String) = InetAddress.getByName(x).address.fold(0L) { s, v -> s * 256 + (v.toInt() and 255) }
+        return bits in 1..32 && n(a) shr (32 - bits) == n(b) shr (32 - bits)
+    }
+    /** Android sends an app's traffic over mobile data or a VPN when it thinks that is better, and the watch is on neither. So the line is tied to the wifi the watch is on. */
+    private fun wifi(c: Context, host: String): Network? = runCatching { val m = c.getSystemService(ConnectivityManager::class.java)
+        @Suppress("DEPRECATION") m.allNetworks.firstOrNull { n -> val has = m.getNetworkCapabilities(n)
+            has != null && has.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !has.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && m.getLinkProperties(n)?.linkAddresses.orEmpty().any { it.address is Inet4Address && together(it.address.hostAddress!!, host, it.prefixLength) } } }.getOrNull()
+    /** What stands between the two, once the watch could not be reached. */
+    internal fun between(c: Context, host: String): JSONObject {
+        val mine = homes(); if (mine.none { (a, n) -> together(a.hostAddress!!, host, n) }) return bad("apart").put("mine", mine.firstOrNull()?.first?.hostAddress.orEmpty())
+        val vpn = runCatching { val m = c.getSystemService(ConnectivityManager::class.java); m.getNetworkCapabilities(m.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }.getOrDefault(false)
+        return bad(if (vpn) "vpn" else "reach").put("mine", mine.first { (a, n) -> together(a.hostAddress!!, host, n) }.first.hostAddress)
+    }
+    private fun told(c: Context, host: String, what: () -> JSONObject): JSONObject = try { val w = wifi(c, host); Adb.via = { s -> runCatching { w?.bindSocket(s) } }; what() }
+        catch (e: AdbOops) { android.util.Log.w("Ledger", "The watch: ${e.message}", e); val b = between(c, host)
+            // Something else can say no on the watch's behalf when the two are on different networks.
+            (if (e.why == "reach" || e.why == "port" && b.getString("why") == "apart") b else bad(e.why)).put("said", e.detail.take(160)).put("host", host) } catch (e: Exception) { android.util.Log.w("Ledger", "The watch", e); bad("fail") }
 
     fun pair(c: Context, host: String, port: Int, code: String): JSONObject {
         if (!near(host) || port !in 1..65535) return bad("where"); if (!Regex("\\d{6}").matches(code)) return bad("code")
-        return told { Adb.pair(host, port, code, key(c)); p(c).edit().putString("host", host).apply(); JSONObject().put("ok", true) }
+        return told(c, host) { Adb.pair(host, port, code, key(c)); p(c).edit().putString("host", host).apply(); JSONObject().put("ok", true) }
     }
     /** Checks that it is a watch, then sends the app and opens it there. */
     @Synchronized fun go(c: Context, host: String, port: Int): JSONObject {
         if (!near(host) || port !in 1..65535) return bad("where"); gone = 0f
-        return told {
+        return told(c, host) {
             Adb.join(host, port, key(c)).use { l ->
                 if ("watch" !in l.run("getprop ro.build.characteristics")) return@told bad("watch")
                 val name = l.run("getprop ro.product.model").trim().take(40)
