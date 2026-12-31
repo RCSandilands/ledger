@@ -1,0 +1,6 @@
+// Foods to offer again on Today.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { regulars } from '../js/lib/now.js';
+const f = (id, src) => ({ id, name: id, src, per: [100] }), day = (...items) => ({ items }), i = (meal, food, g = 100) => ({ meal, f: food, g });
+const D = { '2026-01-01': day(i('l', f('old')), i('l', f('soup'))), '2026-03-01': day(i('l', f('soup')), i('l', f('wrap')), i('l', f('once')), i('l', f('quick', 'q'))), '2026-03-02': day(i('l', f('soup')), i('l', f('wrap')), i('b', f('oats')), i('l', f('quick', 'q'))), '2026-03-03': day(i('l', f('wrap'), 220), i('b', f('oats')), i('l', f('twice')), i('l', f('twice'))), '2026-03-04': day(i('l', f('soup'))) };
+test('offers what is had again and again at that meal, with the last amount', () => { const l = regulars(D, 'l', '2026-02-01', '2026-03-04'); assert.deepEqual(l.map(x => x.f.id), ['wrap', 'soup']); assert.equal(l[0].g, 220); });
+test('keeps to the meal and the limit, and has nothing for a new diary', () => { assert.deepEqual(regulars(D, 'b', '2026-02-01', '2026-03-04').map(x => x.f.id), ['oats']); assert.equal(regulars(D, 'l', '2026-02-01', '2026-03-04', 1).length, 1); assert.deepEqual(regulars({}, 'l', '2026-02-01', '2026-03-04'), []); });

@@ -22,3 +22,8 @@ export function dayList({ due, did, usual, meals, sleep, water, goal }) {
   const at = usual ?? 17, l = [{ k: 'sleep', at: 7, done: !!sleep }, { k: 'b', at: 8, done: meals.includes('b') }, { k: 'l', at: 12.5, done: meals.includes('l') }, { k: 'd', at: 18.5, done: meals.includes('d') }, { k: 'water', at: 21, done: water >= goal }];
   if (due || did) l.push({ k: 'train', at: at + .2, done: !due && !!did }); return l.sort((a, b) => a.at - b.at);
 }
+/** Foods someone has had at this meal on two days or more lately, most often first, each with the amount they last had. Quick entries have no name worth repeating. */
+export function regulars(diary, meal, from, now, n = 3) {
+  const m = new Map(); for (const d of Object.keys(diary).filter(d => d >= from && d < now).sort()) for (const i of diary[d]?.items || []) { if (i.meal !== meal || !i.f?.name || i.f.src === 'q') continue; const k = i.f.id || i.f.name, o = m.get(k) || { days: new Set() }; o.days.add(d); Object.assign(o, { f: i.f, g: i.g, last: d }); m.set(k, o); }
+  return [...m.values()].filter(o => o.days.size > 1).sort((a, b) => b.days.size - a.days.size || (a.last < b.last ? 1 : -1)).slice(0, n).map(({ f, g }) => ({ f, g }));
+}
