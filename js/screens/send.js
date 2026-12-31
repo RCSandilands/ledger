@@ -1,7 +1,7 @@
 // Sends Ledger to a Galaxy Watch from the phone itself: get the watch ready, type its code, and wait.
 import { html, Icon, useState, useEffect, useRef, Sec, toast } from '../ui/kit.js';
 import { native } from '../lib/native.js';
-import { sendWord, sendTried, splitAt, fitState, FIT_WORDS } from '../lib/sendwatch.js';
+import { sendWord, sendTried, splitAt, fitState, FIT_WORDS, FIT_ALLOW } from '../lib/sendwatch.js';
 const READY = [
   'Put the watch on its charger, so it stays awake and on wifi.',
   'On the watch, open Settings, then Connection. Turn Bluetooth off, then check Wi-Fi is on the same network as this phone.',
@@ -35,7 +35,7 @@ export function SendWatch({ done }) {
   const Hand = ({ label, eg }) => html`<label class="field"><span>${label}</span><input value=${at} onInput=${e => setAt(e.target.value)} placeholder=${eg} autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" /></label>`;
   return html`<${Sec} title=${step === 'done' ? 'Ledger is on your watch' : 'Send Ledger to your watch'}><div class="pad-x sendw">
     ${step !== 'done' && !(known && step === 'send') && html`<p class="mut">${`Step ${n} of 3`}</p>`}
-    ${step === 'ready' ? html`<h3>Get the watch ready</h3><ol class="method flushm">${READY.map(s => html`<li>${s}</li>`)}</ol><p class="mut">You need a Galaxy Watch 4 or later. This is done once. It also lets Ledger on the watch put on its own updates, so later ones come over Bluetooth.</p><div class="stack"><button class="btn primary" onClick=${() => move('pair')}>Wireless debugging is on</button></div>`
+    ${step === 'ready' ? html`<h3>Get the watch ready</h3><ol class="method flushm">${READY.map(s => html`<li>${s}</li>`)}</ol><p class="mut">You need a Galaxy Watch 4 or later. This is done once. Later updates come over Bluetooth.</p><div class="stack"><button class="btn primary" onClick=${() => move('pair')}>Wireless debugging is on</button></div>`
     : step === 'pair' ? html`<h3>Pair them</h3><p>On the watch, open Wireless debugging and tap Pair new device. Leave that screen open and type its six numbers here.</p>
       ${find(p, 'Found your watch', 'Listening for your watch')}
       <form onSubmit=${e => { e.preventDefault(); if (!busy) pair(); }}><label class="field"><span>Code on the watch</span><input class="codein" value=${code} onInput=${e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputmode="numeric" autocomplete="off" /></label>
@@ -52,7 +52,7 @@ export function SendWatch({ done }) {
 /** Sends a newer watch app over Bluetooth, and says how it is going. */
 export function FitWatch({ w, look }) {
   const [on, setOn] = useState(''), [oops, setOops] = useState(false), f = fitState(w), busy = f && on === f, show = busy ? 'going' : f;
-  useEffect(() => { if (!on && f !== 'got') return; const id = setInterval(look, 4000); return () => clearInterval(id); }, [on, f]);
+  useEffect(() => { if (!on && f !== 'got') return; const id = setInterval(look, 4000); return () => clearInterval(id); }, [on, f]); useEffect(() => { if (f !== 'allow') return; const id = setInterval(look, 5000); return () => clearInterval(id); }, [f]);
   if (!f) return null; const go = async () => { setOops(false); setOn(f); try { await native.watchUpdate(); } catch { setOn(''); setOops(true); } };
-  return html`<div class="pad-x sendw"><p role="status">${FIT_WORDS[show]}</p>${oops && html`<p class="err" role="alert">It could not be sent. Check the watch is connected in Galaxy Wearable, then try again.</p>`}${['old', 'room', 'no', 'fail'].includes(show) && html`<div class="stack"><button class="btn primary" onClick=${go}>${show === 'old' ? 'Update the watch' : 'Try again'}</button></div>`}</div>`;
+  return html`<div class="pad-x sendw"><p role="status">${FIT_WORDS[show]}</p>${show === 'allow' && html`<ol class="method flushm">${FIT_ALLOW.map(s => html`<li>${s}</li>`)}</ol>`}${oops && html`<p class="err" role="alert">It could not be sent. Check the watch is connected in Galaxy Wearable, then try again.</p>`}${['old', 'room', 'no', 'fail'].includes(show) && html`<div class="stack"><button class="btn primary" onClick=${go}>${show === 'old' ? 'Update the watch' : 'Try again'}</button></div>`}</div>`;
 }

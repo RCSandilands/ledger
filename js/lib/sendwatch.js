@@ -27,13 +27,16 @@ export function splitAt(t, host = '') {
   return port > 0 && port < 65536 && (q || m[1].split('.').every(x => +x < 256)) ? { host: m ? m[1] : host, port } : null;
 }
 /** How the watch app stands beside the one this phone carries, from what the watch last said. Gives '' where the watch has not said, as versions before 3.21 do not. */
+// Before 1046 the watch turned an update away unless it was already allowed to install apps. From then on Android asks for that itself, with a way to its settings.
 export function fitState(w) {
-  const f = w?.fits || {}; if (!(f.v > 0) || !(w.new > 0)) return ''; if (f.v >= w.new) return 'new'; if (!f.can) return 'allow';
+  const f = w?.fits || {}; if (!(f.v > 0) || !(w.new > 0)) return ''; if (f.v >= w.new) return 'new'; if (!f.can && f.v < 1046) return 'allow';
   return ['got', 'busy', 'tap', 'room', 'sign', 'no', 'fail'].includes(f.s) ? f.s : 'old';
 }
+/** How to let the watch take it. */
+export const FIT_ALLOW = ['On the watch, open Settings, then Apps, then Ledger.', 'Scroll down and turn on Install unknown apps. It may be under Advanced or Special access. Tap the tick to agree.', 'Open Ledger on the watch, then come back to this page and press Update the watch.'];
 export const FIT_WORDS = {
   new: 'The watch app is up to date.', old: 'There is a newer watch app. It goes across over Bluetooth, so the watch needs nothing turned on.', going: 'On its way to your watch. It can take ten minutes or more over Bluetooth. Keep the two near each other. You can carry on using your phone. If nothing has happened by then, open Ledger on the watch.',
-  got: 'The watch has it and is putting it on. Ledger closes there for a moment.', busy: 'The watch is in the middle of something. Finish that, then open Ledger on the watch and it carries on.', tap: 'Look at your watch. Tap the Ledger update notification there, then tap Update.',
+  got: 'The watch has it and is putting it on. Ledger closes there for a moment.', busy: 'The watch is in the middle of something. Finish that, then open Ledger on the watch and it carries on.', tap: 'Look at your watch. Tap the Ledger update notification there, then tap Update. If it says unknown apps are not allowed, tap Settings, turn on Install unknown apps, then go back.',
   room: 'The watch does not have enough space. Remove an app or some music from it, then try again.', sign: 'The Ledger on the watch came from somewhere else, so it cannot be updated. Remove it from the watch, then send it again over wifi.', no: 'It was turned down on the watch. You can send it again.', fail: 'The watch could not put it on. Try again, or send it over wifi below.',
-  allow: 'The watch does not let Ledger update itself yet. Send it once more over wifi, below, and that is set for next time.',
+  allow: 'There is a newer watch app, but the watch needs your say-so first. You do this once.',
 };

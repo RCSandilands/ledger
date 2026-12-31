@@ -35,7 +35,7 @@ test('a sauna of three rounds, one cut short', () => {
 test('says when the phone itself is off the wifi, and how a watch update stands', async () => {
   const { sendWord, fitState, FIT_WORDS } = await import('../js/lib/sendwatch.js');
   assert.match(sendWord('apart', 'send', ''), /not on wifi/); assert.match(sendWord('apart', 'send', '10.0.0.2'), /different networks/); assert.match(sendWord('apart', 'send'), /different networks/);
-  assert.equal(fitState({ app: true, new: 1044 }), ''); assert.equal(fitState({ new: 1044, fits: { v: 1044, can: false, s: '' } }), 'new'); assert.equal(fitState({ new: 1045, fits: { v: 1044, can: false } }), 'allow');
+  assert.equal(fitState({ app: true, new: 1044 }), ''); assert.equal(fitState({ new: 1044, fits: { v: 1044, can: false, s: '' } }), 'new'); assert.equal(fitState({ new: 1045, fits: { v: 1044, can: false } }), 'allow'); assert.equal(fitState({ new: 1047, fits: { v: 1046, can: false, s: '' } }), 'old');
   assert.equal(fitState({ new: 1045, fits: { v: 1044, can: true, s: '' } }), 'old'); assert.equal(fitState({ new: 1045, fits: { v: 1044, can: true, s: 'tap' } }), 'tap'); assert.equal(fitState({ new: 0, fits: { v: 1044 } }), '');
   for (const s of ['got', 'busy', 'tap', 'room', 'sign', 'no', 'fail', 'new', 'old', 'allow', 'going']) assert.ok(FIT_WORDS[s], s);
 });

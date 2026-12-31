@@ -34,6 +34,7 @@ object Fit {
     private val work = Executors.newSingleThreadExecutor()
     private fun p(c: Context) = c.getSharedPreferences("fit", Context.MODE_PRIVATE)
     fun mine(c: Context): Long = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode
+    /** Whether Android lets it install apps. Nothing waits on this: without it, Android says so on the watch, with a button to the setting. */
     fun able(c: Context) = c.packageManager.canRequestPackageInstalls()
     /** Not in the middle of anything, as putting it on closes Ledger for a moment. */
     fun busy(c: Context) = Go.is_ in listOf("on", "off", "rest") || Go.open(c).isNotEmpty() || Lift.on(c) || Going.get(c) != null || Rest.left(c) != null
@@ -49,7 +50,7 @@ object Fit {
         val d = Wearable.getDataClient(c); val b = Tasks.await(d.getDataItems(Uri.parse("wear://*${Post.APP}")), 20, TimeUnit.SECONDS); val x = b.map { it.freeze() }.firstOrNull(); b.release(); if (x == null) return say(c, if (p(c).getString("s", "") == "tap") "tap" else "")
         val m = DataMapItem.fromDataItem(x).dataMap; val v = m.getLong("v"); val at = m.getLong("t")
         if (v <= mine(c)) { d.deleteDataItems(x.uri); return say(c, "") }
-        if (p(c).getLong("tried", 0) == at) return if (p(c).getString("s", "") == "got" && c.packageManager.packageInstaller.mySessions.isEmpty()) say(c, "fail") else say(c); if (busy(c)) return say(c, "busy"); if (!able(c)) return say(c, "allow")
+        if (p(c).getLong("tried", 0) == at) return if (p(c).getString("s", "") == "got" && c.packageManager.packageInstaller.mySessions.isEmpty()) say(c, "fail") else say(c); if (busy(c)) return say(c, "busy");
         val f = File(c.cacheDir, "new.apk")
         try {
             val a = m.getAsset("apk") ?: return say(c, "fail"); Tasks.await(d.getFdForAsset(a), 4, TimeUnit.MINUTES).inputStream.use { i -> GZIPInputStream(i).use { g -> f.outputStream().use { g.copyTo(it) } } }

@@ -1,6 +1,9 @@
 // The version shown in Settings, and what changed. Keep it in step with versionName in android/app/build.gradle.kts.
-export const VERSION = '3.22';
+export const VERSION = '3.22.1';
 export const NEWS = [
+  ['3.22.1', [
+    'If your watch will not take an update over Bluetooth, the watch page now shows the one setting to turn on, so you do not need to send it over wifi again.',
+  ]],
   ['3.22', [
     'Add things from your watch in one press: water, your usual drinks, and what you often eat at that time of day. Say what you ate, set just the calories, or log a workout you have already done. Undo takes back the last one.',
     'Your watch shows much more. Steps, food, sleep, heart rate, training and weight each have their figure and a small chart, with fuller pages behind them, a new Health page and a Quick add tile.',
