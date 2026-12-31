@@ -13,6 +13,7 @@ import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
+import java.util.concurrent.TimeUnit
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -35,7 +36,7 @@ object Hold {
     @Synchronized fun mark(c: Context) = "${pack(c)}${own(c)}${LocalDate.now()}".hashCode().toString(36)
 
     fun said(c: Context, text: String) {
-        synchronized(this) { if (text == pack(c)) return; val late = LocalDate.now().minusDays(7).toString(); p(c).edit().putString("pack", text).putString("own", JSONArray(Post.unseen(text, own(c)).filter { it.optString("date") > late }).toString()).commit() }
+        synchronized(this) { if (text == pack(c)) return; val late = LocalDate.now().minusDays(7).toString(); p(c).edit().putString("pack", text).putString("own", JSONArray(Post.unseen(text, own(c)).filter { it.optString("date") > late || it.optString("k") in listOf("gym", "heat") && it.optString("date") > LocalDate.now().minusDays(60).toString() }).toString()).commit() }
         Kept.had(c, Post.runs(text)); follow(c); refresh(c)
     }
     /** Remembers that this watch is being used for the workout, so it should count the rests too. */
@@ -55,7 +56,7 @@ object Hold {
     private fun leave(c: Context, t: JSONObject) { runCatching { Wearable.getDataClient(c).putDataItem(PutDataRequest.create("${Post.TAP}/${t.getString("u")}").setData(t.toString().toByteArray()).setUrgent()) } }
     /** Looks for anything that was missed, when the app is opened. Leaving a tap twice changes nothing, as each has its own name. */
     fun catchUp(c: Context) {
-        own(c).forEach { leave(c, it) }; Kept.late(c)
+        own(c).forEach { leave(c, it) }; Kept.late(c); Fit.look(c)
         runCatching { Wearable.getDataClient(c).getDataItems(Uri.parse("wear://*${Post.GLANCE}")).addOnSuccessListener { b -> val t = b.mapNotNull { it.data }.map { String(it) }.firstOrNull(); b.release(); if (t != null) said(c, t) } }
     }
     /** A tile may be asked for again with the same press. Two quick presses are two; the same one a while later is not another. */
@@ -63,6 +64,8 @@ object Hold {
         val last = p(c).getLong("press", 0); val at = p(c).getLong("pressAt", 0); if (made < last || made == last && (now - at > 2500 || !twice)) return false
         p(c).edit().putLong("press", made).putLong("pressAt", now).commit(); return true
     }
+    /** For something that changed on the watch alone. */
+    fun redraw(c: Context) = refresh(c)
     private val asks = Executors.newSingleThreadExecutor()
     /** The page in front changes first. The tiles and watch faces are asked to follow away from the main thread, as that is a lot of asking. */
     private fun refresh(c: Context) {
@@ -76,5 +79,5 @@ object Hold {
 
 /** Hears from the phone, whether or not the app is open. */
 class Ear : WearableListenerService() {
-    override fun onDataChanged(l: DataEventBuffer) { for (e in l) if (e.type == DataEvent.TYPE_CHANGED && e.dataItem.uri.path == Post.GLANCE) e.dataItem.data?.let { Hold.said(this, String(it)) } }
+    override fun onDataChanged(l: DataEventBuffer) { for (e in l) if (e.type == DataEvent.TYPE_CHANGED && e.dataItem.uri.path == Post.GLANCE) e.dataItem.data?.let { Hold.said(this, String(it)) } else if (e.type == DataEvent.TYPE_CHANGED && e.dataItem.uri.path == Post.APP) runCatching { Fit.look(this).get(5, TimeUnit.MINUTES) } }
 }

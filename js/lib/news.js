@@ -1,6 +1,14 @@
 // The version shown in Settings, and what changed. Keep it in step with versionName in android/app/build.gradle.kts.
-export const VERSION = '3.20';
+export const VERSION = '3.21';
 export const NEWS = [
+  ['3.21', [
+    'The watch app is new from the ground up. It opens on today’s session and a page of round buttons, in place of one very long page.',
+    'A sauna timer on the watch, for saunas, steam rooms, hot tubs and cold plunges. Set the minutes, rounds and breaks, and it buzzes at each change, keeps your highest heart rate and saves itself to your phone.',
+    'Do a whole gym workout on the watch and leave the phone in your bag. Your planned session, your routines and the exercises you do most are all there.',
+    'More on the watch: a stopwatch with laps, intervals, any length of countdown, water by the amount, your usual drinks, and your weight.',
+    'Starting a run or another recording on the watch could close the app there. That is put right, and one recording can now follow straight after another.',
+    'After this version, updates to the watch app can go across over Bluetooth, from Settings, under Widgets and watch.',
+  ]],
   ['3.20', [
     'Sending Ledger to a watch is steadier. It keeps to your wifi, tries again while the watch wakes up, holds on to what you typed, and says what stood in the way.',
     'A new way round a router that keeps your phone and watch apart, using your phone’s hotspot. The watch page is also shorter and in a better order.',

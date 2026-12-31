@@ -32,7 +32,7 @@ android {
     }
     buildTypes { release { isMinifyEnabled = false; if (key.isNotEmpty()) signingConfig = signingConfigs.getByName("release") } }
     sourceSets.getByName("main") { kotlin.srcDir("../shared/kotlin"); kotlin.srcDir(if (samsung.isEmpty) "src/plain/kotlin" else "src/samsung/kotlin"); res.srcDir("../shared/res") }
-    testOptions { unitTests { isIncludeAndroidResources = true; all { it.jvmArgs("-Xmx2g"); System.getProperty("shots")?.let { d -> it.systemProperty("shots", d) } } } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.jvmArgs("-Xmx2g"); it.maxParallelForks = 2; System.getProperty("shots")?.let { d -> it.systemProperty("shots", d) } } } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

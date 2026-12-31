@@ -18,7 +18,7 @@ import org.json.JSONObject
 
 /** Sends the watch app, which is packed inside this one, to a watch on the same wifi. */
 object Send {
-    private const val APK = "watch/Ledger-Watch.apk"
+    internal const val APK = "watch/Ledger-Watch.apk"
     /** How much has gone, from 0 to 1. */
     @Volatile private var gone = 0f
     private fun p(c: Context) = c.getSharedPreferences("send", Context.MODE_PRIVATE)
@@ -69,6 +69,8 @@ object Send {
                     c.assets.open(APK).use { i -> f.outputStream().use { i.copyTo(it) } }; val all = f.length()
                     f.inputStream().use { l.install(it, all) { n -> gone = n.toFloat() / all } }
                 } finally { f.delete() }
+                // So that Ledger on the watch can put on later versions that come over Bluetooth. The page says so.
+                runCatching { l.run("appops set app.ledger.fitness REQUEST_INSTALL_PACKAGES allow") }
                 runCatching { l.run("am start -n app.ledger.fitness/app.ledger.fitness.watch.MainActivity") }
                 p(c).edit().putString("host", host).apply(); JSONObject().put("ok", true).put("name", name)
             }

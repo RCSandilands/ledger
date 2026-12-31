@@ -48,7 +48,7 @@ import kotlin.math.abs
 import kotlin.math.min
 
 private const val QUARTER = 900_000L
-val TILES = listOf(RunTile::class.java, NowTile::class.java, ReadyTile::class.java, MealsTile::class.java, ShopTile::class.java, MonthTile::class.java, TodayTile::class.java, NextTile::class.java, WaterTile::class.java, FoodTile::class.java, SleepTile::class.java, CafTile::class.java, BodyTile::class.java, WeekTile::class.java, RestTile::class.java)
+val TILES = listOf(RunTile::class.java, NowTile::class.java, ReadyTile::class.java, MealsTile::class.java, ShopTile::class.java, MonthTile::class.java, TodayTile::class.java, NextTile::class.java, WaterTile::class.java, FoodTile::class.java, SleepTile::class.java, CafTile::class.java, BodyTile::class.java, WeekTile::class.java, RestTile::class.java, HeatTile::class.java)
 
 abstract class LedgerTile(private val kind: String) : TileService() {
     override fun onTileRequest(r: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
@@ -79,6 +79,8 @@ class CafTile : LedgerTile("caf")
 class BodyTile : LedgerTile("body")
 class WeekTile : LedgerTile("week")
 class RestTile : LedgerTile("rest")
+/** Starts a sauna or a cold plunge, and counts it down. */
+class HeatTile : LedgerTile("heat")
 
 /** One tile, on black, for a round screen this many dp across. `late` is how many taps the phone has not had yet. */
 class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, private val late: Int = 0, private val now: Long = System.currentTimeMillis()) {
@@ -115,21 +117,23 @@ class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, 
     private fun col(vararg l: L.LayoutElement?, wide: Float? = null) = L.Column.Builder().setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setWidth(if (wide == null) wrap() else dp(wide)).apply { l.filterNotNull().forEach { addContent(it) } }.build()
     private fun row(l: List<L.LayoutElement>) = L.Row.Builder().setVerticalAlignment(L.VERTICAL_ALIGN_CENTER).apply { l.forEach { addContent(it) } }.build()
     private fun box(vararg l: L.LayoutElement) = L.Box.Builder().setWidth(expand()).setHeight(expand()).setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER).apply { l.forEach { addContent(it) } }.build()
-    private fun open(rest: Int = 0, page: Class<*> = MainActivity::class.java): ActionBuilders.Action = ActionBuilders.LaunchAction.Builder().setAndroidActivity(ActionBuilders.AndroidActivity.Builder().setPackageName(c.packageName).setClassName(page.name).apply { if (rest > 0) addKeyToExtraMapping("rest", ActionBuilders.intExtra(rest)) }.build()).build()
+    private fun open(i: android.content.Intent): ActionBuilders.Action = ActionBuilders.LaunchAction.Builder().setAndroidActivity(ActionBuilders.AndroidActivity.Builder().setPackageName(c.packageName).setClassName(i.component!!.className).apply { i.extras?.let { x -> for (k in x.keySet()) { x.getString(k)?.let { addKeyToExtraMapping(k, ActionBuilders.stringExtra(it)) }; x.getInt(k, 0).takeIf { it != 0 }?.let { addKeyToExtraMapping(k, ActionBuilders.intExtra(it)) } } } }.build()).build()
     private fun btn(t: String, id: String, act: ActionBuilders.Action, say: String, wide: Float, tall: Float, fill: Int, on: Int, size: Float = 15f) = L.Box.Builder().setWidth(dp(wide)).setHeight(dp(tall)).setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER)
         .setModifiers(M.Modifiers.Builder().setClickable(M.Clickable.Builder().setId(id).setOnClick(act).build()).setSemantics(M.Semantics.Builder().setContentDescription(say).setRole(M.SEMANTICS_ROLE_BUTTON).build()).build()).addContent(pic("p${wide.toInt()}x$fill", art.pill(wide, tall, fill), wide, tall)).addContent(text(t, size, on, true)).build()
 
     /** What is shown now and, where a rest is being counted, what takes its place when it ends. */
     fun timeline(kind: String): Timeline {
+        val b = if (kind == "heat") Going.get(c) else null
+        if (b != null) return Timeline.Builder().apply { for (x in b.parts.filter { it.to > now }.take(8)) addTimelineEntry(TimelineEntry.Builder().setLayout(L.Layout.fromLayoutElement(whole("heat", heat(x)))).setValidity(TimelineBuilders.TimeInterval.Builder().setStartMillis(if (x.from <= now) 0 else x.from).setEndMillis(x.to).build()).build()); addTimelineEntry(TimelineEntry.fromLayoutElement(draw(kind))) }.build()
         val end = g.live?.takeIf { !it.over && it.sent == 0 && kind == "now" }?.rest ?: 0; val after = TimelineEntry.fromLayoutElement(draw(kind)); if (end <= now) return Timeline.Builder().addTimelineEntry(after).build()
         val first = TimelineEntry.Builder().setLayout(L.Layout.fromLayoutElement(draw(kind, true))).setValidity(TimelineBuilders.TimeInterval.Builder().setStartMillis(0).setEndMillis(end).build()).build()
         return Timeline.Builder().addTimelineEntry(first).addTimelineEntry(after).build()
     }
     fun draw(kind: String, resting: Boolean = false): L.LayoutElement {
-        val inside = when (kind) { "rest" -> rest(); "run" -> run(); else -> if (g.empty) quiet(R.drawable.ic_rings, "Ledger", NONE) else when (kind) { "now" -> live(resting); "ready" -> ready(); "meals" -> meals(); "shop" -> shop(); "month" -> month(); "today" -> today(); "next" -> next(); "water" -> water(); "food" -> food(); "sleep" -> sleep(); "caf" -> caf(); "body" -> body(); else -> week() } }
-        val page = when (kind) { "now" -> if (g.live != null) LivePage::class.java else MainActivity::class.java; "shop" -> ShopPage::class.java; else -> MainActivity::class.java }
-        return L.Box.Builder().setWidth(expand()).setHeight(expand()).setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER).setModifiers(M.Modifiers.Builder().setClickable(M.Clickable.Builder().setId("open").setOnClick(open(page = page)).build()).build()).addContent(inside).build()
+        val inside = when (kind) { "rest" -> rest(); "run" -> run(); "heat" -> heat(null); else -> if (g.empty) quiet(R.drawable.ic_rings, "Ledger", NONE) else when (kind) { "now" -> live(resting); "ready" -> ready(); "meals" -> meals(); "shop" -> shop(); "month" -> month(); "today" -> today(); "next" -> next(); "water" -> water(); "food" -> food(); "sleep" -> sleep(); "caf" -> caf(); "body" -> body(); else -> week() } }
+        return whole(kind, inside)
     }
+    private fun whole(kind: String, inside: L.LayoutElement): L.LayoutElement = L.Box.Builder().setWidth(expand()).setHeight(expand()).setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER).setModifiers(M.Modifiers.Builder().setClickable(M.Clickable.Builder().setId("open").setOnClick(open(way(c, kind, g))).build()).build()).addContent(inside).build()
     private val load: ActionBuilders.Action get() = ActionBuilders.LoadAction.Builder().build()
     /** Said in place of the usual small print while the phone is out of reach. */
     private fun note(usual: String) = if (late > 0) "Kept for your phone" else usual
@@ -205,8 +209,15 @@ class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, 
             row(List(7) { i -> col(text(n[i], 12f, if (i == x.today) look.ink else look.mut), gap(4f), pic("t$i", art.tick(size, x.days[i], Glimpse.GOLD, 0xFF14160F.toInt(), look.track, if (i == x.today) look.accent else null), size, size), wide = each) }), g.streak?.let { gap(12f * k) }, g.streak?.let { text(if (it == 1) "1 week in a row" else "$it weeks in a row", 14f, look.mut) }))
     }
     private fun rest(): L.LayoutElement {
-        val s = min(56f, w * 0.245f); fun b(n: Int) = btn("$n", "rest-$n", open(n), "Rest for $n seconds", s, s, look.raised, look.ink, 19f)
+        val s = min(56f, w * 0.245f); fun b(n: Int) = btn("$n", "rest-$n", open(way(c, "rest", g).putExtra("rest", n)), "Rest for $n seconds", s, s, look.raised, look.ink, 19f)
         return col(icon(R.drawable.ic_rest, look.accent, 24f * k), gap(5f), text("Rest timer", 19f, look.ink, true), gap(12f * k), row(listOf(b(60), side(8f), b(90), side(8f), b(120))), gap(12f * k), text("Seconds, then a buzz", 14f, look.mut, false, 2), wide = w * 0.86f)
+    }
+    /** Which part of a sauna is on now, with the time left in it, or how to begin one. */
+    fun heat(x: Bout.Part?): L.LayoutElement {
+        val b = Going.get(c)
+        if (x != null && b != null) { val h = b.heat; return box(pic("heat${x.on}", art.ring(w - 6, 8f, if (x.on) h?.colour ?: look.accent else look.mut, look.track, 1f), w - 6, w - 6), col(text(if (x.on) h?.title ?: "Work" else "Break", 17f, if (x.on) h?.colour ?: look.accent else look.ink, true), gap(2f), left(x.to, 46f), gap(2f), text(if (b.rounds > 1) "Round ${x.i} of ${b.rounds}" else "Press to open", 14f, look.mut), wide = w * .8f)) }
+        val k = Heat.of(g.heat.kind) ?: Heat.SAUNA; val n = g.heat.n; val s = way(c, "heat", g)
+        return col(icon(k.icon, k.colour, 26f * this.k), gap(4f), text(k.title, 21f, look.ink, true), gap(2f), text(if (n > 0) "$n this week, ${mins((g.heat.secs / 60).coerceAtLeast(1))}" else "None yet this week", 14f, look.mut), gap(11f * this.k), btn("Start", "heat-go", open(android.content.Intent(s).putExtra("k", k.id)), "Set up a ${k.title.lowercase()}", w * .5f, 46f, look.fill, look.onFill, 17f), gap(6f * this.k), btn("Others", "heat-all", open(s), "Other kinds of sauna and cold", w * .4f, 38f, look.raised, look.ink, 14f), wide = w * .86f)
     }
     private fun go(id: String, plan: Boolean = false): ActionBuilders.Action = ActionBuilders.LaunchAction.Builder().setAndroidActivity(ActionBuilders.AndroidActivity.Builder().setPackageName(c.packageName).setClassName(RunPage::class.java.name).apply { if (id.isNotEmpty()) addKeyToExtraMapping("sort", ActionBuilders.stringExtra(id)); if (plan) addKeyToExtraMapping("plan", ActionBuilders.booleanExtra(true)) }.build()).build()
     private fun run(): L.LayoutElement {

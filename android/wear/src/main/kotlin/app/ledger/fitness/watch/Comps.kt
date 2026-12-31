@@ -25,16 +25,18 @@ import app.ledger.fitness.hours
 import app.ledger.fitness.litres
 import app.ledger.fitness.moved
 import app.ledger.fitness.named
+import app.ledger.fitness.mins
 import app.ledger.fitness.one
 import app.ledger.fitness.whole
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 
-val COMPS = listOf(WaterComp::class.java, StepsComp::class.java, FoodComp::class.java, ProteinComp::class.java, SleepComp::class.java, NextComp::class.java, WeekComp::class.java, StreakComp::class.java, WeightComp::class.java, FatComp::class.java, NowComp::class.java, ReadyComp::class.java, MealComp::class.java, ShopComp::class.java, BudgetComp::class.java, PlanComp::class.java, CafComp::class.java)
+val COMPS = listOf(WaterComp::class.java, StepsComp::class.java, FoodComp::class.java, ProteinComp::class.java, SleepComp::class.java, NextComp::class.java, WeekComp::class.java, StreakComp::class.java, WeightComp::class.java, FatComp::class.java, NowComp::class.java, ReadyComp::class.java, MealComp::class.java, ShopComp::class.java, BudgetComp::class.java, PlanComp::class.java, CafComp::class.java, HeatComp::class.java)
 
 /** What a watch face shows. `short` is seven letters at most. */
 class Said(val icon: Int, val name: String, val short: String?, val long: String, val goal: Goal? = null)
@@ -59,6 +61,7 @@ fun said(kind: String, g: Glimpse, mins: Int = 0): Said {
         "budget" -> Said(R.drawable.ic_money, "Food budget", g.budget?.big?.let { if (it.length <= 7) it else it.substringBefore('.').take(7) }, g.budget?.let { "${it.big} ${it.rest}" } ?: if (g.empty) none else "No budget set", ranged(g.budget?.let { Goal(it.spent, it.goal) }))
         "plan" -> Said(R.drawable.ic_plan, "Plan", g.plan?.let { if (it.weeks > 0) "${it.week}/${it.weeks}" else "Wk ${it.week}" }, g.plan?.let { "${it.name}, ${it.at.lowercase()}" } ?: if (g.empty) none else "No plan yet", ranged(g.plan?.let { Goal(it.done.toDouble(), it.total.toDouble()) }))
         "caf" -> g.caf?.on(mins.toDouble()).let { x -> Said(R.drawable.ic_caf, "Caffeine", x?.let { "${it.level.whole()} mg" }, x?.let { "${it.level.whole()} mg now, ${it.left.whole()} at ${it.bedtime}" } ?: if (g.empty) none else "No drinks added yet", x?.let { Goal(it.level, 400.0) }) }
+        "heat" -> Said(R.drawable.ic_heat, "Sauna", mins((g.heat.secs / 60.0).roundToInt(), true), if (g.heat.n == 0) "None yet this week" else "${g.heat.n} this week, ${mins((g.heat.secs / 60.0).roundToInt())}")
         else -> Said(R.drawable.ic_body, "Body fat", g.body?.fat?.let { "${it.one()}%" }, g.body?.fat?.let { "${it.one()}% body fat" } ?: none)
     }
 }
@@ -69,6 +72,8 @@ abstract class Comp(private val kind: String) : SuspendingTimelineComplicationDa
         val today = LocalDate.now(); val now = data(request.complicationType, Hold.glimpse(this, today)) ?: return null; val then = data(request.complicationType, Hold.glimpse(this, today.plusDays(1))) ?: return null
         // A rest counts itself down, and the set takes its place when it ends.
         if (kind == "now") { val g = Hold.glimpse(this, today); val end = g.live?.takeIf { !it.over && it.sent == 0 }?.rest ?: 0; if (end > System.currentTimeMillis()) return ComplicationDataTimeline(now, listOf(TimelineEntry(TimeInterval(Instant.now().minusSeconds(60), Instant.ofEpochMilli(end)), data(request.complicationType, g, end) ?: now))) else if (g.live != null) return ComplicationDataTimeline(now, emptyList()) }
+        // A sauna counts itself down, one part after another.
+        if (kind == "heat") Going.get(this)?.let { b -> val g = Hold.glimpse(this, today); val at = System.currentTimeMillis(); return ComplicationDataTimeline(now, b.parts.filter { it.to > at }.take(12).map { x -> TimelineEntry(TimeInterval(Instant.ofEpochMilli(if (x.from <= at) at - 60_000 else x.from), Instant.ofEpochMilli(x.to)), data(request.complicationType, g, x.to) ?: now) }) }
         // What is left falls by itself, so the next half a day is worked out now, a quarter of an hour at a time.
         if (kind == "caf") { val g = Hold.glimpse(this, today); if (g.caf != null) { val t = Instant.now(); return ComplicationDataTimeline(data(request.complicationType, g, mins = 720) ?: now, List(48) { i -> TimelineEntry(TimeInterval(t.plusSeconds(if (i == 0) -60 else i * 900L), t.plusSeconds((i + 1) * 900L)), data(request.complicationType, g, mins = i * 15) ?: now) }) } }
         return ComplicationDataTimeline(then, listOf(TimelineEntry(TimeInterval(Instant.now().minusSeconds(60), today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()), now)))
@@ -79,7 +84,7 @@ abstract class Comp(private val kind: String) : SuspendingTimelineComplicationDa
         val s = said(kind, g, mins)
         fun t(x: String) = PlainComplicationText.Builder(x).build()
         val say = t("${s.name}: ${s.long}"); val icon = MonochromaticImage.Builder(Icon.createWithResource(this, s.icon)).build(); val short: ComplicationText = if (rest > 0) TimeDifferenceComplicationText.Builder(TimeDifferenceStyle.STOPWATCH, CountDownTimeReference(Instant.ofEpochMilli(rest))).setMinimumTimeUnit(java.util.concurrent.TimeUnit.SECONDS).build() else t(s.short ?: "--")
-        val tap = PendingIntent.getActivity(this, 1, Intent(this, if (kind == "shop") ShopPage::class.java else if (kind == "now" && g.live != null) LivePage::class.java else MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val tap = PendingIntent.getActivity(this, kind.hashCode(), way(this, kind, g), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return when (type) {
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(short, say).setMonochromaticImage(icon).setTapAction(tap).build()
             ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(t(s.long), say).setTitle(t(s.name)).setMonochromaticImage(icon).setTapAction(tap).build()
@@ -105,6 +110,7 @@ class ShopComp : Comp("shop")
 class BudgetComp : Comp("budget")
 class PlanComp : Comp("plan")
 class CafComp : Comp("caf")
+class HeatComp : Comp("heat")
 
 /** Shown when someone is choosing what to put on a watch face, never as their own. */
 const val SAMPLE = """{"v":2,"accent":"#F4C02E","days":[{"date":"2026-12-26","top":"Today","big":"Lower body 1","sub":"9 exercises, about 50 minutes","kind":"train"}],"now":{"date":"2026-12-26","kcal":[645,2300],"prot":[39,150],"carb":[105,250],"fat":[11,75],"water":[1200,2000],"steps":[6000,8000],"sleep":{"h":6.5,"goal":8},"week":{"done":2,"goal":4,"days":[0,0,1,0,1,0,0],"today":5},"streak":7,"ready":{"word":"Good to go","line":""},"meals":[{"slotName":"Dinner","name":"Chilli","kcal":540,"mins":35}],"shop":{"n":18,"got":5,"items":[]},"budget":{"spent":42.5,"goal":80,"word":"£37.50 left","days":3},"plan":{"name":"Strong at home","week":3,"weeks":12,"done":7,"total":36},"caf":{"d":[[140,-900],[100,480],[75,840]],"half":5,"bed":1385},"live":{"title":"Full body A","ex":"Bench press","set":2,"of":4,"what":"60 kg for 8","next":"Row"},"weight":{"kg":70.4,"d":-0.6},"body":{"date":"2026-12-24","fat":18.2,"muscle":33.1}}}"""

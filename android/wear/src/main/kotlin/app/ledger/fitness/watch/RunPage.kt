@@ -30,6 +30,7 @@ import org.json.JSONObject
 
 /** Recording: choosing what, getting ready, the figures while it is on, and how it went. Turning the bezel moves between the pages. */
 class RunPage : Kit() {
+    override val steps = true
     private lateinit var page: FrameLayout
     private val main = Handler(Looper.getMainLooper())
     /** pick, ready, goal, count, live or sum. */
@@ -38,7 +39,7 @@ class RunPage : Kit() {
     private var face: RunFace? = null
     private var scroll: ScrollView? = null
     private var looking = ""
-    private var turn = 0f
+    private var spin = 0f
     private var turned = 0L
     private var dim = false
     private val glimpse get() = Hold.glimpse(this)
@@ -78,12 +79,6 @@ class RunPage : Kit() {
         val s = ScrollView(this).apply { isVerticalScrollBarEnabled = true; isFocusable = true; isFocusableInTouchMode = true; addView(all, ViewGroup.LayoutParams(-1, -2)) }; scroll = s; page.addView(s); s.requestFocus(); s.post { s.scrollTo(0, y) }
     }
     private fun full(v: View) = v.apply { layoutParams = LinearLayout.LayoutParams(-1, -2) }
-    /** A wide row to press: a picture, a name and a line under it. */
-    private fun line(i: Int?, name: String, sub: String = "", fill: Int = look.surface, on: Int = look.ink, right: String = "", say: String = name, f: () -> Unit) = LinearLayout(this).apply {
-        gravity = Gravity.CENTER_VERTICAL; minimumHeight = px(52f); setPadding(px(16f), px(8f), px(16f), px(8f)); if (i != null) addView(icon(i, if (fill == look.surface) look.accent else on))
-        addView(col(text(name, 16f, on, true, 2).apply { gravity = Gravity.START }, if (sub.isEmpty()) null else text(sub, 13f, if (fill == look.surface) look.mut else on, lines = 3).apply { gravity = Gravity.START }.top(1f)).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = px(if (i != null) 12f else 2f) })
-        if (right.isNotEmpty()) addView(text(right, 14f, look.accent, true)); contentDescription = listOf(say, sub, right).filter { it.isNotEmpty() }.joinToString(", "); press(this, fill, 26f, f); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6f) }
-    }
     private fun pick(s: Sort) = when { s.wheels -> R.drawable.ic_ride; s == Sort.WALK || s == Sort.HIKE -> R.drawable.ic_steps; s.feet -> R.drawable.ic_run; else -> R.drawable.ic_train }
 
     private fun pick() {
@@ -142,7 +137,7 @@ class RunPage : Kit() {
     }
     /** The bezel, or the edge of the watch. */
     override fun onGenericMotionEvent(e: MotionEvent): Boolean {
-        if (at == "live" && e.action == MotionEvent.ACTION_SCROLL && e.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) { val now = System.currentTimeMillis(); if (now - turned > 600) turn = 0f; turned = now; turn -= e.getAxisValue(MotionEvent.AXIS_SCROLL); if (abs(turn) >= .9f) { val n = if (turn > 0) 1 else -1; turn = 0f; move(n) }; return true }
+        if (at == "live" && e.action == MotionEvent.ACTION_SCROLL && e.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) { val now = System.currentTimeMillis(); if (now - turned > 600) spin = 0f; turned = now; spin -= e.getAxisValue(MotionEvent.AXIS_SCROLL); if (abs(spin) >= .9f) { val n = if (spin > 0) 1 else -1; spin = 0f; move(n) }; return true }
         return super.onGenericMotionEvent(e)
     }
     private val swipe by lazy { GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() { override fun onFling(a: MotionEvent?, b: MotionEvent, x: Float, y: Float): Boolean = abs(y) > abs(x) * 1.3f && abs(y) > 200 * d && move(if (y < 0) 1 else -1) }) }

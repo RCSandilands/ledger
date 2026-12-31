@@ -7,7 +7,8 @@ import { readings, moved } from './comp.js';
 import { clockOf } from './sleep.js';
 import { DAILY, byId, ticked } from './challenges.js';
 import * as R from './ready.js';
-import { doses, bedtime } from './caffeine.js';
+import { doses, bedtime, usual, DRINKS } from './caffeine.js';
+import { heatOf, KINDS as HEATS, secsOf } from './heat.js';
 import { progress } from './plan.js';
 import { whenIs } from './slots.js';
 import { shopping, ahead, mealOf, isLogged } from './eat.js';
@@ -64,6 +65,10 @@ export function more(S, now, o) {
   // Caffeine goes as the drinks themselves, so a widget can work out the hour it is looked at in. Minutes count from midnight today, and are below nought for the days before.
   const caf = [2, 1, 0].flatMap(k => doses(S, addDays(now, -k)).map(d => [Math.round(d.mg), Math.round(d.at - k * 1440)])); if (caf.length) out.caf = { d: caf, half: S.profile.cafHalf || 5, bed: Math.min(1739, bedtime(S.days, now).at) };
   if (o.goals?.length) out.goals = o.goals;
+  // For logging on the watch: their usual drinks, how they last did a sauna, and the gym sessions it can run by itself.
+  out.drinks = usual(S, now).slice(0, 6).map(d => [d[0], d[1], d[2]]);
+  const wk = weekStart(now), hs = Array.from({ length: 7 }, (_, i) => heatOf(S.days[addDays(wk, i)])).flat(), h = p0.heat || {}; out.heat = { ...(HEATS[h.k] && { k: h.k }), n: h.n || 1, g: h.g ?? 5, last: p0.heatLast || {}, week: [hs.length, Math.round(secsOf(hs))] };
+  if (o.gym?.length) out.gym = o.gym; if (o.lifts?.length) out.lifts = o.lifts;
   if (p && g.total) out.plan = { name: p.name, week: (g.next ? g.next.w : p.weeks - 1) + 1, weeks: p.weeks, done: g.passed, total: g.total };
   if (b?.goal > 0) { const w = weekSpend(b, now); out.budget = { spent: w.spent, goal: w.goal, left: w.left, word: w.left >= 0 ? `${pounds(w.left)} left` : `${pounds(-w.left)} over`, days: w.days }; }
   if (B && e?.days) { const at = Math.round((Date.parse(now) - Date.parse(e.start)) / 864e5), l = (e.days[at] || []).filter(x => !x.out && mealOf(x, B.map)), had = S.diary[now]?.items || []; if (l.length) out.meals = l.map(x => { const r = mealOf(x, B.map); return { slot: x.slot, slotName: x.slot === 's' ? 'Snack' : mealName(x.slot), name: r.name, ...(S.profile.showEnergy !== false && { kcal: Math.round(r.n[0]) }), mins: r.mins, link: r.r ? `recipe/${r.id}` : 'eat', done: isLogged(x, had) }; }); }
@@ -78,8 +83,21 @@ export function more(S, now, o) {
   const w = S.active; if (w && !w.duo && o.name) { const st = facing(w), n = st.now, s = n && (n.k === 'warm' ? n.p : n.e.sets[n.i]); if (st.list.length) out.live = { title: w.title || 'Workout', ex: n ? o.name(n.k === 'warm' ? n.p.ex : n.e.ex) : 'All done', set: n?.no || 1, of: n?.of || 1, what: n ? n.k === 'warm' ? 'Warm-up' : o.say(s) : '', next: st.next ? o.name(st.next.k === 'warm' ? st.next.p.ex : st.next.e.ex) : '', rest: S.rest && !S.rest.hold && S.rest.end > Date.now() ? S.rest.end : 0, done: !n }; }
   return out;
 }
-/** Works out what taps on widgets add up to. Anything odd is left out. Gives { water: Map(date, ml), ticks: [[date, id, on]], shop: [[key, on]], sets: how many were finished on the watch }. A set pressed before `since`, when this workout began, belongs to an older one. */
+const HOUR = 36e5;
+/** Works out what taps on widgets and the watch add up to. Anything odd is left out. Gives { water: Map(date, ml), ticks: [[date, id, on]], shop: [[key, on]], sets: how many were finished on the watch, caf: [[date, {at, k, n, mg}, taken back]], heat: [[date, session]], kgs: [[date, kg]], gyms: whole workouts }. A set pressed before `since`, when this workout began, belongs to an older one. */
 export function taps(list, now, since = 0) {
-  const water = new Map(), ticks = [], shop = [], moves = []; let sets = 0; for (const x of Array.isArray(list) ? list : []) { const d = String(x?.date || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > now || d < addDays(now, -14)) continue; if (x.k === 'water' && Number.isFinite(x.ml) && x.ml && Math.abs(x.ml) <= 2000) water.set(d, (water.get(d) || 0) + Math.round(x.ml)); else if (x.k === 'habit' && Object.hasOwn(DAILY, x.id)) ticks.push([d, x.id, !!x.on]); else if (x.k === 'shop' && typeof x.id === 'string' && x.id.length < 80) shop.push([x.id, !!x.on]); else if (x.k === 'set' && d === now && !(x.at < since)) { sets++; moves.push('set'); } else if (x.k === 'rest' && d === now && !(x.at < since)) moves.push(Math.max(0, Math.min(120, Math.round(+x.add || 0)))); }
-  return { water, ticks, shop, sets, moves };
+  const water = new Map(), ticks = [], shop = [], moves = [], caf = [], heat = [], kgs = [], gyms = []; let sets = 0;
+  for (const x of Array.isArray(list) ? list : []) {
+    const d = String(x?.date || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > now || d < addDays(now, -14)) continue; const at = +x.at;
+    if (x.k === 'water' && Number.isFinite(x.ml) && x.ml && Math.abs(x.ml) <= 2000) water.set(d, (water.get(d) || 0) + Math.round(x.ml));
+    else if (x.k === 'habit' && Object.hasOwn(DAILY, x.id)) ticks.push([d, x.id, !!x.on]);
+    else if (x.k === 'shop' && typeof x.id === 'string' && x.id.length < 80) shop.push([x.id, !!x.on]);
+    else if (x.k === 'set' && d === now && !(x.at < since)) { sets++; moves.push('set'); }
+    else if (x.k === 'rest' && d === now && !(x.at < since)) moves.push(Math.max(0, Math.min(120, Math.round(+x.add || 0))));
+    else if (x.k === 'caf' && at > 0) { const q = DRINKS.find(q => q[0] === x.id), t = new Date(at), m = t.getHours() * 60 + t.getMinutes(); if (q) caf.push([m < 300 ? addDays(d, -1) : d, { at: m, k: q[0], n: q[1], mg: q[2] }, !!x.off]); }
+    else if (x.k === 'kg' && x.v >= 25 && x.v <= 400) kgs.push([d, Math.round(x.v * 10) / 10]);
+    else if (x.k === 'heat' && Object.hasOwn(HEATS, x.id) && at > 0 && x.s >= 20 && x.s <= 3 * HOUR / 1000) heat.push([d, { k: x.id, s: Math.round(x.s), n: Math.max(1, Math.min(12, Math.round(+x.n) || 1)), at, ...(x.hr > 30 && x.hr < 240 && { hr: Math.round(x.hr) }) }]);
+    else if (x.k === 'gym' && x.v && typeof x.v === 'object') gyms.push(x.v);
+  }
+  return { water, ticks, shop, sets, moves, caf, heat, kgs, gyms };
 }

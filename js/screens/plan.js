@@ -46,10 +46,13 @@ export const setsFor = (p, w, it) => it.role && (p.goal || p.goals) ? goalSets(e
 /** What to do before the first set, worked out for this session and never kept in the plan. */
 export const warmOf = (p, items, n) => S.profile.warm === false || p.prog === 'recover' ? [] : warmFor(items, { kit: p.kit || FULL, easyOn: p.easyOn, n }, { get: ex });
 export function startPlanDay(p, w, d) {
-  const day = p.days[d], cls = classOn(day, w); if (cls) return beginClass({ id: cls.id, pid: p.id, w, d });
+  const cls = classOn(p.days[d], w); if (cls) return beginClass({ id: cls.id, pid: p.id, w, d }); const l = dayEntries(p, w, d); begin(l.entries, P.nameAt(p, w, d), { plan: { id: p.id, w, d }, ...(l.prep.length && { prep: l.prep }) });
+}
+/** What a planned session has in it, ready to be ticked off here or on the watch. */
+export function dayEntries(p, w, d) {
   const t = todays(p, w, d), P2 = lighter(p, w, t);
   const main = blocksOf(t.items)[0]?.kind === 'main', prep = warmOf(p, t.items, w + d);
-  begin(t.items.map((it, n, all) => { const r = setsFor(P2, w, it), s = r.sets[0]; return { id: uid(), ex: it.ex, note: '', goal: it.role ? r.test ? 'Test day' : `${r.sets.length} × ${s.r}` : P.targetText(P.itemAt(it, w)), why: it.stands ? `In place of ${ex(it.stands).name.toLowerCase()}. ${r.why}` : r.why, ...(!n && main && { main: true }), ...(it.fin && { fin: true }), ...(it.rest > 0 && { rest: it.rest }), ...(it.pair && n < all.length - 1 && { pair: true }), sets: r.sets.map(s => ({ ...s, done: false })) }; }), P.nameAt(p, w, d), { plan: { id: p.id, w, d }, ...(prep.length && { prep }) });
+  return { prep, entries: t.items.map((it, n, all) => { const r = setsFor(P2, w, it), s = r.sets[0]; return { id: uid(), ex: it.ex, note: '', goal: it.role ? r.test ? 'Test day' : `${r.sets.length} × ${s.r}` : P.targetText(P.itemAt(it, w)), why: it.stands ? `In place of ${ex(it.stands).name.toLowerCase()}. ${r.why}` : r.why, ...(!n && main && { main: true }), ...(it.fin && { fin: true }), ...(it.rest > 0 && { rest: it.rest }), ...(it.pair && n < all.length - 1 && { pair: true }), sets: r.sets.map(s => ({ ...s, done: false })) }; }) };
 }
 /** The weight to use, in words: one figure, or the range it climbs through. */
 const load = (x, it, r) => { if (it.mins || it.d && !it.w || x.category === 'Cardio') return ''; const l = r.sets.map(s => s.w).filter(w => w > 0), a = Math.min(...l), b = Math.max(...l); return l.length ? `${a === b ? kg(a) : `${kg(a)} to ${kg(b)}`} kg${x.load === 'each' ? ' per hand' : ''}` : x.equip === 'bodyweight' ? '' : x.equip === 'band' ? 'Any band that suits' : 'Choose a weight'; };

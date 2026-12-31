@@ -1,10 +1,14 @@
 package app.ledger.fitness
 
 import android.content.Context
+import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
@@ -22,13 +26,23 @@ object Watch {
             Wearable.getDataClient(c).putDataItem(PutDataRequest.create(Post.GLANCE).setData(b).setUrgent()).addOnCompleteListener { then() }
         }.onFailure { then() }
     }
+    /** Leaves the newest watch app where the watch will find it, squeezed, as it goes over Bluetooth. The watch puts it on by itself. */
+    fun update(c: Context): JSONObject {
+        val f = File(c.cacheDir, "watch.gz"); val d = java.security.MessageDigest.getInstance("SHA-256")
+        try {
+            c.assets.open(Send.APK).use { i -> java.util.zip.GZIPOutputStream(f.outputStream()).use { o -> val b = ByteArray(65_536); while (true) { val n = i.read(b); if (n < 0) break; d.update(b, 0, n); o.write(b, 0, n) } } }
+            val r = PutDataMapRequest.create(Post.APP).apply { dataMap.putAsset("apk", Asset.createFromFd(ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY))); dataMap.putLong("v", c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode - 1000); dataMap.putString("sum", d.digest().joinToString("") { "%02x".format(it) }); dataMap.putLong("t", System.currentTimeMillis()) }
+            Tasks.await(Wearable.getDataClient(c).putDataItem(r.asPutDataRequest().setUrgent()), 60, TimeUnit.SECONDS); return JSONObject().put("ok", true)
+        } finally { f.delete() }
+    }
     fun state(c: Context): JSONObject {
         // A phone that once had the watch file on it by mistake can count itself as a watch.
         val me = runCatching { Tasks.await(Wearable.getNodeClient(c).localNode, 5, TimeUnit.SECONDS).id }.getOrNull()
         val near = runCatching { Tasks.await(Wearable.getNodeClient(c).connectedNodes, 5, TimeUnit.SECONDS) }.getOrNull().orEmpty()
         val have = runCatching { Tasks.await(Wearable.getCapabilityClient(c).getCapability(Post.CAN, CapabilityClient.FILTER_ALL), 5, TimeUnit.SECONDS).nodes }.getOrNull().orEmpty().filter { it.id != me }
         val on = have.firstOrNull { it.isNearby } ?: have.firstOrNull() ?: near.firstOrNull()
-        return JSONObject().put("node", on != null).put("app", have.isNotEmpty()).put("name", on?.displayName ?: "")
+        val fits = runCatching { Tasks.await(Wearable.getDataClient(c).getDataItems(Uri.parse("wear://*${Post.FITS}")), 5, TimeUnit.SECONDS).let { b -> b.mapNotNull { it.data }.map { JSONObject(String(it)) }.firstOrNull().also { b.release() } } }.getOrNull()
+        return JSONObject().put("fits", fits ?: JSONObject()).put("new", if (Send.has(c)) c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode - 1000 else 0).put("node", on != null).put("app", have.isNotEmpty()).put("name", on?.displayName ?: "")
     }
 }
 

@@ -36,6 +36,23 @@ export function settle(w, S) {
   // A copy of the same run that Samsung Health passed on gives way to this fuller one.
   const old = S.workouts.filter(x => String(x.id).startsWith('wt-') && over(x) && x.entries[0]?.ex === w.entries[0].ex).map(x => x.id); return { is: 'new', w, old };
 }
+/* ---------- a gym session done on the watch ---------- */
+const num = (v, hi) => Number.isFinite(+v) && +v > 0 && +v <= hi ? +v : 0, STEPS = { dumbbell: 1, kettlebell: 2, cable: 2.5, machine: 2.5 };
+/** One session in the shape the watch follows. `entries` are a workout's own. o: { get, rest, timed } */
+export function forWatch(id, name, sub, entries, o, plan, most = 24) {
+  const items = entries.slice(0, most).filter(e => e.sets.length).map(e => { const x = o.get(e.ex); return { x: e.ex, n: x.name, r: x.rest ?? e.rest ?? o.rest ?? 90, st: STEPS[x.equip] || 2.5, ...(e.pair && { p: 1 }), ...(x.load === 'each' && { ea: 1 }), ...(o.timed(e.sets[0], x) && { t: 1 }), s: e.sets.slice(0, 12).map(s => { const a = [s.w || 0, s.r || 0, s.t || 0, s.d || 0, s.warm ? 1 : 0]; while (a.length > 2 && !a.at(-1)) a.pop(); return a; }) }; });
+  return items.length ? { id, name, ...(sub && { sub }), ...(plan && { plan }), items } : null;
+}
+/** What the watch sends back, as a workout. Null for anything that is not one. `drop` are heart rate recordings of the same session, which are folded in. */
+export function fromGym(j, S) {
+  if (!/^g\d{10,16}$/.test(j?.id || '') || !(j.start > 0) || !(j.end > j.start) || j.end - j.start > 864e5 || !Array.isArray(j.items)) return null; const id = 'wg-' + j.id.slice(1); if (S.workouts.some(w => w.id === id)) return null;
+  const entries = j.items.slice(0, 40).map((e, i) => ({ id: `${id}-${i}`, ex: String(e?.x || '').slice(0, 120), note: '', ...(e.p && { pair: true }), sets: (Array.isArray(e?.s) ? e.s : []).slice(0, 30).map(s => ({ w: num(s?.[0], 1500), r: Math.round(num(s?.[1], 1000)), ...(num(s?.[2], 36000) && { t: Math.round(+s[2]) }), ...(num(s?.[3], 500) && { d: +s[3] }), ...(s?.[4] && { warm: true }) })).filter(s => s.r || s.t || s.d) })).filter(e => e.ex && e.sets.length);
+  if (!entries.length) return null; if (entries.at(-1).pair) delete entries.at(-1).pair;
+  let w = { id, date: iso(new Date(j.start)), start: j.start, end: j.end, name: String(j.name || '').slice(0, 80), note: '', src: 'ledger', entries, wrist: 'sets' };
+  const p = j.plan && S.plans.find(x => x.id === j.plan.id), a = +j.plan?.w, b = +j.plan?.d; if (p && !S.workouts.some(x => x.plan?.id === p.id && x.plan.w === a && x.plan.d === b)) w.plan = { id: p.id, w: a, d: b };
+  const same = S.workouts.filter(x => x.wrist === 'gym' && x.start && Math.min(x.end, w.end) - Math.max(x.start, w.start) > .5 * Math.min(x.end - x.start, w.end - w.start)), beat = same.find(x => x.pulse); if (beat) w = { ...w, pulse: beat.pulse };
+  return { w, drop: same.map(x => x.id) };
+}
 /* ---------- the page ---------- */
 /** One value of a series kept in even steps of time, for each point of the route. */
 export const along = (t, run) => run?.c && t ? hearts(t, { c: run.c, step: run.step }) : null;

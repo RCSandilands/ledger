@@ -1,21 +1,10 @@
 package app.ledger.fitness.watch
 
-import android.app.AlarmManager
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
-import android.content.res.ColorStateList
-import android.media.AudioAttributes
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
-import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.Gravity
@@ -33,6 +22,7 @@ import app.ledger.fitness.Look
 import app.ledger.fitness.Taps
 import app.ledger.fitness.hours
 import app.ledger.fitness.letters
+import app.ledger.fitness.litres
 import app.ledger.fitness.mins
 import app.ledger.fitness.moved
 import app.ledger.fitness.named
@@ -41,65 +31,45 @@ import app.ledger.fitness.whole
 import kotlin.math.abs
 import kotlin.math.ceil
 
-/** The rest countdown. The watch wakes itself for the end of it, so the screen may go dark meanwhile. */
-object Rest {
-    private fun p(c: Context) = c.getSharedPreferences("rest", Context.MODE_PRIVATE)
-    private fun alarm(c: Context) = PendingIntent.getBroadcast(c, 1, Intent(c, RestOver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    /** Seconds left and the length. An end that is too far off was set before a restart. */
-    fun left(c: Context): Pair<Double, Int>? { val all = p(c).getInt("all", 0); val ms = p(c).getLong("end", 0) - SystemClock.elapsedRealtime(); return if (all > 0 && ms > 0 && ms <= all * 1000L) ms / 1000.0 to all else null }
-    /** Whether it is the phone's rest that is being counted, not one started here. */
-    fun live(c: Context) = p(c).getBoolean("live", false)
-    fun start(c: Context, secs: Int, live: Boolean = false) {
-        val end = SystemClock.elapsedRealtime() + secs * 1000L; p(c).edit().putLong("end", end).putInt("all", secs).putBoolean("live", live).commit(); val m = c.getSystemService(AlarmManager::class.java)
-        if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, end, alarm(c)) else m.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, end, alarm(c))
-    }
-    fun stop(c: Context) { p(c).edit().clear().commit(); c.getSystemService(AlarmManager::class.java).cancel(alarm(c)) }
-}
-/** What to do on the screen when the rest is over. */
-@Volatile private var over: (() -> Unit)? = null
-class RestOver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) {
-        Rest.stop(c); val v = c.getSystemService(Vibrator::class.java); val e = VibrationEffect.createWaveform(longArrayOf(0, 350, 150, 350, 150, 500), -1)
-        // Counted as an alarm, or the watch would keep quiet about it when the app is not on the screen.
-        if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)) else @Suppress("DEPRECATION") v.vibrate(e, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
-        over?.invoke()
-    }
-}
-
-/** Everything on one page that scrolls, by finger or by the edge of the watch. */
-class MainActivity : Page("all")
-/** The workout that is going on: one set at a time, and the rest after it. */
-class LivePage : Page("live")
+/** Where it opens: anything that is going on, today's session, and the way to everything else. */
+class MainActivity : Page() { override val what get() = "home" }
+/** The workout that is going on on the phone: one set at a time, and the rest after it. */
+class LivePage : Page() { override val what get() = "live" }
 /** What is still to buy. */
-class ShopPage : Page("shop")
+class ShopPage : Page() { override val what get() = "shop" }
+/** One part of the day, or one tool, named when it is opened. */
+class PartPage : Page() { override val what get() = intent?.getStringExtra("part") ?: "today" }
 
-/** Any of the pages. Each can turn into the rest countdown. */
-abstract class Page(private val what: String) : Kit() {
-    private lateinit var page: FrameLayout
+/** Any of the pages. Those with a countdown can turn into it. */
+abstract class Page : Kit() {
+    protected abstract val what: String
+    protected lateinit var page: FrameLayout
     private var at = 0
     private var scroll: ScrollView? = null
-    private val tick = object : Runnable { override fun run() { count() } }
+    private val tick = object : Runnable { override fun run() { if (what == "home") left() else if (what == "stop") watch() else count() } }
     private var ringView: ImageView? = null; private var num: TextView? = null
+    private val counts get() = what == "live" || what == "timers"
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); page = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }; setContentView(page)
         if (!onWatch()) return
-        if (b == null) { begin(intent); if (what == "all" && intent?.action == Intent.ACTION_MAIN && Hold.glimpse(this).live?.done == false) go(LivePage::class.java) }; at = b?.getInt("at") ?: 0
+        if (b == null) { begin(intent); if (what == "home" && intent?.action == Intent.ACTION_MAIN && Hold.glimpse(this).live?.done == false) go(LivePage::class.java) }; at = b?.getInt("at") ?: 0
     }
     /** This file opens on a phone too, where it stands in Ledger's place. */
     private fun onWatch() = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_WATCH) || resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK == android.content.res.Configuration.UI_MODE_TYPE_WATCH
     private fun wrong() { page.removeAllViews(); page.addView(col(text("This is the watch app", 24f, Color.WHITE, true), text("It only works on a Galaxy Watch. On this phone it has taken the place of Ledger.", 17f, Color.LTGRAY, lines = 9).top(16f), text("To put that right, open the file called Ledger-Phone.apk and choose Update. Do not uninstall this first, because that would delete what you have logged.", 17f, Color.WHITE, lines = 12).top(16f)), FrameLayout.LayoutParams(px(minOf(w - 48, 420f)), -2, android.view.Gravity.CENTER)) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); begin(i) }
-    private fun begin(i: Intent?) { val s = i?.getIntExtra("rest", 0) ?: 0; if (s in 10..900) Rest.start(this, s) }
-    private fun go(to: Class<out Page>) = startActivity(Intent(this, to))
+    private fun begin(i: Intent?) { val s = i?.getIntExtra("rest", 0) ?: 0; if (s in 10..5400) { Rest.start(this, s); i?.removeExtra("rest"); if (what == "home") part("timers") } }
+    protected fun go(to: Class<*>) = startActivity(Intent(this, to))
+    protected fun part(x: String) = startActivity(Intent(this, PartPage::class.java).putExtra("part", x))
     private val changed: () -> Unit = { runOnUiThread { draw() } }
-    private val ended: () -> Unit = { runOnUiThread { done() } }
+    private val ended: () -> Unit = { runOnUiThread { if (counts) done() else draw() } }
     /** The countdown while there is one, or the page itself. */
-    private fun draw() { if (!onWatch()) wrong() else if (Rest.left(this) == null || what == "shop") show() else if (ringView == null || !Rest.live(this)) timer() }
-    override fun onStart() { super.onStart(); Hold.changed = changed; over = ended; if (what == "live") Hold.join(this); Hold.catchUp(this) }
+    protected fun draw() { if (!onWatch()) wrong() else if (Rest.left(this) == null || !counts) show() else if (ringView == null || !Rest.live(this)) timer() }
+    override fun onStart() { super.onStart(); Hold.changed = changed; Going.changed = changed; Rest.over = ended; if (what == "live") Hold.join(this); Hold.catchUp(this) }
     override fun onResume() { super.onResume(); ringView = null; draw() }
     override fun onPause() { super.onPause(); page.removeCallbacks(tick) }
-    override fun onStop() { super.onStop(); if (Hold.changed === changed) Hold.changed = null; if (over === ended) over = null }
+    override fun onStop() { super.onStop(); if (Hold.changed === changed) Hold.changed = null; if (Going.changed === changed) Going.changed = null; if (Rest.over === ended) Rest.over = null }
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putInt("at", scroll?.scrollY ?: at) }
 
     private fun waiting(top: Float = 8f) = Hold.late(this).let { n -> if (n == 0) null else text("Kept on your watch. It goes to your phone when it is near.", 13f, look.mut, lines = 4).apply { layoutParams = LinearLayout.LayoutParams(-1, -2) }.top(top) }
@@ -108,16 +78,12 @@ abstract class Page(private val what: String) : Kit() {
         addView(col(text(name, 16f, if (on) look.mut else look.ink, lines = 4).apply { gravity = Gravity.START }, if (right.isEmpty()) null else text(right, 13f, look.mut, lines = 2).top(1f)).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = px(10f) })
         contentDescription = say; press(this, if (what == "shop") Color.BLACK else look.surface, 16f, f); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(2f) }
     }
-    private fun show() { when (what) { "live" -> live(); "shop" -> shop(); else -> all() } }
+    private fun show() { val g = Hold.glimpse(this); look = Look(false, g.accent); page.removeCallbacks(tick); when (what) {
+        "live" -> live(); "shop" -> shop(); "home" -> home(g); "water" -> water(g); "caf" -> caf(g); "timers" -> timers(); "rest" -> own(); "stop" -> stopwatch(); "weigh" -> weigh(g); "food" -> food(g); "sleep" -> sleep(g); "body" -> body(g); "week" -> week(g); "habits" -> habits(g); "about" -> about(g); else -> today(g) } }
     /** Puts a page up that fits on the screen, a little smaller where the words are large. */
-    private fun still(ring: Bitmap?, vararg l: View?) {
-        page.removeCallbacks(tick); ringView = null; num = null; scroll = null; page.removeAllViews(); ring?.let { page.addView(pic(it), FrameLayout.LayoutParams(-1, -1)) }
-        place(col(*l))
-    }
-    private fun place(box: View) {
-        val wide = px(w * 0.76f); box.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY), 0); val s = (w * 0.78f * d / box.measuredHeight).coerceAtMost(1f); box.scaleX = s; box.scaleY = s
-        page.addView(box, FrameLayout.LayoutParams(wide, box.measuredHeight, Gravity.CENTER).apply { val off = minOf(0, (px(w) - box.measuredHeight) / 2); topMargin = off; bottomMargin = off })
-    }
+    private fun still(ring: Bitmap?, vararg l: View?) { page.removeCallbacks(tick); turn = null; ringView = null; num = null; scroll = null; page.removeAllViews(); ring?.let { page.addView(pic(it), FrameLayout.LayoutParams(-1, -1)) }; centre(page, .78f, *l) }
+    /** Like that, for a page whose figure is set with the bezel, which `dial` has just taken. */
+    private fun dialled(ring: Bitmap?, vararg l: View?) { val t = turn; still(ring, *l); turn = t }
     private var pressed = 0L
     private fun live() {
         val g = Hold.glimpse(this); look = Look(false, g.accent); val x = g.live
@@ -134,52 +100,140 @@ abstract class Page(private val what: String) : Kit() {
         val all = col(text("Shopping", 15f, look.accent, true), text(if (s.left == 0) "All in the basket" else "${s.left} to get", 21f, look.ink, true).top(2f), waiting(), *s.items.map { x -> ticks(x.name, x.amount, x.got, listOf(x.name, x.amount, if (x.got) "got" else "to get").filter { it.isNotEmpty() }.joinToString(", ")) { Hold.tap(this, Taps.shop(x.k, !x.got)) } }.toTypedArray(), if (s.n > s.items.size) text("${s.n - s.items.size} more on your phone", 14f, look.mut).top(8f) else null)
         roll(all)
     }
-    private fun roll(all: LinearLayout) {
-        page.removeCallbacks(tick); ringView = null; num = null; at = scroll?.scrollY ?: at
-        // Long names and figures sit clear of the curve at the top and bottom.
-        all.setPadding(px(w * 0.07f), px(w * 0.17f), px(w * 0.07f), px(w * 0.24f))
-        val s = ScrollView(this).apply { isVerticalScrollBarEnabled = true; isFocusable = true; isFocusableInTouchMode = true; addView(all, ViewGroup.LayoutParams(-1, -2)) }; scroll = s
-        page.removeAllViews(); page.addView(s); s.requestFocus(); val y = at; s.post { s.scrollTo(0, y) }
-    }
-    private fun all() {
-        val g = Hold.glimpse(this); look = Look(false, g.accent); val iw = w * 0.86f - 28; val all = col()
-        if (g.empty) all.addView(col(text("Ledger", 15f, look.accent), text(Face.NONE, 18f, look.ink, false, 6).top(8f), record().top(12f)).apply { setPadding(px(6f), px(12f), px(6f), px(16f)) })
-        else {
-            val l = g.rings; val size = w * 0.66f; val day = g.day; waiting(0f)?.let { all.addView(it.apply { setPadding(px(14f), 0, px(14f), px(8f)) }) }
-            g.live?.takeIf { !it.done }?.let { x -> all.addView(card(R.drawable.ic_train, look.accent, "Workout now", text(x.ex, 19f, look.ink, true).top(6f), text(listOf(x.place, x.what).filter { it.isNotEmpty() }.joinToString(", "), 14f, look.mut).top(3f), btn("Go to it", iw, 48f, look.fill, look.onFill) { go(LivePage::class.java) }.top(10f)).apply { (layoutParams as LinearLayout.LayoutParams).bottomMargin = px(12f) }) }
-            all.addView(record())
-            all.addView(text(if (day?.kind == "done") "Done today" else "Today", 15f, look.accent)); all.addView(text(day?.big ?: "Nothing planned", 21f, look.ink, true).top(3f)); if (!day?.sub.isNullOrEmpty()) all.addView(text(day.sub, 14f, look.mut).top(4f))
-            all.addView(pic(art.rings(size, l.map { it.colour to it.part }), "Five rings").top(12f))
-            all.addView(col(*l.map { r -> LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(pic(art.pill(9f, 9f, r.colour))); addView(text(r.name, 15f, look.mut).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = px(8f) }); addView(text(r.text, 15f, look.ink, true).apply { setPadding(px(6f), 0, 0, 0) }); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) } } }.toTypedArray()).apply { setPadding(px(12f), px(4f), px(14f), px(10f)); layoutParams = LinearLayout.LayoutParams(-1, -2) })
-            g.next?.takeIf { it.date != g.today }?.let { all.addView(card(R.drawable.ic_train, look.accent, "Next workout", text(it.big, 19f, look.ink, true).top(6f), text(named(it.date, g.today), 14f, look.mut).top(3f))) }
-            val x = g.water ?: Goal(0.0, 0.0); all.addView(card(R.drawable.ic_water, Glimpse.BLUE, "Water", text("${x.v.whole()} ml", 24f, look.ink, true).top(6f), if (x.goal > 0) text(if (x.met) "Goal reached" else "of ${x.goal.whole()} ml", 14f, look.mut).top(2f) else null, if (x.goal > 0) pic(art.bar(iw, 8f, Glimpse.BLUE, look.track, x.part)).top(10f) else null, minOf(g.glass.toDouble(), x.v).toInt().let { off -> val add = btn("+ ${g.glass} ml", if (off > 0) iw - 56 else iw, 48f, look.fill, look.onFill, "Add ${g.glass} millilitres of water") { Hold.tap(this, Taps.water(g.glass)) }
-                if (off <= 0) add.top(12f) else row(listOf(FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(px(48f), px(48f)); addView(icon(R.drawable.ic_undo, look.ink), FrameLayout.LayoutParams(px(22f), px(22f), Gravity.CENTER)); contentDescription = "Take $off millilitres off"; press(this, look.raised, 24f) { Hold.tap(this@Page, Taps.water(-off)) } }, add), 8f).top(12f) }))
-            g.ready?.let { all.addView(card(R.drawable.ic_ready, Glimpse.GREEN, "Recovery", text(it.word, 21f, look.ink, true).top(6f), if (it.line.isEmpty()) null else text(it.line, 14f, look.mut, lines = 5).top(4f))) }
-            if (g.meals.isNotEmpty()) all.addView(card(R.drawable.ic_meal, look.accent, "Meals today", *g.meals.map { m -> col(text((if (m.done) "${m.slot}, eaten" else m.slot).ifEmpty { "Meal" }, 13f, if (m === g.meal && !m.done) look.accent else look.mut), text(m.name, 17f, if (m.done) look.mut else look.ink, true).top(2f), if (m.done || m.about.isEmpty()) null else text(m.about, 13f, look.mut).top(2f)).top(9f) }.toTypedArray()))
-            g.shop?.let { x -> all.addView(card(R.drawable.ic_shop, look.accent, "Shopping", text(if (x.left == 0) "All in the basket" else "${x.left} to get", 21f, look.ink, true).top(6f), btn("Open the list", iw, 48f, look.raised, look.ink) { go(ShopPage::class.java) }.top(10f))) }
-            g.budget?.let { b -> all.addView(card(R.drawable.ic_money, Glimpse.GREEN, "Food budget", text(b.big, 24f, look.ink, true).top(6f), text(b.rest, 14f, look.mut).top(2f), if (b.goal > 0) pic(art.bar(iw, 8f, Glimpse.GREEN, look.track, b.part)).top(10f) else null)) }
+    private fun roll(all: LinearLayout) { page.removeCallbacks(tick); ringView = null; num = null; at = scroll?.scrollY ?: at; page.removeAllViews(); scroll = list(page, all, at) }
 
+    /* ---------- home ---------- */
+    private var rows: List<Pair<TextView, () -> String?>> = emptyList()
+    private fun home(g: Glimpse) {
+        val all = col(android.widget.TextClock(this).apply { format12Hour = "HH:mm"; format24Hour = "HH:mm"; textSize = 15f; setTextColor(look.mut); includeFontPadding = false; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(-1, -2) }); val ticking = ArrayList<Pair<TextView, () -> String?>>(); val now = System.currentTimeMillis()
+        /** Something that is going on, with the time it has left. */
+        fun on(i: Int, name: String, sub: String, time: (() -> String?)?, f: () -> Unit) { val v = line(i, name, sub, look.fill, look.onFill, time?.invoke().orEmpty(), f = f); all.addView(v); if (time != null) (v.getChildAt(v.childCount - 1) as? TextView)?.let { ticking += it to time } }
+        fun clock(s: Double) = ceil(s).toInt().let { "${it / 60}:${"%02d".format(it % 60)}" }
+        val gym = Lift.get(this); val bout = Going.get(this); val rest = { Rest.left(this)?.let { clock(it.first) } }
+        if (gym != null) on(R.drawable.ic_train, gym.name.ifEmpty { "Workout" }, gym.next?.name ?: "All sets done", if (rest() != null) rest else null) { go(GymPage::class.java) }
+        else g.live?.takeIf { !it.done }?.let { x -> on(R.drawable.ic_train, x.ex, listOf(x.place, x.what).filter { it.isNotEmpty() }.joinToString(", "), if (Rest.live(this) && rest() != null) rest else null) { go(LivePage::class.java) } }
+        if (bout != null) on(bout.heat?.icon ?: R.drawable.ic_timer, bout.heat?.title ?: "Intervals", bout.part(now)?.let { if (!it.on) "On a break" else if (bout.rounds > 1) "Round ${it.i} of ${bout.rounds}" else "" }.orEmpty(), { Going.get(this)?.part(System.currentTimeMillis())?.let { clock((it.to - System.currentTimeMillis()) / 1000.0) } }) { go(HeatPage::class.java) }
+        if (Go.tally != null && Go.is_ in listOf("on", "off") && gym == null) on(R.drawable.ic_run, "Recording", Go.sort.title, null) { go(RunPage::class.java) }
+        if (rest() != null && gym == null && !Rest.live(this)) on(R.drawable.ic_rest, "Timer", "", rest) { part("timers") }
+        val busy = all.childCount > 1
+        if (g.empty) all.addView(note(Face.NONE, look.ink)) else {
+            val day = g.day; val plan = g.gym.firstOrNull { it.optString("sub") == "Planned today" && !Lift.did(this, it) }
+            val said = if (day?.kind == "done") "Done today" else if (day?.sub.isNullOrEmpty()) "Today" else day.sub
+            val hero = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(pic(art.rings(w * .25f, g.rings.map { it.colour to it.part }, w * .019f, w * .006f))); addView(col(text(day?.big ?: "Nothing planned", 17f, look.ink, true, 2).apply { gravity = Gravity.START }, text(said, 13f, look.mut, lines = 3).apply { gravity = Gravity.START }.top(2f)).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = px(9f) })
+                setPadding(px(9f), px(8f), px(2f), px(8f)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6f) }; contentDescription = "Today. ${day?.big ?: "Nothing planned"}. $said. " + g.rings.joinToString { "${it.name} ${it.text}" }; press(this, Color.BLACK, 26f) { part("today") } }
+            all.addView(hero); if (!busy && day?.kind != "done") { val start: (() -> Unit)? = if (plan != null) ({ startActivity(Intent(this, GymPage::class.java).putExtra("id", plan.optString("id"))) }) else if (g.runPlan != null) ({ startActivity(Intent(this, RunPage::class.java).putExtra("sort", g.runPlan!!.optString("sort", "run")).putExtra("plan", true)) }) else null; start?.let { all.addView(btn("Start", w * .5f, 48f, look.fill, look.onFill, "Start ${day?.big ?: "today’s session"}", 18f, it).top(4f)) } }
         }
-        if (g.habits.isNotEmpty()) all.addView(card(R.drawable.ic_habit, Glimpse.GREEN, "Habits, ${g.habits.count { it.done }} of ${g.habits.size}", *g.habits.map { h -> ticks(h.name, "", h.done, "${h.name}, ${if (h.done) "done" else "not done yet"}") { Hold.tap(this, Taps.habit(h.id, !h.done)) } }.toTypedArray()))
-        val bw = (iw - 16) / 3; all.addView(card(R.drawable.ic_rest, look.accent, "Rest timer", row(listOf(60, 90, 120).map { n -> btn("$n", bw, 48f, look.raised, look.ink, "Rest for $n seconds", 18f) { Rest.start(this, n); timer() } }, 8f).top(10f), text("Seconds. Buzzes at the end.", 13f, look.mut).top(8f)))
-        if (g.kcal != null || g.prot != null) g.kcal.let { k -> all.addView(card(R.drawable.ic_kcal, Glimpse.GOLD, "Food", if (k == null) null else text((if (k.goal > 0) abs(k.left) else k.v).whole(), 24f, look.ink, true).top(6f), if (k == null) null else text(if (k.goal <= 0) "kcal today" else if (k.left < 0) "kcal over" else "kcal left", 14f, look.mut).top(2f), if (k != null && k.goal > 0) pic(art.bar(iw, 8f, Glimpse.GOLD, look.track, k.part)).top(10f) else null,
-            *listOf(Triple("Protein", g.prot, Glimpse.ORANGE), Triple("Carbs", g.carb, Glimpse.BLUE), Triple("Fat", g.fat, Glimpse.GREEN)).mapNotNull { (n, y, c) -> y?.let { LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(pic(art.pill(9f, 9f, c))); addView(text(n, 14f, look.mut, lines = 1).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = px(8f) }); addView(text(if (it.goal > 0) "${it.v.whole()}/${it.goal.whole()}" else "${it.v.whole()} g", 14f, look.ink, true)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) } } } }.toTypedArray())) }
-        if (!g.empty) g.sleep.let { s -> val l = if (s == null) emptyList() else listOf(Triple("Deep", Glimpse.VIOLET, s.deep), Triple("REM", Glimpse.BLUE, s.rem), Triple("Light", Glimpse.GREEN, s.light), Triple("Awake", Glimpse.ORANGE, s.awake)).filter { it.third > 0 }
+        waiting()?.let { all.addView(it.apply { setPadding(px(14f), 0, px(14f), 0) }) }
+        val each = w * .86f / 3; fun tool(i: Int, name: String, tint: Int = look.accent, f: () -> Unit) = col(FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(px(52f), px(52f)); addView(icon(i, tint), FrameLayout.LayoutParams(px(25f), px(25f), Gravity.CENTER)); background = android.graphics.drawable.GradientDrawable().apply { setColor(look.surface); cornerRadius = 26 * d } }, snug(name, 12.5f, each - 2, 1, look.ink, false).top(4f)).apply { setPadding(0, px(5f), 0, px(5f)); contentDescription = name; press(this, Color.BLACK, 16f, f) }
+        val tools = listOf(tool(R.drawable.ic_train, "Workout") { go(GymPage::class.java) }, tool(R.drawable.ic_run, "Record") { go(RunPage::class.java) }, tool(R.drawable.ic_heat, "Sauna", Glimpse.ORANGE) { go(HeatPage::class.java) }, tool(R.drawable.ic_timer, "Timers") { part("timers") }, tool(R.drawable.ic_water, "Water", Glimpse.BLUE) { part("water") }, tool(R.drawable.ic_caf, "Caffeine", Glimpse.ORANGE) { part("caf") }, tool(R.drawable.ic_ready, "Heart", Glimpse.GREEN) { go(HeartPage::class.java) }, tool(R.drawable.ic_weight, "Weight") { part("weigh") }, if (Sensors.IN) tool(R.drawable.ic_scan, "Measure", Glimpse.VIOLET) { go(MeasurePage::class.java) } else tool(R.drawable.ic_shop, "Shopping") { go(ShopPage::class.java) })
+        tools.chunked(3).forEachIndexed { i, r -> all.addView(row(r, even = true).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(if (i == 0) 12f else 2f) } }) }
+        if (!g.empty) {
+            all.addView(name("Your day").top(12f))
+            if (g.kcal != null || g.prot != null || g.meals.isNotEmpty()) all.addView(line(R.drawable.ic_kcal, "Food", g.kcal?.let { k -> if (k.goal <= 0) "${k.v.whole()} kcal today" else if (k.left < 0) "${(-k.left).whole()} kcal over" else "${k.left.whole()} kcal left" } ?: g.meal?.name.orEmpty(), tint = Glimpse.GOLD) { part("food") })
+            all.addView(line(R.drawable.ic_sleep, "Sleep", g.sleep?.let { hours(it.h) } ?: "Nothing for last night yet", tint = Glimpse.VIOLET) { part("sleep") })
+            if (g.kg != null || g.body != null) all.addView(line(R.drawable.ic_body, "Body", g.kg?.let { "${it.one()} kg" }.orEmpty()) { part("body") })
+            g.week?.let { all.addView(line(R.drawable.ic_week, "This week", if (it.goal > 0) "${it.done} of ${it.goal} sessions" else if (it.done == 1) "1 session" else "${it.done} sessions") { part("week") }) }
+            if (g.habits.isNotEmpty()) all.addView(line(R.drawable.ic_habit, "Habits", "${g.habits.count { it.done }} of ${g.habits.size} done", tint = Glimpse.GREEN) { part("habits") })
+            g.shop?.let { all.addView(line(R.drawable.ic_shop, "Shopping", if (it.left == 0) "All in the basket" else "${it.left} to get") { go(ShopPage::class.java) }) }
+        }
+        all.addView(line(R.drawable.ic_watch, "About Ledger", "Version and phone") { part("about") }); rows = ticking; roll(all); if (ticking.isNotEmpty()) page.postDelayed(tick, 1000)
+    }
+    /** The time left on whatever is going on, once a second. */
+    private fun left() { page.removeCallbacks(tick); for ((v, f) in rows) { val t = f() ?: return draw(); v.text = t }; if (rows.isNotEmpty()) page.postDelayed(tick, 1000 - System.currentTimeMillis() % 1000) }
+
+    /* ---------- parts of the day ---------- */
+    private val iw get() = w * 0.86f - 28
+    private fun dot(name: String, what: String, c: Int) = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(pic(art.pill(9f, 9f, c))); addView(text(name, if (w < 200) 13f else 15f, look.mut, lines = 1).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = px(8f) }); addView(text(what, if (w < 200) 13f else 15f, look.ink, true).apply { setPadding(px(6f), 0, 0, 0) }); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) } }
+    private fun today(g: Glimpse) {
+        val day = g.day; val l = g.rings; val all = col(text(if (day?.kind == "done") "Done today" else "Today", 15f, look.accent, true), text(day?.big ?: "Nothing planned", 21f, look.ink, true).top(3f), day?.sub?.takeIf { it.isNotEmpty() }?.let { text(it, 14f, look.mut).top(4f) }, pic(art.rings(w * .62f, l.map { it.colour to it.part }), "Five rings").top(12f),
+            col(*l.map { dot(it.name, it.text, it.colour) }.toTypedArray()).apply { setPadding(px(12f), px(4f), px(14f), px(10f)); layoutParams = LinearLayout.LayoutParams(-1, -2) })
+        g.ready?.let { all.addView(card(R.drawable.ic_ready, Glimpse.GREEN, "Recovery", text(it.word, 21f, look.ink, true).top(6f), if (it.line.isEmpty()) null else text(it.line, 14f, look.mut, lines = 5).top(4f))) }
+        g.next?.takeIf { it.date != g.today }?.let { all.addView(card(R.drawable.ic_train, look.accent, "Next workout", text(it.big, 19f, look.ink, true).top(6f), text(named(it.date, g.today), 14f, look.mut).top(3f))) }
+        g.aims.take(4).takeIf { it.isNotEmpty() }?.let { a -> all.addView(card(R.drawable.ic_goal, look.accent, "Your goals", *a.map { x -> col(text(x.name, 15f, look.ink, true, 2), pic(art.bar(iw, 7f, Glimpse.GOLD, look.track, x.part)).top(5f), text(if (x.done) "Reached" else x.now + if (x.to.isEmpty()) "" else " of ${x.to}", 13f, look.mut, lines = 2).top(4f)).top(11f) }.toTypedArray())) }
+        roll(all)
+    }
+    private fun food(g: Glimpse) {
+        val all = col(title("Food")); val k = g.kcal
+        if (k != null || g.prot != null) all.addView(card(R.drawable.ic_kcal, Glimpse.GOLD, "So far today", if (k == null) null else text((if (k.goal > 0) abs(k.left) else k.v).whole(), 26f, look.ink, true).top(6f), if (k == null) null else text(if (k.goal <= 0) "kcal today" else if (k.left < 0) "kcal over" else "kcal left", 14f, look.mut).top(2f), if (k != null && k.goal > 0) pic(art.bar(iw, 8f, Glimpse.GOLD, look.track, k.part)).top(10f) else null,
+            *listOf(Triple("Protein", g.prot, Glimpse.ORANGE), Triple("Carbs", g.carb, Glimpse.BLUE), Triple("Fat", g.fat, Glimpse.GREEN)).mapNotNull { (n, y, c) -> y?.let { dot(n, if (it.goal > 0) "${it.v.whole()}/${it.goal.whole()}" else "${it.v.whole()} g", c) } }.toTypedArray()))
+        if (g.meals.isNotEmpty()) all.addView(card(R.drawable.ic_meal, look.accent, "Meals today", *g.meals.map { m -> col(text((if (m.done) "${m.slot}, eaten" else m.slot).ifEmpty { "Meal" }, 13f, if (m === g.meal && !m.done) look.accent else look.mut), text(m.name, 17f, if (m.done) look.mut else look.ink, true).top(2f), if (m.done || m.about.isEmpty()) null else text(m.about, 13f, look.mut).top(2f)).top(9f) }.toTypedArray()))
+        g.budget?.let { b -> all.addView(card(R.drawable.ic_money, Glimpse.GREEN, "Food budget", text(b.big, 24f, look.ink, true).top(6f), text(b.rest, 14f, look.mut).top(2f), if (b.goal > 0) pic(art.bar(iw, 8f, Glimpse.GREEN, look.track, b.part)).top(10f) else null)) }
+        if (all.childCount == 1) all.addView(note("Nothing logged yet today.")); roll(all)
+    }
+    private fun sleep(g: Glimpse) {
+        val all = col(title("Sleep"))
+        g.sleep.let { s -> val l = if (s == null) emptyList() else listOf(Triple("Deep", Glimpse.VIOLET, s.deep), Triple("REM", Glimpse.BLUE, s.rem), Triple("Light", Glimpse.GREEN, s.light), Triple("Awake", Glimpse.ORANGE, s.awake)).filter { it.third > 0 }
             all.addView(if (s == null) card(R.drawable.ic_sleep, Glimpse.VIOLET, "Sleep", text("No sleep for last night yet", 16f).top(6f)) else card(R.drawable.ic_sleep, Glimpse.VIOLET, "Sleep", text(hours(s.h), 24f, look.ink, true).top(6f), text(listOfNotNull(if (s.goal > 0) "of ${hours(s.goal)}" else null, s.score?.let { "score $it" }).joinToString(", ").ifEmpty { "last night" }, 14f, look.mut).top(2f), if (s.staged) pic(art.strip(iw, 14f, l.map { it.second to it.third }, look.track), "Stages of sleep").top(10f) else null,
                 *(if (s.staged) l.chunked(2).map { two -> row(two.map { (n, c, m) -> col(row(listOf(pic(art.pill(8f, 8f, c)), text(n, 13f, look.mut)), 5f), text(mins(m, true), 15f, look.ink, true).top(2f)) }, even = true).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(9f) } } } else emptyList()).toTypedArray())) }
+        g.sleep?.takeIf { it.from.isNotEmpty() && it.to.isNotEmpty() }?.let { all.addView(note("Asleep ${it.from}, up ${it.to}")) }
+        g.ready?.let { all.addView(card(R.drawable.ic_ready, Glimpse.GREEN, "Recovery", text(it.word, 21f, look.ink, true).top(6f), if (it.line.isEmpty()) null else text(it.line, 14f, look.mut, lines = 5).top(4f))) }; roll(all)
+    }
+    private fun body(g: Glimpse) {
+        val all = col(title("Body"))
         if (g.kg != null || g.body != null) { val b = g.body; val pts = g.weight?.pts.orEmpty(); all.addView(card(R.drawable.ic_weight, look.accent, "Body", g.kg?.let { text("${it.one()} kg", 24f, look.ink, true).top(6f) }, g.weight?.d?.let { text(moved(it), 14f, look.mut).top(2f) }, if (pts.size > 1) pic(art.line(iw, 44f, pts, look.accent, 1.0), "Weight trend").top(8f) else null,
             listOfNotNull(b?.fat?.let { "Body fat" to "${it.one()}%" }, b?.muscle?.let { "Muscle" to "${it.one()} kg" }).takeIf { it.isNotEmpty() }?.let { p -> row(p.map { (n, t) -> col(text(n, 13f, look.mut), text(t, 17f, look.ink, true).top(2f)) }, even = true).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10f) } } }, b?.date?.let { text("Scanned ${named(it, g.today)}", 13f, look.mut).top(8f) })) }
+        all.addView(line(R.drawable.ic_weight, "Log your weight") { part("weigh") }); if (Sensors.IN) all.addView(line(R.drawable.ic_scan, "Measure", "Body composition, ECG and more") { go(MeasurePage::class.java) }); roll(all)
+    }
+    private fun week(g: Glimpse) {
+        val all = col(title("Your training"))
         g.week?.let { k -> val n = letters(k, g.today); val each = iw / 7; all.addView(card(R.drawable.ic_week, look.accent, "This week", text(if (k.goal > 0) "${k.done} of ${k.goal} sessions" else "${k.done} ${if (k.done == 1) "session" else "sessions"}", 18f, look.ink, true).top(6f), row(List(7) { i -> col(text(n[i], 12f, if (i == k.today) look.ink else look.mut), pic(art.tick(each - 3, k.days[i], Glimpse.GOLD, 0xFF14160F.toInt(), look.track, if (i == k.today) look.accent else null)).top(4f)) }, even = true).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10f) } }, g.streak?.let { text(if (it == 1) "1 week in a row" else "$it weeks in a row", 14f, look.mut).top(9f) })) }
         g.month?.let { m -> all.addView(card(R.drawable.ic_plan, look.accent, m.title, pic(art.month(iw, iw * 0.8f, m, Glimpse.GOLD, look, 0.8f), "${m.title}, ${m.said}").top(8f), text(m.said, 15f, look.ink, true).top(6f), g.plan?.let { text("${it.name}, ${it.at.lowercase()}", 13f, look.mut).top(5f) })) }
         roll(all)
     }
+    private fun habits(g: Glimpse) = roll(col(title("Habits"), note("${g.habits.count { it.done }} of ${g.habits.size} done today"), waiting(), *g.habits.map { h -> ticks(h.name, "", h.done, "${h.name}, ${if (h.done) "done" else "not done yet"}") { Hold.tap(this, Taps.habit(h.id, !h.done)) } }.toTypedArray()))
+    private fun about(g: Glimpse) = roll(col(title("Ledger"), note("Version ${packageManager.getPackageInfo(packageName, 0).versionName}", look.ink), note(if (g.empty) "Nothing from your phone yet. Open Ledger there with your watch close by." else "Your plan, food and figures come from Ledger on your phone, and what you do here goes back to it by itself."), waiting(), note("To put a tile beside your watch face, hold the last tile and press the plus. To put a figure on it, hold the watch face and choose Customise.")))
 
-    private fun record() = col(row(listOf(btn(if (Go.tally != null && Go.is_ in listOf("on", "off")) "Go to your ${Go.sort.title.lowercase()}" else "Record", w * 0.5f, 48f, look.fill, look.onFill, if (Go.tally != null) "Go to your recording" else "Record a run, ride or other activity") { startActivity(Intent(this, RunPage::class.java)) }, FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(px(48f), px(48f)); addView(icon(R.drawable.ic_ready, look.ink), FrameLayout.LayoutParams(px(22f), px(22f), Gravity.CENTER)); contentDescription = "Heart rate now"; press(this, look.raised, 24f) { startActivity(Intent(this@Page, HeartPage::class.java)) } }), 8f), if (Sensors.IN) btn("Measure", w * 0.5f + 56, 48f, look.raised, look.ink, "Measure body composition, blood oxygen and more") { startActivity(Intent(this, MeasurePage::class.java)) }.top(8f) else null).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(14f) } }
+    /* ---------- water, caffeine and weight ---------- */
+    private var ml = 0
+    private fun water(g: Glimpse) {
+        val x = g.water ?: Goal(0.0, 0.0); if (ml == 0) ml = g.glass; val off = minOf(ml.toDouble(), x.v).toInt(); val b = dial(30f, w * .78f, "amount", { if (ml >= 1000) "${litres(ml.toDouble())} l" else "$ml ml" }) { ml = (ml + it * 50).coerceIn(50, 1500) }
+        dialled(art.ring(w - 6, 9f, Glimpse.BLUE, look.track, x.part), text("${x.v.whole()} ml", 21f, look.ink, true, 1), text(if (x.met) "Goal reached" else if (x.goal > 0) "of ${x.goal.whole()} ml" else "so far today", 13f, look.mut).top(1f), b.top(8f), btn("Add", w * .5f, 48f, look.fill, look.onFill, "Add this much water", 19f) { feel(60); Hold.tap(this, Taps.water(ml)) }.top(8f), if (off > 0) btn("Take off", w * .38f, 38f, look.raised, look.ink, "Take this much off again", 14f) { feel(60); Hold.tap(this, Taps.water(-minOf(ml.toDouble(), Hold.glimpse(this).water?.v ?: 0.0).toInt())) }.top(6f) else null)
+    }
+    private var drunk: Pair<app.ledger.fitness.Drink, Long>? = null
+    private fun caf(g: Glimpse) {
+        val x = g.caf; val all = col(text("Caffeine", 15f, Glimpse.ORANGE, true), if (x != null) text("${x.level.whole()} mg", 28f, look.ink, true).top(2f) else null, text(if (x == null) "None in you now" else "in you now, ${x.left.whole()} mg left at ${x.bedtime}", 13f, look.mut).apply { layoutParams = LinearLayout.LayoutParams(px(w * .66f), -2) }.top(2f))
+        drunk?.let { (d, at) -> all.addView(line(R.drawable.ic_undo, "Take it back", "${d.name} added", look.raised) { feel(60); drunk = null; Hold.tap(this, Taps.caf(d.id, d.mg, true, at, java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate())) }) }
+        x?.let { all.addView(pic(art.fade(w * .74f, w * .2f, it, Glimpse.ORANGE, Glimpse.VIOLET, look), "How it falls until bedtime").top(8f)) }
+        if (g.drinks.isEmpty()) all.addView(note("Your usual drinks appear here once Ledger on your phone is up to date.")) else g.drinks.forEach { q -> all.addView(line(R.drawable.ic_caf, q.name, "${q.mg} mg", tint = Glimpse.ORANGE, say = "Add ${q.name.lowercase()}") { feel(60); val at = System.currentTimeMillis(); drunk = q to at; this.at = 0; scroll = null; Hold.tap(this, Taps.caf(q.id, q.mg, at = at)) }) }
+        roll(all)
+    }
+    private var kilo = 0.0; private var kept = false
+    private fun weigh(g: Glimpse) {
+        if (kept) return still(null, icon(R.drawable.ic_done, look.accent), text("${kilo.one()} kg", 28f, look.ink, true).top(4f), text("Saved for today", 15f, look.mut).top(2f), btn("Done", 110f, 48f, look.fill, look.onFill) { finish() }.top(12f)); if (kilo == 0.0) kilo = g.kg ?: 70.0
+        val b = dial(32f, w * .77f, "weight", { "${kilo.one()} kg" }) { kilo = (Math.round(kilo * 10) + it).coerceIn(250, 4000) / 10.0 }
+        dialled(null, text("Weight today", 15f, look.accent, true), b.top(12f), g.kg?.let { text("Last ${it.one()} kg", 13f, look.mut).top(4f) }, btn("Save", w * .5f, 50f, look.fill, look.onFill, "Save this weight", 19f) { feel(70); kept = true; Hold.tap(this, Taps.kg(kilo)); show() }.top(12f))
+    }
 
-    /** The countdown. The turn of the watch's edge does nothing here. */
+    /* ---------- timers ---------- */
+    private fun timers() {
+        val bw = (w * .86f - 12) / 3; fun some(vararg l: Int) = row(l.map { n -> btn(if (n < 120) "$n s" else "${n / 60} min", bw, 48f, look.raised, look.ink, "Count down ${spell(n)}", 16f) { Rest.start(this, n); timer() } }, 6f)
+        roll(col(title("Timers"), some(30, 60, 90).top(10f), some(120, 180, 300).top(6f), line(R.drawable.ic_rest, "Set a time", "Any length, by the bezel") { part("rest") }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = px(12f) }, line(R.drawable.ic_timer, "Intervals", "Work, rest and rounds") { startActivity(Intent(this, HeatPage::class.java).putExtra("k", "hiit")) }, line(R.drawable.ic_timer, "Stopwatch", "With laps") { part("stop") }, line(R.drawable.ic_heat, "Sauna and cold", "Rounds, breaks and heart rate", tint = Glimpse.ORANGE) { go(HeatPage::class.java) }))
+    }
+    private var secs = 0
+    private fun own() {
+        val p = getSharedPreferences("timers", MODE_PRIVATE); if (secs == 0) secs = p.getInt("own", 300); val b = dial(34f, w * .77f, "time", { spell(secs) }) { n -> val s = if (secs < 120 || secs == 120 && n < 0) 5 else if (secs < 600 || secs == 600 && n < 0) 30 else 60; secs = (secs + n * s).coerceIn(10, 5400) }
+        dialled(null, text("Count down", 15f, look.accent, true), b.top(14f), btn("Start", w * .5f, 52f, look.fill, look.onFill, "Start the countdown", 20f) { p.edit().putInt("own", secs).apply(); Rest.start(this, secs); part("timers"); finish() }.top(16f))
+    }
+    private val sw get() = getSharedPreferences("stopw", MODE_PRIVATE)
+    /** Milliseconds run so far. One left running before the watch restarted is stopped where it was. */
+    private fun ran(): Long { val from = sw.getLong("from", 0); val now = SystemClock.elapsedRealtime(); return sw.getLong("had", 0) + if (from in 1..now) now - from else 0 }
+    private fun tenths(ms: Long) = "${ms / 60_000}:${"%02d".format(ms / 1000 % 60)}.${ms / 100 % 10}"
+    private fun stopwatch() {
+        val on = sw.getLong("from", 0) in 1..SystemClock.elapsedRealtime(); val had = ran(); val laps = sw.getString("laps", "").orEmpty().split(' ').mapNotNull { it.toLongOrNull() }; val n = text(tenths(had), 38f, look.ink, true, 1)
+        still(null, text("Stopwatch", 15f, look.accent, true), n.top(4f), laps.takeIf { it.isNotEmpty() }?.let { l -> snug("Lap ${l.size}, ${tenths(l.last() - (l.getOrNull(l.size - 2) ?: 0))}", 15f, w * .7f, 1, look.mut, false).top(2f) },
+            btn(if (on) "Stop" else if (had > 0) "Carry on" else "Start", w * .56f, 52f, look.fill, look.onFill, size = 19f) { feel(60); val now = SystemClock.elapsedRealtime(); if (on) sw.edit().putLong("had", ran()).putLong("from", 0).commit() else sw.edit().putLong("from", now).commit(); show() }.top(12f),
+            if (on || had > 0) btn(if (on) "Lap" else "Reset", w * .4f, 44f, look.raised, look.ink) { feel(60); if (on) sw.edit().putString("laps", (laps + ran()).takeLast(99).joinToString(" ")).commit() else sw.edit().clear().commit(); show() }.top(7f) else null)
+        num = n; if (on) watch()
+    }
+    private fun watch() { page.removeCallbacks(tick); num?.text = tenths(ran()); page.postDelayed(tick, 100) }
+
+    /** The countdown. A click of the bezel is five seconds more or less. */
     private fun timer() {
         val g = Hold.glimpse(this); val x = g.live.takeIf { Rest.live(this) }; look = Look(false, g.accent); at = scroll?.scrollY ?: at; scroll = null; val ring = ImageView(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }; val n = text("0:00", 50f, look.ink, true, 1); ringView = ring; num = n
-        page.removeAllViews(); page.addView(ring, FrameLayout.LayoutParams(-1, -1)); place(col(text("Rest", 15f, look.accent, true), n.top(2f), x?.let { snug(if (it.over) "Next: ${it.next}" else it.ex, 16f, w * 0.72f, 1).top(2f) }, x?.takeIf { !it.over }?.let { snug("${it.place}, ${it.what}".removeSuffix(", "), 13f, w * 0.7f, 1, look.mut, false).top(2f) }, btn(if (x == null) "Stop" else "Skip", 92f, 48f, look.raised, look.ink, "Stop the rest timer") { Rest.stop(this); show() }.top(if (x == null) 12f else 7f))); count()
+        page.removeAllViews(); page.addView(ring, FrameLayout.LayoutParams(-1, -1)); val stop = { Rest.stop(this); show() }
+        centre(page, .78f, text(if (x == null) "Timer" else "Rest", 15f, look.accent, true), n.top(2f), x?.let { snug(if (it.over) "Next: ${it.next}" else it.ex, 16f, w * 0.72f, 1).top(2f) }, x?.takeIf { !it.over }?.let { snug("${it.place}, ${it.what}".removeSuffix(", "), 13f, w * 0.7f, 1, look.mut, false).top(2f) },
+            if (x == null) row(listOf(btn("+30 s", w * .33f, 48f, look.raised, look.ink, "30 seconds more") { Rest.add(this, 30); count() }, btn("Stop", w * .33f, 48f, look.fill, look.onFill, "Stop the timer") { stop() }), 8f).top(12f) else btn("Skip", 92f, 48f, look.raised, look.ink, "Skip the rest") { stop() }.top(7f))
+        turn = if (x == null) ({ by -> Rest.add(this, by * 5); feel(); if (Rest.left(this) == null) show() else count() }) else null; count()
     }
     private fun count() {
         page.removeCallbacks(tick); val (s, all) = Rest.left(this) ?: return done(); val whole = ceil(s).toInt(); num?.text = "${whole / 60}:${"%02d".format(whole % 60)}"
@@ -187,6 +241,6 @@ abstract class Page(private val what: String) : Kit() {
     }
     private fun done() {
         if (ringView == null) return; if (what == "live") return show(); page.removeCallbacks(tick); ringView = null; num = null; page.removeAllViews()
-        page.addView(col(icon(R.drawable.ic_train, look.accent), text("Rest is over", 22f, look.ink, true).top(8f), text("Time for your next set", 15f, look.mut).top(4f), btn("Done", 92f, 48f, look.fill, look.onFill) { show() }.top(14f)), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        page.addView(col(icon(R.drawable.ic_done, look.accent), text(if (Rest.live(this)) "Rest is over" else "Time is up", 22f, look.ink, true).top(8f), btn("Done", 92f, 48f, look.fill, look.onFill) { show() }.top(14f)), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
     }
 }

@@ -50,7 +50,7 @@ export const native = N && !demo ? {
   /** Samsung Health's own readings: none, away (it is not on this phone) or ready. ask and read answer {ok, why}. */
   sam: N.samState && N.samState() !== 'none' ? { state: () => N.samState(), ask: () => call('samAsk').then(JSON.parse), read: from => call('samRead', String(from)).then(JSON.parse), span: N.samSpan ? (a, b) => call('samSpan', String(a), String(b)).then(JSON.parse) : null } : null,
   /** Widgets and the watch. */
-  pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null,
+  pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null, watchUpdate: N.watchUpdate ? () => call('watchUpdate').then(JSON.parse) : null,
   /** Putting the watch app on the watch: listening for it, pairing with its code, and sending. pair and go answer {ok, why}. */
   send: N.sendState ? { state: () => JSON.parse(N.sendState()), look: on => N.sendLook(on), seen: () => JSON.parse(N.sendSeen()), pair: (host, port, code) => call('sendPair', host, port, code).then(JSON.parse), go: (host, port) => call('sendGo', host, port).then(JSON.parse) } : null,
   /** What the watch recorded and sent over, until each is taken. */

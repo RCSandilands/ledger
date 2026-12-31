@@ -4,6 +4,7 @@
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorAccent">#F4C02E</item>
     </style>
+    <style name="Ledger.Steps"><item name="android:windowSwipeToDismiss">false</item></style>
     <string name="t_run">Record</string><string name="t_run_what">Start a run, a ride or a walk, or today’s planned session</string>
     <string name="t_now">Workout now</string><string name="t_now_what">The set you are on, a button for when it is done, and your rest</string>
     <string name="t_ready">Recovery</string><string name="t_ready_what">How ready you are today, in words</string>
@@ -18,5 +19,6 @@
     <string name="t_caf">Caffeine</string><string name="t_caf_what">What is still in you now, and what will be left at bedtime</string>
     <string name="t_body">Body</string><string name="t_body_what">Weight, body fat and muscle</string>
     <string name="t_week">This week</string><string name="t_week_what">Which days had a session</string>
+    <string name="t_heat">Sauna and cold</string><string name="t_heat_what">Start a sauna, steam or cold plunge, and count it down</string>
     <string name="t_rest">Rest timer</string><string name="t_rest_what">60, 90 or 120 seconds between sets</string>
 </resources>

@@ -396,6 +396,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun watchRuns(id: String) { answer(id, "The recording from your watch could not be opened.") { Runs.waiting(applicationContext) } }
         @JavascriptInterface fun ranTaken(id: String) = Runs.taken(applicationContext, id)
         @JavascriptInterface fun watch(id: String) { answer(id, "Ledger could not check for a watch.") { Watch.state(applicationContext).toString() } }
+        @JavascriptInterface fun watchUpdate(id: String) { answer(id, "The update could not be sent.") { Watch.update(applicationContext).toString() } }
         /** Putting Ledger on the watch. Each answers {ok:false, why} in place of failing. */
         @JavascriptInterface fun sendState(): String = Send.state(applicationContext).toString()
         @JavascriptInterface fun sendLook(on: Boolean) = runOnUiThread { if (gone) return@runOnUiThread; if (on && finder == null) finder = Finder(applicationContext).start() else if (!on) { finder?.stop(); finder = null } }

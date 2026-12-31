@@ -106,6 +106,8 @@ object Go {
     /** The last thing worth a buzz, shown for a few seconds. */
     @Volatile var said: Cue? = null
     @Volatile var saidAt = 0L
+    /** Start as soon as the sensors answer, for the heart rate of a gym session that is followed on its own page. */
+    @Volatile var along = false
     var aim: Aim? = null
     var plan: JSONObject? = null
     @Volatile var changed: (() -> Unit)? = null
@@ -128,6 +130,7 @@ object Go {
     fun wants(c: Context, s: Sort) = listOfNotNull(HEART, Manifest.permission.ACTIVITY_RECOGNITION, if (s.out) Manifest.permission.ACCESS_FINE_LOCATION else null, if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null).filter { !has(c, it) }.let { l -> if (Manifest.permission.ACCESS_FINE_LOCATION in l) l + Manifest.permission.ACCESS_COARSE_LOCATION else l }
     fun able(c: Context) = heart(c) || moves(c)
 
+    fun beside(c: Context) { if (is_ !in listOf("on", "off", "ready") && able(c)) { along = true; aim = null; plan = null; ready(c, Sort.GYM) } }
     fun ready(c: Context, s: Sort) { sort = s; send(c, "ready") }
     fun send(c: Context, what: String) { val i = Intent(c, Runner::class.java).setAction(what); if (what == "ready") runCatching { ContextCompat.startForegroundService(c, i) }.onFailure { why = "Your watch would not start recording. Open Ledger and try again."; is_ = "bad"; tell() } else runCatching { c.startService(i) } }
 }
@@ -149,7 +152,9 @@ class Runner : Service() {
     private var sweat: Sweat? = null
 
     override fun onBind(i: Intent?): IBinder? = null
-    private fun <T> ListenableFuture<T>.then(bad: (Throwable) -> Unit = {}, ok: (T) -> Unit = {}) = Futures.addCallback(this, object : FutureCallback<T> { override fun onSuccess(r: T) = ok(r); override fun onFailure(t: Throwable) = bad(t) }, ContextCompat.getMainExecutor(this@Runner))
+    private fun <T> ListenableFuture<T>.then(bad: (Throwable) -> Unit = {}, ok: (T) -> Unit) = whenDone(this, ContextCompat.getMainExecutor(this@Runner), bad) { if (it != null) ok(it) }
+    /** For the ones that only say it is done. */
+    private fun ListenableFuture<Void>.done(bad: (Throwable) -> Unit = {}, ok: () -> Unit = {}) = whenDone(this, ContextCompat.getMainExecutor(this@Runner), bad) { ok() }
 
     override fun onStartCommand(i: Intent?, flags: Int, n: Int): Int {
         val what = i?.action ?: "back"; val open = Go.open(this)
@@ -161,8 +166,8 @@ class Runner : Service() {
             "ready" -> if (open.isNotEmpty()) again(open) else ready()
             "back" -> again(open)
             "start" -> start()
-            "pause" -> client.pauseExerciseAsync().then({ put("p"); state("off") })
-            "resume" -> client.resumeExerciseAsync().then({ put("r"); state("on") })
+            "pause" -> client.pauseExerciseAsync().done({ put("p"); state("off") })
+            "resume" -> client.resumeExerciseAsync().done({ put("r"); state("on") })
             "lap" -> { put("l"); buzz(longArrayOf(0, 60)) }
             "end" -> finish()
             "skip" -> close()
@@ -177,7 +182,7 @@ class Runner : Service() {
         return runCatching { ServiceCompat.startForeground(this, NOTE, note(), kinds) }.isSuccess
     }
     private fun note(): Notification {
-        val to = PendingIntent.getActivity(this, 5, Intent(this, RunPage::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val to = PendingIntent.getActivity(this, 5, Intent(this, if (Lift.on(this) && Go.sort == Sort.GYM) GymPage::class.java else RunPage::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val t = Go.tally; val s = Go.sort; val icon = if (s.wheels) R.drawable.ic_ride else if (s.feet) R.drawable.ic_run else R.drawable.ic_train; val far = t != null && s.far
         val b = NotificationCompat.Builder(this, "go").setSmallIcon(icon).setContentTitle(s.title).setContentText(if (far) "${far(t!!.dist)} km" else "Recording").setOngoing(true).setSilent(true).setCategory(NotificationCompat.CATEGORY_WORKOUT).setContentIntent(to)
         runCatching {
@@ -193,13 +198,15 @@ class Runner : Service() {
     private fun type() = when (Go.sort) { Sort.RUN -> ExerciseType.RUNNING; Sort.RIDE -> ExerciseType.BIKING; Sort.WALK -> ExerciseType.WALKING; Sort.HIKE -> ExerciseType.HIKING; Sort.TREAD -> ExerciseType.RUNNING_TREADMILL; Sort.SPIN -> ExerciseType.BIKING_STATIONARY; Sort.ROW -> ExerciseType.ROWING_MACHINE; Sort.ELL -> ExerciseType.ELLIPTICAL; Sort.GYM -> ExerciseType.STRENGTH_TRAINING }
     /** Finds the satellites and the heartbeat before the start, so that the first metres count. */
     private fun ready() {
-        Go.tally = null; Go.beat = 0; Go.gps = if (!Go.sort.out) 1 else if (Go.place(this)) 0 else -2; Go.why = ""; Go.other = false; state("ready")
+        // The one before may still be counting how fast the heart settles, and would take this one with it when it stopped.
+        if (calming) settle(); Go.tally = null; Go.beat = 0; Go.gps = if (!Go.sort.out) 1 else if (Go.place(this)) 0 else -2; Go.why = ""; Go.other = false; state("ready")
         sweat?.close(); sweat = if (Go.sort == Sort.RUN && Sensors.IN && Go.moves(this) && What.BODY.may(this)) Hold.glimpse(this).who?.let { w -> runCatching { Sensors.sweat(this, w) { ml -> main.post { if (calming) { put("z", "$ml"); Go.tell() } } } }.getOrNull() } else null
         client.getCurrentExerciseInfoAsync().then { x -> Go.other = x.exerciseTrackedStatus == ExerciseTrackedStatus.OTHER_APP_IN_PROGRESS; Go.tell() }
         client.getCapabilitiesAsync().then({ bad("Your watch’s health service did not answer. Restart the watch and try again.") }) { all ->
             val x = runCatching { all.getExerciseTypeCapabilities(type()) }.getOrNull() ?: return@then bad("This watch cannot record that."); can = x; quick = all.supportedBatchingModeOverrides.filter { it == BatchingMode.HEART_RATE_5_SECONDS }.toSet(); client.setUpdateCallback(back)
+            if (Go.along) { Go.along = false; client.getCurrentExerciseInfoAsync().then({ quit() }) { i -> if (Go.is_ == "ready") { if (i.exerciseTrackedStatus == ExerciseTrackedStatus.OTHER_APP_IN_PROGRESS) quit() else start() } }; return@then }
             val warm = listOfNotNull(if (Go.heart(this)) DataType.HEART_RATE_BPM else null, if (Go.sort.out && Go.place(this)) DataType.LOCATION else null).filter { it in x.supportedDataTypes }.toSet()
-            if (Go.is_ == "ready" && warm.isNotEmpty() && !Go.other) client.prepareExerciseAsync(WarmUpConfig(type(), warm)).then()
+            if (Go.is_ == "ready" && warm.isNotEmpty() && !Go.other) client.prepareExerciseAsync(WarmUpConfig(type(), warm)).done()
         }
     }
     private val HEARTS = setOf<DataType<*, *>>(DataType.HEART_RATE_BPM, DataType.HEART_RATE_BPM_STATS, DataType.VO2_MAX)
@@ -211,7 +218,7 @@ class Runner : Service() {
         val head = JSONObject().put("kind", Go.sort.id).put("top", g.top).apply { Go.aim?.let { put("aim", JSONObject().put("k", it.k).put("v", it.v)) }; Go.plan?.let { put("plan", it) } }
         Kept.lines(this, id).writeText("$head\n"); Go.tally = Tally(Go.sort, g.top, Go.aim, segs); ending = false; last.clear(); out = Kept.lines(this, id).bufferedWriter(append = true)
         Go.open(this, id); keepAwake(); put("s"); state("on"); buzz(longArrayOf(0, 120, 80, 250)); segs.firstOrNull()?.let { say("${it.name}.") }
-        client.startExerciseAsync(ExerciseConfig(type(), want, Go.autoPause(this) && x.supportsAutoPauseAndResume, Go.sort.out && Go.place(this), batchingModeOverrides = quick)).then({ e -> drop(); bad(if (e is SecurityException) "Ledger is not allowed to use the sensors. Allow it in the watch’s settings, under Apps, Ledger, Permissions." else "Your watch would not start. Close any other workout on it and try again.") }) { runCatching { sweat?.start() } }
+        client.startExerciseAsync(ExerciseConfig(type(), want, Go.autoPause(this) && x.supportsAutoPauseAndResume, Go.sort.out && Go.place(this), batchingModeOverrides = quick)).done({ e -> drop(); bad(if (e is SecurityException) "Ledger is not allowed to use the sensors. Allow it in the watch’s settings, under Apps, Ledger, Permissions." else "Your watch would not start. Close any other workout on it and try again.") }) { runCatching { sweat?.start() } }
         main.removeCallbacks(beat); main.post(beat)
     }
     private fun File.bufferedWriter(append: Boolean) = java.io.FileOutputStream(this, append).bufferedWriter()
@@ -271,30 +278,37 @@ class Runner : Service() {
     /** Ends it, keeps it, then goes on listening for two minutes to see how fast the heart slows down. */
     private fun finish() {
         val t = Go.tally ?: return quit(); if (ending) return; ending = true
-        client.flushAsync().then({ over(t) }) { main.postDelayed({ over(t) }, 300) }
+        client.flushAsync().done({ over(t) }) { main.postDelayed({ over(t) }, 300) }
     }
     private fun over(t: Tally) {
-        if (t.end > 0) return; put("x"); runCatching { out?.flush() }; client.endExerciseAsync().then(); main.removeCallbacks(beat); Go.open(this, "")
+        if (t.end > 0) return; put("x"); runCatching { out?.flush() }; client.endExerciseAsync().done(); main.removeCallbacks(beat); Go.open(this, "")
         if (!t.worth) { drop(); Go.why = "short"; state(""); return leave() }
-        write(t); buzz(longArrayOf(0, 200, 100, 400)); if (t.hrAvg == 0 || !Go.heart(this)) { Kept.send(this, Go.id); state("done"); return leave() }
+        planned = Go.plan; write(t); buzz(longArrayOf(0, 200, 100, 400)); if (t.hrAvg == 0 || !Go.heart(this)) { Kept.send(this, Go.id); state("done"); return leave() }
         // Sent now as well, in case the watch comes off before the two minutes are up.
         Kept.send(this, Go.id); state("rest"); calming = true; runCatching { HealthServices.getClient(this).measureClient.registerMeasureCallback(DataType.HEART_RATE_BPM, slow) }; main.postDelayed(shut, 125_000)
     }
-    private fun write(t: Tally) { val l = runCatching { Kept.lines(this, Go.id).readLines().drop(1) }.getOrDefault(emptyList()); Kept.keep(this, t, Go.id, l, Go.plan) }
+    private fun write(t: Tally) { val l = runCatching { Kept.lines(this, Go.id).readLines().drop(1) }.getOrDefault(emptyList()); Kept.keep(this, t, Go.id, l, planned) }
     private var calming = false
+    /** The plan of the one being recorded, as the next one may already be chosen when it is written for the last time. */
+    private var planned: JSONObject? = null
     private val shut = Runnable { close() }
     private val slow = object : MeasureCallback {
         override fun onAvailabilityChanged(d: DeltaDataType<*, *>, a: Availability) {}
         override fun onDataReceived(d: DataPointContainer) { val b = d.getData(DataType.HEART_RATE_BPM).lastOrNull()?.value ?: return; if (b > 0) main.post { if (calming) { some("y", "${b.roundToInt()}", System.currentTimeMillis(), 1900); Go.beat = b.roundToInt(); Go.tell() } } }
     }
-    private fun close() {
-        if (!calming) return; calming = false; main.removeCallbacks(shut); runCatching { HealthServices.getClient(this).measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, slow) }; runCatching { out?.flush() }
-        Go.tally?.let { write(it); Kept.send(this, Go.id) }; state("done"); leave()
+    private fun close() { if (!calming) return; settle(); state("done"); leave() }
+    /** Ends the two minutes after a recording, and writes it for the last time. */
+    private fun settle() {
+        calming = false; main.removeCallbacks(shut); runCatching { HealthServices.getClient(this).measureClient.unregisterMeasureCallbackAsync(DataType.HEART_RATE_BPM, slow) }; runCatching { out?.flush() }
+        Go.tally?.let { write(it); Kept.send(this, Go.id) }; runCatching { out?.close() }; out = null
     }
     /** Leaves before anything was started, or throws it away. */
-    private fun quit() { main.removeCallbacks(beat); runCatching { client.clearUpdateCallbackAsync(back); client.endExerciseAsync().then() }; if (Go.tally?.end == 0L) drop(); state(""); leave() }
+    private fun quit() { main.removeCallbacks(beat); runCatching { client.clearUpdateCallbackAsync(back); client.endExerciseAsync().done() }; if (Go.tally?.end == 0L) drop(); state(""); leave() }
     private fun leave() { runCatching { sweat?.close() }; sweat = null; runCatching { out?.close() }; out = null; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     override fun onDestroy() { main.removeCallbacks(beat); if (calming) close(); runCatching { sweat?.close() }; sweat = null; if (lock?.isHeld == true) lock?.release(); lock = null; talk?.shutdown(); talk = null; runCatching { client.clearUpdateCallbackAsync(back) }; if (Go.is_ == "ready") { runCatching { client.endExerciseAsync() }; Go.is_ = "" }; super.onDestroy() }
 
     companion object { private const val NOTE = 12 }
 }
+
+/** Tells what became of something the health service was asked to do. Several of its answers are empty when all is well, and Kotlin would stop the app over one it did not expect. */
+internal fun <T> whenDone(f: ListenableFuture<T>, on: java.util.concurrent.Executor, bad: (Throwable) -> Unit, ok: (T?) -> Unit) = Futures.addCallback(f, object : FutureCallback<T> { override fun onSuccess(r: T) = ok(r); override fun onFailure(t: Throwable) = bad(t) }, on)

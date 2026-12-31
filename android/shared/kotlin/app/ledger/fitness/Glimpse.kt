@@ -25,6 +25,14 @@ class Week(val done: Int, val goal: Int, val days: List<Boolean>, val today: Int
 class Weigh(val kg: Double, val d: Double?, val pts: List<Double>)
 class Scan(val date: LocalDate?, val kg: Double?, val fat: Double?, val muscle: Double?, val water: Double?, val bmr: Double?, val fats: List<Double>, val muscles: List<Double>)
 class Habit(val id: String, val name: String, val done: Boolean)
+class Drink(val id: String, val name: String, val mg: Int)
+/** How they last did a sauna: which, rounds, minutes out between them and minutes in. `n` sessions and `secs` so far this week. */
+class Warm(j: JSONObject?, own: List<JSONObject>, today: LocalDate) {
+    val kind = j?.word("k").orEmpty(); val rounds = (j?.num("n") ?: 1.0).roundToInt().coerceIn(1, 8); val gap = (j?.num("g") ?: 5.0).roundToInt().coerceIn(0, 30)
+    private val mins = j?.optJSONObject("last"); fun mins(k: String) = mins?.num(k)?.takeIf { it in 0.5..60.0 }
+    private val from = today.minusDays(today.dayOfWeek.value - 1L).toString(); private val new = own.filter { it.optString("date") >= from }
+    val n = (j?.optJSONArray("week")?.optInt(0) ?: 0) + new.size; val secs = (j?.optJSONArray("week")?.optInt(1) ?: 0) + new.sumOf { it.optInt("s") }
+}
 /** What Samsung's body scan has to be told before it can work anything out. */
 class Who(val cm: Double, val kg: Double, val male: Boolean, val age: Int)
 /** How recovered they are, in words. */
@@ -104,7 +112,7 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
     val streak = now?.num("streak")?.roundToInt()?.takeIf { it > 0 }
     val weight = now?.optJSONObject("weight")?.let { w -> w.num("kg")?.let { Weigh(it, w.num("d"), w.optJSONArray("pts").nums()) } }
     val body = now?.optJSONObject("body")?.let { b -> val p = b.optJSONObject("pts"); Scan(b.day("date"), b.num("kg"), b.num("fat"), b.num("muscle"), b.num("water"), b.num("bmr"), p?.optJSONArray("fat").nums(), p?.optJSONArray("muscle").nums()).takeIf { it.kg != null || it.fat != null || it.muscle != null } }
-    val kg = weight?.kg ?: body?.kg
+    val kg = taps.filter { it.optString("k") == "kg" }.maxByOrNull { it.optLong("at") }?.optDouble("v")?.takeIf { it > 0 } ?: weight?.kg ?: body?.kg
     val habits = now?.optJSONArray("habits").objects().mapNotNull { h -> val id = h.word("id"); if (id.isEmpty() || h.word("name").isEmpty()) null else Habit(id, h.word("name"), mine.lastOrNull { it.optString("k") == "habit" && it.optString("id") == id }?.optBoolean("on") ?: (fresh && h.optBoolean("done"))) }
     /** The newer parts are looked for beside `now` as well as in it. */
     private fun part(k: String): JSONObject? = now?.optJSONObject(k) ?: j.optJSONObject(k)
@@ -150,9 +158,17 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
         "count" -> count?.let { (n, d) -> val x = d.toEpochDay() - today.toEpochDay(); n to if (x == 0L) "today" else "$x ${if (x == 1L) "day" else "days"} to go" }
         "streak" -> streak?.let { "Streak" to "$it ${if (it == 1) "week" else "weeks"} in a row" }
         else -> null } }
+    /** Drinks added on the watch that the pages have not counted yet, less any taken back. */
+    private val drunk = taps.filter { it.optString("k") == "caf" }.let { l -> val off = l.filter { it.optBoolean("off") }.map { it.optString("id") to it.optLong("at") }.toSet(); l.filter { !it.optBoolean("off") && it.optString("id") to it.optLong("at") !in off } }
+    /** Their usual drinks: which, its name and its caffeine. */
+    val drinks: List<Drink> = (now?.optJSONArray("drinks") ?: j.optJSONArray("drinks"))?.let { l -> (0 until l.length()).mapNotNull { i -> l.optJSONArray(i)?.takeIf { it.length() == 3 && it.optString(1).isNotEmpty() }?.let { Drink(it.optString(0), it.optString(1), it.optInt(2)) } } } ?: emptyList()
+    val heat = Warm(part("heat"), taps.filter { it.optString("k") == "heat" }, today)
+    /** Sessions the watch can run by itself, and lifts that can be added to one. */
+    val gym: List<JSONObject> = (now?.optJSONArray("gym") ?: j.optJSONArray("gym")).objects().filter { (it.optJSONArray("items")?.length() ?: 0) > 0 }
+    val lifts: List<JSONObject> = (now?.optJSONArray("lifts") ?: j.optJSONArray("lifts")).objects()
     /** Kept for two days after the pages last spoke, by when there is none left to show. */
-    val caf = part("caf")?.takeIf { then != null && today.toEpochDay() - then.toEpochDay() in 0..2 }?.let { x ->
-        val had = x.optJSONArray("d").let { l -> if (l == null) emptyList() else (0 until l.length()).mapNotNull { i -> l.optJSONArray(i)?.nums()?.takeIf { it.size == 2 && it[0] > 0 }?.let { it[0] to it[1] } } }
+    val caf = (part("caf") ?: JSONObject().takeIf { drunk.isNotEmpty() })?.takeIf { then != null && today.toEpochDay() - then.toEpochDay() in 0..2 }?.let { x ->
+        val zero = then!!.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(); val had = drunk.map { it.optDouble("mg", 0.0) to (it.optLong("at") - zero) / 60_000.0 }.filter { it.first > 0 } + x.optJSONArray("d").let { l -> if (l == null) emptyList() else (0 until l.length()).mapNotNull { i -> l.optJSONArray(i)?.nums()?.takeIf { it.size == 2 && it[0] > 0 }?.let { it[0] to it[1] } } }
         val on = Instant.ofEpochMilli(clock).atZone(ZoneId.systemDefault()).toLocalTime()
         if (had.isEmpty()) null else Caf(had, (x.num("half") ?: 5.0).coerceIn(1.0, 15.0), x.num("bed") ?: 1380.0, (today.toEpochDay() - then!!.toEpochDay()) * 1440 + on.toSecondOfDay() / 60.0)
     }
@@ -200,7 +216,7 @@ class Taps(raw: String?) {
     fun add(t: JSONObject): Boolean {
         val k = t.optString("k"); val u = t.optString("u"); if (u.isNotEmpty() && u in seen) return false
         if (u.isNotEmpty()) { seen += u; while (seen.size > 60) seen.removeAt(0) }
-        if (!(k == "water" && t.optInt("ml").let { it != 0 && it in -5000..5000 } || (k == "habit" || k == "shop") && t.optString("id").isNotEmpty() || k == "set" || k == "rest" && t.optInt("add") in 0..120 || k == "read" && t.optJSONObject("v")?.length().let { it != null && it in 1..12 } || k == "ecg" && t.optString("v").length in 400..12_000) || t.optString("date").isEmpty()) return false
+        if (!(k == "water" && t.optInt("ml").let { it != 0 && it in -5000..5000 } || (k == "habit" || k == "shop") && t.optString("id").isNotEmpty() || k == "set" || k == "rest" && t.optInt("add") in 0..120 || k == "caf" && t.optString("id").isNotEmpty() && t.optLong("at") > 0 || k == "kg" && t.optDouble("v").let { it in 25.0..400.0 } || k == "heat" && t.optString("id").isNotEmpty() && t.optInt("s") in 20..10_800 || k == "gym" && t.optJSONObject("v")?.optJSONArray("items").let { it != null && it.length() in 1..60 } || k == "read" && t.optJSONObject("v")?.length().let { it != null && it in 1..12 } || k == "ecg" && t.optString("v").length in 400..12_000) || t.optString("date").isEmpty()) return false
         wait += t; while (wait.size > 500) wait.removeAt(0)
         return true
     }
@@ -218,6 +234,13 @@ class Taps(raw: String?) {
         fun read(v: Map<String, Double>, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "read").put("v", JSONObject().apply { v.forEach { (k, x) -> put(k, x) } }).put("at", at).put("date", date.toString())
         /** An ECG trace: one byte a point, each worth `uv` microvolts. */
         fun ecg(v: String, uv: Double, hz: Int, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "ecg").put("v", v).put("uv", uv).put("hz", hz).put("at", at).put("date", date.toString())
+        /** A drink from their usual ones. The same one again with `off` takes it back. */
+        fun caf(id: String, mg: Int, off: Boolean = false, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "caf").put("id", id).put("mg", mg).put("at", at).put("date", date.toString()).apply { if (off) put("off", true) }
+        fun kg(v: Double, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "kg").put("v", v).put("at", at).put("date", date.toString())
+        /** A sauna or a cold plunge: which, seconds in it, rounds, and the highest heart rate if there was one. */
+        fun heat(id: String, secs: Int, rounds: Int, hr: Int, at: Long): JSONObject = JSONObject().put("k", "heat").put("id", id).put("s", secs).put("n", rounds).put("at", at).put("date", Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toString()).apply { if (hr > 0) put("hr", hr) }
+        /** A whole gym session. */
+        fun gym(v: JSONObject, at: Long): JSONObject = JSONObject().put("k", "gym").put("v", v).put("at", at).put("date", Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toString())
         /** The rest is over early, or lasts this many seconds longer. */
         fun rest(add: Int, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "rest").put("add", add).put("at", at).put("date", date.toString())
         /** The set that is being done now is finished. */
@@ -228,8 +251,10 @@ class Taps(raw: String?) {
 /** What goes to the watch, and what the watch makes of it with its own taps that have not arrived yet. */
 object Post {
     const val GLANCE = "/glance"; const val TAP = "/tap"; const val RUN = "/run"; const val CAN = "ledger_watch"
+    /** The watch app itself on its way to the watch, and what the watch says about it. */
+    const val APP = "/app"; const val FITS = "/fits"
     /** Readings change nothing the watch shows, and a trace is long, so they are not sent back to it. */
-    private val BIG = setOf("read", "ecg")
+    private val BIG = setOf("read", "ecg", "gym")
     /** `runs` are the watch recordings the phone has, so the watch can stop offering them. */
     fun pack(plain: String?, taps: Taps, runs: List<String> = emptyList()): String = JSONObject().put("g", plain ?: "").put("taps", JSONArray(taps.shown.filter { it.optString("k") !in BIG })).put("seen", JSONArray(taps.seen)).apply { if (runs.isNotEmpty()) put("runs", JSONArray(runs)) }.toString()
     fun runs(pack: String?): Set<String> = runCatching { JSONObject(pack ?: "{}").optJSONArray("runs").words() }.getOrDefault(emptyList()).toSet()

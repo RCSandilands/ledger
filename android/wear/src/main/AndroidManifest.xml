@@ -20,6 +20,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- To put on a newer Ledger that the phone has sent. Only one with the same key is taken. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
     <application android:label="Ledger" android:icon="@mipmap/ic_launcher" android:theme="@style/Ledger" android:allowBackup="false">
         <!-- It shows what the phone sends, so it needs Ledger there too. -->
@@ -33,9 +36,12 @@
         <!-- Tiles open these, so the watch has to be able to. -->
         <activity android:name=".LivePage" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:label="Workout now" />
         <activity android:name=".ShopPage" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:label="Shopping" />
-        <activity android:name=".RunPage" android:exported="true" android:launchMode="singleTask" android:taskAffinity="app.ledger.fitness.run" android:label="Record" android:icon="@mipmap/ic_launcher">
+        <activity android:name=".RunPage" android:exported="true" android:launchMode="singleTask" android:taskAffinity="app.ledger.fitness.run" android:label="Record" android:icon="@mipmap/ic_launcher" android:theme="@style/Ledger.Steps">
             <intent-filter><action android:name="vnd.google.fitness.TRACK" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="vnd.google.fitness.activity/running" /></intent-filter>
         </activity>
+        <activity android:name=".PartPage" android:exported="true" android:taskAffinity="" />
+        <activity android:name=".GymPage" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:label="Workout" android:theme="@style/Ledger.Steps" />
+        <activity android:name=".HeatPage" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:label="Sauna and cold" android:theme="@style/Ledger.Steps" />
         <activity android:name=".HeartPage" android:exported="false" android:taskAffinity="" android:label="Heart rate" />
         <activity android:name=".MeasurePage" android:exported="false" android:taskAffinity="" android:label="Measure" />
         <!-- Says why Ledger asks for heart rate, from the watch's permission page. -->
@@ -44,10 +50,14 @@
         </activity-alias>
         <service android:name=".Runner" android:exported="false" android:foregroundServiceType="health|location" />
         <receiver android:name=".RestOver" android:exported="false" />
+        <receiver android:name=".BoutTurn" android:exported="false" />
+        <receiver android:name=".Fitted" android:exported="false" />
+        <receiver android:name=".Renewed" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <service android:name=".Ear" android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:path="/glance" />
+                <data android:scheme="wear" android:host="*" android:path="/app" />
             </intent-filter>
         </service>
         <service android:name=".RunTile" android:exported="true" android:label="@string/t_run" android:description="@string/t_run_what" android:icon="@mipmap/ic_launcher" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
@@ -109,6 +119,10 @@
         <service android:name=".RestTile" android:exported="true" android:label="@string/t_rest" android:description="@string/t_rest_what" android:icon="@mipmap/ic_launcher" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/t_rest" />
+        </service>
+        <service android:name=".HeatTile" android:exported="true" android:label="@string/t_heat" android:description="@string/t_heat_what" android:icon="@mipmap/ic_launcher" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/t_heat" />
         </service>
         <service android:name=".WaterComp" android:exported="true" android:label="Water" android:icon="@drawable/ic_water" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
@@ -194,6 +208,11 @@
             <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE,SHORT_TEXT,LONG_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="21600" />
+        </service>
+        <service android:name=".HeatComp" android:exported="true" android:label="Sauna" android:icon="@drawable/ic_heat" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,LONG_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
         </service>
     </application>
 </manifest>

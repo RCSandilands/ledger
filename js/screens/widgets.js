@@ -2,17 +2,23 @@
 import { html, useState, useEffect, useRef, Icon, Sec, Fold, toast, go, useStore, openSheet, closeSheet } from '../ui/kit.js';
 import { S, ex, exMap, saveProfile, saveEat, setDay, saveWorkout, deleteWorkout } from '../lib/store.js';
 import { native } from '../lib/native.js';
-import { today, addDays, fLong } from '../lib/dates.js';
+import { today, addDays, fLong, fWeekday, ago } from '../lib/dates.js';
 import { widgets, taps, QUICK, quickOf, countTo } from '../lib/widget.js';
 import { measured, trim } from '../lib/spot.js';
-import { fromWatch, settle } from '../lib/wrist.js';
-import { muscleSets, setText } from '../lib/stats.js';
+import { fromWatch, settle, forWatch, fromGym } from '../lib/wrist.js';
+import { nameOf, lasted } from '../lib/heat.js';
+import { weekOf } from '../lib/week.js';
+import { classOn } from '../lib/classes.js';
+import { sess } from '../lib/events.js';
+import { dayEntries } from './plan.js';
+import { muscleSets, setText, kindOf } from '../lib/stats.js';
 import { recipeBook } from '../lib/foods.js';
 import { facing } from '../lib/guide.js';
-import { tick } from './workout.js';
-import { persistActive, setRest, saveBodyweight, dayLog } from '../lib/store.js';
+import { tick, timedSet } from './workout.js';
+import { persistActive, setRest, saveBodyweight, dayLog, index, newEntry, uid } from '../lib/store.js';
 import { WatchHelp } from './howto.js';
-import { SendWatch, canSend } from './send.js';
+import { SendWatch, FitWatch, canSend } from './send.js';
+import { fitState } from '../lib/sendwatch.js';
 import { MUSCLES } from '../lib/muscles.js';
 import { targetFor } from './daytarget.js';
 import { workoutTitle } from './common.js';
@@ -24,7 +30,21 @@ export async function widgetText() {
   const now = today(), css = getComputedStyle(document.documentElement), accent = css.getPropertyValue('--ac').trim(), light = document.documentElement.dataset.mode === 'light', ms = muscleSets(S.workouts, exMap(), addDays(now, -6), now), top = Object.entries(ms).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => MUSCLES[k]);
   const key = JSON.stringify([ms, accent, light, S.profile.figure]); if (key !== mapKey) { map = top.length ? await paintMap(ms) : ''; mapKey = key; }
   const book = S.eat?.days || S.eat?.picks?.length ? await recipeBook().catch(() => null) : null;
-  return JSON.stringify({ ...widgets(S, now, { title: workoutTitle, target: targetFor(now), accent, light, muscles: top, book, goals: glance(), name: id => ex(id).name, say: setText }), pics: { map } });
+  return JSON.stringify({ ...widgets(S, now, { title: workoutTitle, target: targetFor(now), accent, light, muscles: top, book, goals: glance(), name: id => ex(id).name, say: setText, gym: gymFor(now), lifts: liftsFor(now) }), pics: { map } });
+}
+const how = () => ({ get: ex, rest: S.profile.rest, timed: (s, x) => timedSet(s, kindOf(x, index().get(x.id))) });
+/** Gym sessions the watch can run without the phone: what the plan has in the next week, then routines, then the last few done. */
+function gymFor(now) {
+  const out = [], o = how(), add = (...a) => { const g = forWatch(...a); if (g && !out.some(x => x.name === g.name && x.items.length === g.items.length)) out.push(g); }; try {
+    for (let i = 0; i < 7 && out.length < 2; i++) { const date = addDays(now, i); for (const x of weekOf(S, date, now)[0].due) { const p = S.plans.find(q => q.id === x.pid); if (!p?.days || p.kind === 'run' || classOn(p.days[x.d], x.w) || p.kind === 'event' && sess(p, x.w, x.d).kind !== 'lift' || out.length > 1) continue; add(`p-${x.w}-${x.d}`, x.name, i ? `Planned for ${fWeekday(date)}` : 'Planned today', dayEntries(p, x.w, x.d).entries, o, { id: p.id, w: x.w, d: x.d }); } }
+    for (const r of S.routines.slice(0, 5)) add(`r-${r.id}`, r.name, 'Your routine', r.items.map(i => newEntry(i.ex, i.sets, i.reps)), o);
+    for (const w of S.workouts.filter(w => !w.cls && !w.run && w.entries.some(e => e.sets.some(s => s.r))).slice(0, 3)) add(`w-${w.id}`, workoutTitle(w), `Done ${ago(w.date, now).toLowerCase()}`, w.entries, o);
+  } catch (e) { console.error('Watch sessions', e); } return out.slice(0, 8);
+}
+/** The lifts done most in the last half year, each with what was lifted last, for adding to a session on the watch. */
+function liftsFor(now) {
+  const from = addDays(now, -183), n = new Map(); for (const w of S.workouts) { if (w.date < from) break; for (const e of w.entries) if (e.sets.some(s => s.r)) { const x = n.get(e.ex) || { c: 0, e }; x.c++; n.set(e.ex, x); } }
+  const l = [...n.values()].sort((a, b) => b.c - a.c).slice(0, 40).map(x => x.e); return forWatch('l', '', '', l, how(), null, 40)?.items.map(({ p, ...x }) => ({ ...x, s: [x.s.filter(s => !s[4]).at(-1) || x.s.at(-1)] })) || [];
 }
 /** Readings taken on the watch. A scan counts as typed in, so nothing that arrives by itself later writes over it. */
 function takeReadings(l) {
@@ -37,8 +57,12 @@ function takeReadings(l) {
 /** Brings in water and habits tapped while Ledger was closed. */
 export function takeTaps() {
   if (!native?.pending || !S.ready || !S.profile) return false; let l; try { l = JSON.parse(native.pending() || '[]'); } catch { return false; } if (!l.length) return false;
-  const { water, ticks, shop, moves } = taps(l, today(), S.active?.start); for (const [d, ml] of water) setDay(d, { water: Math.max(0, (S.days[d]?.water || 0) + ml) });
+  const { water, ticks, shop, moves, caf, heat, kgs, gyms } = taps(l, today(), S.active?.start); for (const [d, ml] of water) setDay(d, { water: Math.max(0, (S.days[d]?.water || 0) + ml) });
   takeReadings(l);
+  for (const [d, x, off] of caf) { const was = dayLog(d).caf || [], i = off ? was.findLastIndex(y => y.k === x.k && y.at === x.at) : -1; if (!off) setDay(d, { caf: [...was, { id: uid(), ...x }] }); else if (i >= 0) setDay(d, { caf: was.length > 1 ? was.filter((_, j) => j !== i) : null }); }
+  for (const [d, x] of heat) { const was = dayLog(d).heat || []; if (was.some(y => y.at === x.at)) continue; setDay(d, { heat: [...was, { id: uid(), ...x }] }); saveProfile({ heatLast: { ...S.profile.heatLast, [x.k]: Math.round(x.s / x.n / 30) / 2 } }); if (!S.active) toast(`${nameOf(x.k)}, ${lasted(x.s)}, is here from your watch`, { action: 'See it', run: () => go('heat'), ms: 8000 }); }
+  for (const [d, kg] of kgs) saveBodyweight([...S.bodyweight.filter(b => b.date !== d), { date: d, v: kg }]);
+  for (const j of gyms) { const g = fromGym(j, S); if (!g) continue; saveWorkout(g.w); g.drop.forEach(deleteWorkout); toast(`${g.w.name || 'Your workout'} is here from your watch`, { action: 'See it', run: () => go('workout/' + g.w.id), ms: 8000 }); }
   if (shop.length && S.eat) { const t = { ...S.eat.ticks }; for (const [k, on] of shop) if (on) t[k] = 1; else delete t[k]; saveEat({ ...S.eat, ticks: t }); }
   // Sets finished on the watch or the lock screen, and the rest between them, in the order they were tapped. Whatever is next in the workout is the one they were showing.
   for (const m of moves.slice(0, 12)) { if (!S.active || S.active.duo) break; if (m !== 'set') { const r = S.rest; if (r) setRest(m && r.end > Date.now() ? { ...r, end: r.end + m * 1000, total: r.total + m } : null); continue; } const n = facing(S.active).now; if (!n) break; if (n.k === 'warm') { n.p.done = true; persistActive(); } else tick(n.e, n.i, true); }
@@ -76,6 +100,8 @@ export function WatchApp() {
   useEffect(() => { if (native?.watch) look(); return () => { live.current = false; }; }, []); if (!native?.watch) return html`<${WatchHelp} />`;
   // It takes the phone a little while to hear from a watch app that has only just arrived.
   const can = canSend(), send = can && html`<${SendWatch} key="send" done=${() => { setSent(true); setTimeout(look, 8000); }} />`;
+  const f = native.watchUpdate && fitState(w);
   return html`${!sent && html`<${Sec} title="On your Galaxy Watch"><div class="pad-x"><p>${!w ? 'Looking for your watch.' : w.app ? `Ledger is on ${w.name || 'your watch'}. Hold the watch face to add a tile or a complication.` : w.node ? `${w.name || 'Your watch'} is connected, but Ledger is not on it yet.` : 'No watch found. Check that it is connected in the Galaxy Wearable app.'}</p>${w && !w.app && html`<p class="mut">The steps to put it there are below.</p>`}</div></${Sec}>`}
-    ${w?.app && !sent && can ? html`<${Fold} title="Update the watch app" sub="Only after Ledger itself has been updated"><div class="pad-x"><p>${`${w.name || 'Your watch'} already has Ledger. Look for it in the watch’s list of apps. You need this only when there is a newer one.`}</p></div>${send}</${Fold}>` : send}<${WatchHelp} own=${can} />`;
+    ${w?.app && !sent && can && f && html`<${Sec} title="Watch app"><${FitWatch} w=${w} look=${look} /></${Sec}>`}
+    ${w?.app && !sent && can ? html`<${Fold} title=${f ? 'Send it over wifi' : 'Update the watch app'} sub=${f ? 'If Bluetooth does not work' : 'Only after Ledger itself has been updated'}><div class="pad-x"><p>${`${w.name || 'Your watch'} already has Ledger. Look for it in the watch’s list of apps. You need this only when there is a newer one.`}</p></div>${send}</${Fold}>` : send}<${WatchHelp} own=${can} />`;
 }
