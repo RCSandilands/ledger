@@ -36,7 +36,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 
-val COMPS = listOf(WaterComp::class.java, StepsComp::class.java, FoodComp::class.java, ProteinComp::class.java, SleepComp::class.java, NextComp::class.java, WeekComp::class.java, StreakComp::class.java, WeightComp::class.java, FatComp::class.java, NowComp::class.java, ReadyComp::class.java, MealComp::class.java, ShopComp::class.java, BudgetComp::class.java, PlanComp::class.java, CafComp::class.java, HeatComp::class.java)
+val COMPS = listOf(WaterComp::class.java, StepsComp::class.java, FoodComp::class.java, ProteinComp::class.java, SleepComp::class.java, NextComp::class.java, WeekComp::class.java, StreakComp::class.java, WeightComp::class.java, FatComp::class.java, NowComp::class.java, ReadyComp::class.java, MealComp::class.java, ShopComp::class.java, BudgetComp::class.java, PlanComp::class.java, CafComp::class.java, HeatComp::class.java, AddComp::class.java)
 
 /** What a watch face shows. `short` is seven letters at most. */
 class Said(val icon: Int, val name: String, val short: String?, val long: String, val goal: Goal? = null)
@@ -61,6 +61,7 @@ fun said(kind: String, g: Glimpse, mins: Int = 0): Said {
         "budget" -> Said(R.drawable.ic_money, "Food budget", g.budget?.big?.let { if (it.length <= 7) it else it.substringBefore('.').take(7) }, g.budget?.let { "${it.big} ${it.rest}" } ?: if (g.empty) none else "No budget set", ranged(g.budget?.let { Goal(it.spent, it.goal) }))
         "plan" -> Said(R.drawable.ic_plan, "Plan", g.plan?.let { if (it.weeks > 0) "${it.week}/${it.weeks}" else "Wk ${it.week}" }, g.plan?.let { "${it.name}, ${it.at.lowercase()}" } ?: if (g.empty) none else "No plan yet", ranged(g.plan?.let { Goal(it.done.toDouble(), it.total.toDouble()) }))
         "caf" -> g.caf?.on(mins.toDouble()).let { x -> Said(R.drawable.ic_caf, "Caffeine", x?.let { "${it.level.whole()} mg" }, x?.let { "${it.level.whole()} mg now, ${it.left.whole()} at ${it.bedtime}" } ?: if (g.empty) none else "No drinks added yet", x?.let { Goal(it.level, 400.0) }) }
+        "add" -> Said(R.drawable.ic_add, "Quick add", "Add", "Food, a drink or a workout")
         "heat" -> Said(R.drawable.ic_heat, "Sauna", mins((g.heat.secs / 60.0).roundToInt(), true), if (g.heat.n == 0) "None yet this week" else "${g.heat.n} this week, ${mins((g.heat.secs / 60.0).roundToInt())}")
         else -> Said(R.drawable.ic_body, "Body fat", g.body?.fat?.let { "${it.one()}%" }, g.body?.fat?.let { "${it.one()}% body fat" } ?: none)
     }
@@ -111,6 +112,7 @@ class BudgetComp : Comp("budget")
 class PlanComp : Comp("plan")
 class CafComp : Comp("caf")
 class HeatComp : Comp("heat")
+class AddComp : Comp("add")
 
 /** Shown when someone is choosing what to put on a watch face, never as their own. */
 const val SAMPLE = """{"v":2,"accent":"#F4C02E","days":[{"date":"2026-12-26","top":"Today","big":"Lower body 1","sub":"9 exercises, about 50 minutes","kind":"train"}],"now":{"date":"2026-12-26","kcal":[645,2300],"prot":[39,150],"carb":[105,250],"fat":[11,75],"water":[1200,2000],"steps":[6000,8000],"sleep":{"h":6.5,"goal":8},"week":{"done":2,"goal":4,"days":[0,0,1,0,1,0,0],"today":5},"streak":7,"ready":{"word":"Good to go","line":""},"meals":[{"slotName":"Dinner","name":"Chilli","kcal":540,"mins":35}],"shop":{"n":18,"got":5,"items":[]},"budget":{"spent":42.5,"goal":80,"word":"£37.50 left","days":3},"plan":{"name":"Strong at home","week":3,"weeks":12,"done":7,"total":36},"caf":{"d":[[140,-900],[100,480],[75,840]],"half":5,"bed":1385},"live":{"title":"Full body A","ex":"Bench press","set":2,"of":4,"what":"60 kg for 8","next":"Row"},"weight":{"kg":70.4,"d":-0.6},"body":{"date":"2026-12-24","fat":18.2,"muscle":33.1}}}"""

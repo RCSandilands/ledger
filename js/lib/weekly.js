@@ -1,6 +1,6 @@
 // The weekly look at a lifting plan: what the last few weeks say, and a few changes to agree to or pass on. Nothing changes unless someone says yes.
 import { addDays, daysBetween, weekStart } from './dates.js';
-import { progress, easyWeek, options, itemFor, planSets, estimate } from './plan.js';
+import { progress, owns, easyWeek, options, itemFor, planSets, estimate } from './plan.js';
 import { muscleSets, kg } from './stats.js';
 import { MUSCLES, STEP, BAR } from './muscles.js';
 import { loads, ready } from './ready.js';
@@ -18,7 +18,7 @@ export function stalled(p, sessions, mine, now) {
 export function gained(sessions, now) { const l = sessions.filter(s => s.e1rm > 0 && daysBetween(s.date, now) <= 42); if (l.length < 3) return 0; const by = Math.max(...l.slice(-2).map(s => s.e1rm)) - l[0].e1rm; return by > l[0].e1rm * .02 ? by : 0; }
 /** ctx: {S, exMap, index}. Gives {ok, wins, ideas, facts}. */
 export function review(p, ctx, now) {
-  const { S, exMap, index } = ctx, g = progress(p, S.workouts), mineW = S.workouts.filter(w => w.plan?.id === p.id), mine = new Map(mineW.map(w => [w.id, w.plan.w])), next = g.next, ideas = [], wins = [], quiet = p.coach?.no || {};
+  const { S, exMap, index } = ctx, g = progress(p, S.workouts), mineW = S.workouts.filter(w => owns(p, w)), mine = new Map(mineW.map(w => [w.id, w.plan.w])), next = g.next, ideas = [], wins = [], quiet = p.coach?.no || {};
   const add = o => { const till = quiet[o.id]; if (!(till && till > now)) ideas.push(o); }, from = addDays(now, -6), week = S.workouts.filter(w => w.date >= from && w.date <= now), begun = p.start && daysBetween(p.start, now);
   const lifts = uniq(p.days.flatMap(d => d.items.filter(i => !i.mins && !i.wk && !i.role).map(i => i.ex))).map(id => exMap.get(id)).filter(Boolean), slots = new Map(p.days.flatMap(d => d.items.map(i => [i.ex, i])));
   // Wins first: people should see what is working.

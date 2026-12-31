@@ -1,9 +1,10 @@
 // Keeps Ledger and Health Connect in step while the Android app is open: reads the last days, adds heart rate to workouts, and sends what is switched on.
 import { S, saveProfile, applyWatch, saveWorkout, subscribe } from '../lib/store.js';
 import { today, addDays } from '../lib/dates.js';
-import { readBridge, readSam, joinedUp, plan } from '../lib/watch.js';
+import { readBridge, readSam, joinedUp, plan, readFiles } from '../lib/watch.js';
 import { outgoing, changes, sentAfter, recheck, joined, pulseSums } from '../lib/health.js';
 import { native } from '../lib/native.js';
+import * as G from '../lib/garmin.js';
 import { workoutTitle } from './common.js';
 export const WANT = { nights: true, steps: true, heart: true, signs: true, weights: true, workouts: true, walks: false, food: true }, want = () => ({ ...WANT, ...S.profile.watch?.want });
 /** What is taken in quietly. Meals are not, or one deleted in Ledger would come straight back. They come when someone asks for all their years. */
@@ -18,7 +19,7 @@ const since = () => { const l = S.profile.watch?.last, a = addDays(today(), -14)
 export const sam = { why: '' };
 const samRead = async from => { if (!native.sam || !S.profile.watch?.sam) return null; try { const j = await native.sam.read(from); sam.why = j.ok ? '' : j.why; return j.ok ? j : null; } catch (e) { console.error('Samsung Health', e); return null; } };
 export async function pull() {
-  const from = Date.parse(since()), p = plan(S, readBridge(await native.read(from), await samRead(from)), quiet()); if (p.total) await applyWatch(p);
+  const from = Date.parse(since()), p = plan(S, G.yielding(readBridge(await native.read(from), await samRead(from)), native.garmin?.on() ? S : { days: {}, bodyweight: [] }), quiet()); if (p.total) await applyWatch(p);
   if (p.total || S.profile.watch?.last !== today()) saveProfile({ watch: { ...S.profile.watch, src: 'Health Connect', last: today() } }); return p.total;
 }
 /** The first year worth asking about. Samsung Health and the first watches came just before it. */
@@ -38,6 +39,20 @@ export async function everything(say) {
 }
 /** Samsung Health by itself, for someone who has not connected Health Connect. */
 async function pullSam() { const j = await samRead(Date.parse(addDays(today(), -14))); if (!j) return 0; const p = plan(S, readSam(j), quiet()); if (p.total) await applyWatch(p); return p.total; }
+/* ---------- Garmin Connect, with the person's own key ---------- */
+const garAsk = async path => { const a = await native.garmin.get(path); if (!a.ok) throw new G.Trouble(a.why); if (!a.body) return null; try { return JSON.parse(a.body); } catch { throw new G.Trouble('busy'); } };
+/** The watch's own files for some activities, for their routes and heart rate. One that fails is left without. */
+async function garFiles(l, say) { let n = 0; for (const w of l) { say?.(`Reading routes and heart rate, ${++n} of ${l.length}`); try { const a = await native.garmin.file(w.gid); if (!a.ok) { if (a.why === 'wait' || a.why === 'net' || a.why === 'key') return; continue; } const b = Uint8Array.from(atob(a.body), c => c.charCodeAt(0)); askedFor.add(w.gid); if (b.length) G.dress(w, await readFiles([new File([b], 'activity.zip', { type: 'application/zip' })])); } catch (e) { console.error('Garmin file', e); } } }
+/** Everything between two days, ready to look over or save. */
+async function garRead(from, say, { nights, files, blankFor }) { const r = G.readLink(await G.gather(garAsk, from, today(), { say, nights, blankFor }).then(x => (missedKinds = x.missed, x))); await garFiles(G.wanting(r, S.workouts, files + askedFor.size).filter(w => !askedFor.has(w.gid)).slice(0, files), say); for (const w of r.workouts) delete w.gid; return r; }
+let missedKinds = []; const askedFor = new Set(); const NAMED = { day: 'steps and stress', sleep: 'sleep', hrv: 'heart rate variability', kg: 'weight', vo2: 'VO2 max', acts: 'activities' };
+export const garMissed = () => missedKinds.map(k => NAMED[k]).filter(Boolean);
+const looked = o => saveProfile({ watch: { ...S.profile.watch, ...o } });
+/** All the years Garmin has. It stops after two years with nothing in them. */
+export async function garAll(say) { const r = await garRead(`${START}-01-01`, say, { nights: 45, files: 60, blankFor: 8 }); r.src = 'Garmin'; looked({ garAt: Date.now() }); return r; }
+/** The last few days, saved without asking. */
+export async function garPull(say) { const now = today(), at = Date.now(), r = await garRead(G.sinceOf(S.profile.watch?.garAt, now), say, { nights: d => d >= addDays(now, -14) && !(S.days[d]?.night?.sg && S.days[d].from?.sleep === 'Garmin'), files: 10 }), p = plan(S, r, quiet()); if (p.total) await applyWatch(p); looked({ garAt: at, garWhy: '', src: 'Garmin', last: now }); return p.total; }
+
 /** Heart rate for workouts with a start and an end. A recent one with no reading is asked about again, as the watch may not have synced yet. */
 export async function pulses(from = addDays(today(), -14), most = 60) {
   if (!native?.pulse) return 0; const l = S.workouts.filter(w => w.date >= from && w.start && w.end - w.start >= 3e5 && w.end - w.start < 6 * 36e5 && !w.pulse?.live && (!w.pulse || (w.date >= addDays(today(), -1) && pulseSums(w.pulse).seen < .9))).slice(0, most); if (!l.length) return 0;
@@ -54,6 +69,7 @@ let at = 0, late;
 /** Quietly does whatever is switched on. What went wrong is tried again next time. */
 export async function autoSync() {
   if (!native || !S.profile) return; const hc = native.health() === 'ready'; if (S.profile.watch?.sam && !(hc && S.profile.watch.auto)) { at = Date.now(); try { await pullSam(); } catch (e) { console.error('Samsung Health', e); } }
+  if (native.garmin?.on() && S.profile.watch?.garAuto !== false && Date.now() - (S.profile.watch?.garAt || 0) > 18e5) { at = Date.now(); const go = garPull().catch(e => { console.error('Garmin', e.why || e); if (e.why === 'key') looked({ garWhy: 'key' }); }); if (!hc) await go; }
   if (!hc) return; at = Date.now();
   if (S.profile.watch?.auto) { try { await pull(); await pulses(); } catch (e) { console.error('Health Connect', e); } } try { await push(); } catch (e) { console.error('Health Connect', e); }
 }

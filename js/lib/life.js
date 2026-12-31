@@ -10,6 +10,8 @@ export const liveLife = (p, now, kind) => (p?.life || []).filter(l => l.from <= 
 /** A day no session should fall on. */
 export const resting = (p, date) => (p?.life || []).some(l => l.rest && date >= l.from && date <= l.to);
 export const ill = p => !!p?.life?.some(l => l.kind === 'ill');
+/** Stopped today, for whatever reason. */
+export const stopped = (p, now) => liveLife(p, now).some(l => l.rest);
 /** The plan with one of these added, in place of any of the same kind. */
 export const withLife = (p, l) => ({ ...p, life: [...(p.life || []).filter(x => x.kind !== l.kind), l] });
 export const without = (p, kind) => ({ ...p, life: (p.life || []).filter(x => x.kind !== kind) });
@@ -54,6 +56,8 @@ export function shorten(items, mins) {
 export function lifeLine(l, fmt) {
   if (l.kind === 'away') return l.rest ? `Away until ${fmt(l.to)}. Your sessions wait until you are back.` : `Away until ${fmt(l.to)}, ${l.kit ? 'with exercises that suit where you are' : 'training as planned'}.`;
   if (l.kind === 'ill') return 'Paused while you are unwell. Nothing is due, and nothing is missed.';
+  if (l.kind === 'hold') return l.open ? 'Paused until you carry on. Nothing is due, and nothing is missed.' : `Paused until ${fmt(l.to)}. Nothing is due, and nothing is missed.`;
+  if (l.kind === 'gentle' && l.after) return 'Lighter sessions this week, after your break.';
   if (l.kind === 'sore') return `Sparing ${l.spots.map(s => SPOTS.find(x => x[0] === s)[2]).join(' and ')} until ${fmt(l.to)}.`;
   if (l.kind === 'short') return `${l.mins} minutes today, with what matters most first.`;
   return 'Lighter sessions this week, as you were unwell.';

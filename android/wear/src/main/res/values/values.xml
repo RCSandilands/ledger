@@ -20,5 +20,6 @@
     <string name="t_body">Body</string><string name="t_body_what">Weight, body fat and muscle</string>
     <string name="t_week">This week</string><string name="t_week_what">Which days had a session</string>
     <string name="t_heat">Sauna and cold</string><string name="t_heat_what">Start a sauna, steam or cold plunge, and count it down</string>
+    <string name="t_add">Quick add</string><string name="t_add_what">A glass of water, your usual drink and what you often eat now</string>
     <string name="t_rest">Rest timer</string><string name="t_rest_what">60, 90 or 120 seconds between sets</string>
 </resources>

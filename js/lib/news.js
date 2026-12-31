@@ -1,6 +1,13 @@
 // The version shown in Settings, and what changed. Keep it in step with versionName in android/app/build.gradle.kts.
-export const VERSION = '3.21';
+export const VERSION = '3.22';
 export const NEWS = [
+  ['3.22', [
+    'Add things from your watch in one press: water, your usual drinks, and what you often eat at that time of day. Say what you ate, set just the calories, or log a workout you have already done. Undo takes back the last one.',
+    'Your watch shows much more. Steps, food, sleep, heart rate, training and weight each have their figure and a small chart, with fuller pages behind them, a new Health page and a Quick add tile.',
+    'Any plan can now be paused, moved, restarted, or have a week or a session skipped or done again. Open the plan and press Pause, skip or start again. Nothing you have logged is lost.',
+    'If you stop training with a partner, you can take them off the plan. You keep your plan and your own record.',
+    'Garmin can link directly in the Android app, with a key you make in your own Garmin account. It brings sleep, steps, heart rate, Body Battery, stress and your activities with their routes.',
+  ]],
   ['3.21', [
     'The watch app is new from the ground up. It opens on today’s session and a page of round buttons, in place of one very long page.',
     'A sauna timer on the watch, for saunas, steam rooms, hot tubs and cold plunges. Set the minutes, rounds and breaks, and it buzzes at each change, keeps your highest heart rate and saves itself to your phone.',

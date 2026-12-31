@@ -71,6 +71,11 @@ object Lift {
     /** Planned sessions done here that the phone may still be offering. */
     fun did(c: Context, g: JSONObject): Boolean = g.optJSONObject("plan")?.let { key(it) in (p(c).getStringSet("did", emptySet()) ?: emptySet()) } == true
     private fun key(p: JSONObject) = "${p.optString("id")} ${p.optInt("w")} ${p.optInt("d")}"
+    /** The whole of a session marked as done just as it was planned, for one done without the watch. It is taken to have ended now, after three quarters of a minute a set and the rests. */
+    fun whole(c: Context, g: JSONObject, now: Long = System.currentTimeMillis()): Session? {
+        if (on(c)) return null; val s = Session(JSONObject(g.toString())); val secs = s.moves.sumOf { m -> m.plan.sumOf { 45 + it.t + m.rest } }.coerceIn(300, 10_800); val x = start(c, g, now - secs * 1000L)
+        for (m in x.moves) while (m.left > 0) m.did += m.now; keep(c, x); return end(c, true, now)
+    }
     fun end(c: Context, keep: Boolean, now: Long = System.currentTimeMillis()): Session? {
         val s = get(c) ?: return null; Rest.stop(c); val out = s.send(now); val any = (out.optJSONArray("items")?.length() ?: 0) > 0
         p(c).edit().remove("on").apply { if (keep && any) out.optJSONObject("plan")?.let { putStringSet("did", ((p(c).getStringSet("did", emptySet()) ?: emptySet()).toList().takeLast(20) + key(it)).toSet()) } }.commit()

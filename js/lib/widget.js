@@ -19,6 +19,8 @@ import { topRate } from './health.js';
 import { runParts, runOf, nounOf } from './programmes.js';
 import { sess } from './events.js';
 import { counts } from './session.js';
+import { foodsFor, actsFor, lately, vitals, recentFor } from './wristlog.js';
+import { stopped, liveLife } from './life.js';
 /** What can be a quick button, in the order they are offered: [name in full, short name, page] */
 export const QUICK = { train: ['Workout', 'Workout', 'train'], scan: ['Scan food', 'Scan', 'scan'], add: ['Add food', 'Food', 'add'], record: ['Record a run', 'Run', 'record'], heat: ['Sauna and steam', 'Sauna', 'heat'], calm: ['Breathe', 'Breathe', 'calm'], caffeine: ['Caffeine', 'Caffeine', 'caffeine'], shopping: ['Shopping list', 'Shopping', 'shopping'], wellbeing: ['Water and sleep', 'Wellbeing', 'wellbeing'], search: ['Search or log', 'Search', 'search'] };
 export const quickOf = p => { const l = (p?.quickw || []).filter((k, i, a) => Object.hasOwn(QUICK, k) && a.indexOf(k) === i).slice(0, 4); return l.length ? l : ['train', 'scan', 'add', 'record']; };
@@ -68,10 +70,11 @@ export function more(S, now, o) {
   // For logging on the watch: their usual drinks, how they last did a sauna, and the gym sessions it can run by itself.
   out.drinks = usual(S, now).slice(0, 6).map(d => [d[0], d[1], d[2]]);
   const wk = weekStart(now), hs = Array.from({ length: 7 }, (_, i) => heatOf(S.days[addDays(wk, i)])).flat(), h = p0.heat || {}; out.heat = { ...(HEATS[h.k] && { k: h.k }), n: h.n || 1, g: h.g ?? 5, last: p0.heatLast || {}, week: [hs.length, Math.round(secsOf(hs))] };
+  const fd = foodsFor(S, now), two = lately(S, now), vit = vitals(S, now); if (fd.length) out.foods = fd; if (o.name) out.acts = actsFor(S, now, o.name); if (two) out.lately = two; if (vit.length) out.vit = vit; if (o.title && S.workouts.length) out.recent = recentFor(S, now, o.title);
   if (o.gym?.length) out.gym = o.gym; if (o.lifts?.length) out.lifts = o.lifts;
-  if (p && g.total) out.plan = { name: p.name, week: (g.next ? g.next.w : p.weeks - 1) + 1, weeks: p.weeks, done: g.passed, total: g.total };
+  if (p && g.total) out.plan = { name: p.name, week: (g.next ? g.next.w : p.weeks - 1) + 1, weeks: p.weeks, done: g.passed, total: g.total, ...(stopped(p, now) && { say: pausedTo(p, now) }) };
   if (b?.goal > 0) { const w = weekSpend(b, now); out.budget = { spent: w.spent, goal: w.goal, left: w.left, word: w.left >= 0 ? `${pounds(w.left)} left` : `${pounds(-w.left)} over`, days: w.days }; }
-  if (B && e?.days) { const at = Math.round((Date.parse(now) - Date.parse(e.start)) / 864e5), l = (e.days[at] || []).filter(x => !x.out && mealOf(x, B.map)), had = S.diary[now]?.items || []; if (l.length) out.meals = l.map(x => { const r = mealOf(x, B.map); return { slot: x.slot, slotName: x.slot === 's' ? 'Snack' : mealName(x.slot), name: r.name, ...(S.profile.showEnergy !== false && { kcal: Math.round(r.n[0]) }), mins: r.mins, link: r.r ? `recipe/${r.id}` : 'eat', done: isLogged(x, had) }; }); }
+  if (B && e?.days) { const at = Math.round((Date.parse(now) - Date.parse(e.start)) / 864e5), l = (e.days[at] || []).filter(x => !x.out && mealOf(x, B.map)), had = S.diary[now]?.items || []; if (l.length) out.meals = l.map(x => { const r = mealOf(x, B.map); return { slot: x.slot, slotName: x.slot === 's' ? 'Snack' : mealName(x.slot), name: r.name, ...(S.profile.showEnergy !== false && { kcal: Math.round(r.n[0]) }), mins: r.mins, i: `e:${x.slot}:${r.id}`, v: [0, 6, 3, 1].map(i => Math.round(r.n[i] || 0)), link: r.r ? `recipe/${r.id}` : 'eat', done: isLogged(x, had) }; }); }
   if (e && (e.extra?.length || B && (e.days || e.picks?.length))) {
     const people = e.opts?.people || 1, picks = (e.picks || []).filter(x => B?.map.has(x.r)), l = [...(e.extra || []).map(x => ({ k: '+' + x, name: x, amount: '' })), ...(B ? shopping([...ahead(e, now), picks.map(x => ({ r: x.r, x: x.x / people }))], B.recipes, B.ing, B.aisles, { people }).groups.flatMap(q => q.rows).filter(x => !keeps(x.k) || e.need?.[x.k]) : [])].map(x => ({ k: x.k, name: x.name, amount: x.amount, got: !!e.ticks?.[x.k] }));
     if (l.length) out.shop = { n: l.length, got: l.filter(x => x.got).length, items: l.sort((a, z) => a.got - z.got).slice(0, 14) };
@@ -83,6 +86,8 @@ export function more(S, now, o) {
   const w = S.active; if (w && !w.duo && o.name) { const st = facing(w), n = st.now, s = n && (n.k === 'warm' ? n.p : n.e.sets[n.i]); if (st.list.length) out.live = { title: w.title || 'Workout', ex: n ? o.name(n.k === 'warm' ? n.p.ex : n.e.ex) : 'All done', set: n?.no || 1, of: n?.of || 1, what: n ? n.k === 'warm' ? 'Warm-up' : o.say(s) : '', next: st.next ? o.name(st.next.k === 'warm' ? st.next.p.ex : st.next.e.ex) : '', rest: S.rest && !S.rest.hold && S.rest.end > Date.now() ? S.rest.end : 0, done: !n }; }
   return out;
 }
+/** What a plan on hold says in place of its week. */
+const pausedTo = (p, now) => { const to = liveLife(p, now).find(l => l.rest)?.to; return to && to < addDays(now, 300) ? `On hold until ${new Date(addDays(to, 1) + 'T12:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}` : 'On hold'; };
 const HOUR = 36e5;
 /** Works out what taps on widgets and the watch add up to. Anything odd is left out. Gives { water: Map(date, ml), ticks: [[date, id, on]], shop: [[key, on]], sets: how many were finished on the watch, caf: [[date, {at, k, n, mg}, taken back]], heat: [[date, session]], kgs: [[date, kg]], gyms: whole workouts }. A set pressed before `since`, when this workout began, belongs to an older one. */
 export function taps(list, now, since = 0) {

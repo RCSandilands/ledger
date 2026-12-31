@@ -1,5 +1,5 @@
 // Plans that count back from a date in the diary. Every session has its own day, so a missed one is simply let go.
-import { build, nameAt, estimate, inWeek, itemAt, setsIn } from './plan.js';
+import { build, nameAt, estimate, inWeek, itemAt, setsIn, owns } from './plan.js';
 import { arrange } from './blocks.js';
 import { strength, keepMine } from './strong.js';
 import { fitDay, stretch, runKnob, lapsOf, lapKnob, lapWords } from './fit.js';
@@ -197,11 +197,11 @@ export function roadOf(p) {
 }
 /** Every session with its date. The last few days before the event are kept clear. */
 export function agenda(p) {
-  const out = [], side = sideOf(p); for (let w = 0; w < p.weeks; w++) for (let d = 0; d < p.keys.length; d++) { const mine = side && side.w === w && side.d === d, date = mine ? side.date : planned(p, w, d), away = daysBetween(date, p.date); if (date < p.start || away < (p.prog === 'marathon' ? 2 : 1) || p.since?.[p.keys[d]] > date) continue; if (away < 5 && /lift|mix|engine|combo/.test(p.keys[d])) continue; if (side && !mine) { const gap = daysBetween(date, side.date); if (!gap || Math.abs(gap) === 1 && /lift|mix|combo|engine|quality|long/.test(p.keys[d])) continue; } out.push({ w, d, date }); }
+  const out = [], side = sideOf(p); for (let w = 0; w < p.weeks; w++) for (let d = 0; d < p.keys.length; d++) { const mine = side && side.w === w && side.d === d, date = mine ? side.date : planned(p, w, d), away = daysBetween(date, p.date); if (date < p.start || away < (p.prog === 'marathon' ? 2 : 1) || p.since?.[p.keys[d]] > date || p.life?.some(l => l.rest && date >= l.from && date <= l.to)) continue; if (away < 5 && /lift|mix|engine|combo/.test(p.keys[d])) continue; if (side && !mine) { const gap = daysBetween(date, side.date); if (!gap || Math.abs(gap) === 1 && /lift|mix|combo|engine|quality|long/.test(p.keys[d])) continue; } out.push({ w, d, date }); }
   return [...out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0), { w: p.weeks - 1, d: p.keys.length, date: p.date }];
 }
 export function standingOf(p, workouts, now) {
-  const all = agenda(p), done = new Map(workouts.filter(w => w.plan?.id === p.id).map(w => [`${w.plan.w}-${w.plan.d}`, w])), skip = new Set(p.skip), k = a => `${a.w}-${a.d}`, next = all.find(a => a.date >= now && !done.has(k(a)) && !skip.has(k(a))) || null, w = Math.max(0, Math.min(p.weeks - 1, Math.floor(daysBetween(weekStart(p.start), now) / 7)));
+  const all = agenda(p), done = new Map(workouts.filter(w => owns(p, w)).map(w => [`${w.plan.w}-${w.plan.d}`, w])), skip = new Set(p.skip), k = a => `${a.w}-${a.d}`, next = all.find(a => a.date >= now && !done.has(k(a)) && !skip.has(k(a))) || null, w = Math.max(0, Math.min(p.weeks - 1, Math.floor(daysBetween(weekStart(p.start), now) / 7)));
   return { all, done, skip, next, w, days: daysBetween(now, p.date), past: now > p.date };
 }
 /** A week that did not happen: last week, or the last few, with most of the training missed and nothing done since. */
@@ -213,7 +213,7 @@ export function missedWeek(p, workouts, now) {
 export const afterMiss = (p, m, how) => ({ ...p, asked: m.w, ...(how === 'back' && { back: [...(p.back || []), ...Array(Math.min(m.n, 4)).fill(m.w)] }), ...(how === 'ease' && { ease: [...new Set([...(p.ease || []), m.w])] }) });
 /** The latest 5 km test done for a plan that its paces do not know about yet. t is null when the time itself was not measured. */
 export function tested(p, workouts) {
-  if (!isRace(p.prog)) return null; const w = workouts.find(x => x.plan?.id === p.id && x.plan.d < p.keys.length && sess(p, x.plan.w, x.plan.d).type === 'test'); if (!w || p.opts.t5w === w.id) return null; return { w, t: testTime(w) };
+  if (!isRace(p.prog)) return null; const w = workouts.find(x => owns(p, x) && x.plan.d < p.keys.length && sess(p, x.plan.w, x.plan.d).type === 'test'); if (!w || p.opts.t5w === w.id) return null; return { w, t: testTime(w) };
 }
 const okTime = t => t >= 780 && t <= 3300 ? Math.round(t) : null;
 /** How long the 5 km itself took: marked as it was run, or the quickest 5 km of the route, or the whole run when that is all it was. */

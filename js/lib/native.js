@@ -49,6 +49,8 @@ export const native = N && !demo ? {
   remind: N.remind ? l => N.remind(l) : null, glance: l => N.glance?.(l),
   /** Samsung Health's own readings: none, away (it is not on this phone) or ready. ask and read answer {ok, why}. */
   sam: N.samState && N.samState() !== 'none' ? { state: () => N.samState(), ask: () => call('samAsk').then(JSON.parse), read: from => call('samRead', String(from)).then(JSON.parse), span: N.samSpan ? (a, b) => call('samSpan', String(a), String(b)).then(JSON.parse) : null } : null,
+  /** Garmin Connect with the person's own key. link, get and file answer {ok, body, why}. */
+  garmin: N.garminState ? { on: () => N.garminState(), link: k => call('garminLink', k).then(JSON.parse), get: p => call('garminGet', p).then(JSON.parse), file: id => call('garminFile', String(id)).then(JSON.parse), forget: () => N.garminForget() } : null,
   /** Widgets and the watch. */
   pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null, watchUpdate: N.watchUpdate ? () => call('watchUpdate').then(JSON.parse) : null,
   /** Putting the watch app on the watch: listening for it, pairing with its code, and sending. pair and go answer {ok, why}. */

@@ -294,6 +294,7 @@ class MainActivity : ComponentActivity() {
         photo = FileProvider.getUriForFile(this, "$packageName.files", File(dir, "photo.jpg"))
         open(Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, photo).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
+    private val garmin by lazy { Garmin(PhoneSafe(applicationContext)) }
     private fun reply(id: String, ok: Boolean, data: String) = runOnUiThread { js("ledgerReply(${JSONObject.quote(id)},$ok,${JSONObject.quote(data)})") }
     /** Runs something slow away from the screen, and always answers. */
     private fun answer(id: String, oops: String, work: suspend () -> String) = lifecycleScope.launch {
@@ -326,6 +327,15 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun samState(): String = runCatching { Samsung.state(applicationContext) }.getOrDefault("none")
         @JavascriptInterface fun samAsk(id: String) { lifecycleScope.launch { reply(id, true, try { Samsung.ask(this@MainActivity).toString() } catch (e: CancellationException) { throw e } catch (e: Throwable) { Sam.bad("busy").toString() }) } }
         @JavascriptInterface fun samRead(id: String, from: String) { answer(id, "Samsung Health did not answer. Try again in a minute.") { Samsung.read(applicationContext, from.toLong()).toString() } }
+        /** Garmin Connect with the person's own key, which goes in here and never comes back out. The rest say {ok:false, why} in place of failing. */
+        @JavascriptInterface fun garminState(): Boolean = runCatching { garmin.linked() }.getOrDefault(false)
+        @JavascriptInterface fun garminLink(id: String, key: String) = garmin(id) { garmin.link(key); "" }
+        @JavascriptInterface fun garminGet(id: String, path: String) = garmin(id) { garmin.get(path) }
+        @JavascriptInterface fun garminFile(id: String, activity: String) = garmin(id) { android.util.Base64.encodeToString(garmin.file(activity), android.util.Base64.NO_WRAP) }
+        @JavascriptInterface fun garminForget() { runCatching { garmin.unlink() } }
+        private fun garmin(id: String, f: () -> String) { lifecycleScope.launch {
+            reply(id, true, try { JSONObject().put("ok", true).put("body", withContext(Dispatchers.IO) { f() }) } catch (e: CancellationException) { throw e } catch (e: Garmin.No) { JSONObject().put("ok", false).put("why", e.why) } catch (e: Exception) { android.util.Log.w("Ledger", "Garmin: ${e.javaClass.simpleName}"); JSONObject().put("ok", false).put("why", "busy") }.toString())
+        } }
         @JavascriptInterface fun awake(on: Boolean) = runOnUiThread { awake = on; stay() }
         @JavascriptInterface fun say(text: String) = runOnUiThread {
             if (voice == null) voice = TextToSpeech(this@MainActivity) { if (it == TextToSpeech.SUCCESS) { voice?.language = Locale.UK; if (text.isNotEmpty()) voice?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "l") } }

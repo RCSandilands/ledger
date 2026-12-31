@@ -2,6 +2,7 @@ package app.ledger.fitness.watch
 
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -44,16 +45,26 @@ abstract class Kit : ComponentActivity() {
     protected fun row(l: List<View>, gap: Float = 0f, even: Boolean = false) = LinearLayout(this).apply { gravity = Gravity.CENTER; isBaselineAligned = false; l.forEachIndexed { i, v -> addView(v, if (even) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(v.layoutParams?.width ?: -2, v.layoutParams?.height ?: -2).apply { if (i > 0) leftMargin = px(gap) }) } }
     protected fun <T : View> T.top(x: Float) = apply { layoutParams = LinearLayout.LayoutParams(layoutParams?.width ?: -2, layoutParams?.height ?: -2).apply { topMargin = px(x) } }
     /** A panel with its name at the top. */
-    protected fun card(i: Int, c: Int, name: String, vararg l: View?) = col(row(listOf(icon(i, c), text(name, 14f, look.mut, lines = 1)), 6f), *l).apply { background = GradientDrawable().apply { setColor(look.surface); cornerRadius = 26 * d }; setPadding(px(14f), px(14f), px(14f), px(16f)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) } }
+    protected fun card(i: Int, c: Int, name: String, vararg l: View?) = col(row(listOf(icon(i, c), snug(name, 14f, w * .86f - 54, 1, look.mut, false)), 6f), *l).apply { background = GradientDrawable().apply { setColor(look.surface); cornerRadius = 26 * d }; setPadding(px(14f), px(14f), px(14f), px(16f)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(8f) } }
 
     /** A wide row to press: a picture, a name and a line under it, and what it stands at on the right. */
     protected fun line(i: Int?, name: String, sub: String = "", fill: Int = look.surface, on: Int = look.ink, right: String = "", say: String = name, tint: Int = look.accent, f: () -> Unit) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL; minimumHeight = px(52f); setPadding(px(16f), px(8f), px(16f), px(8f)); if (i != null) addView(icon(i, if (fill == look.surface) tint else on))
-        addView(col(text(name, 16f, on, true, 3).apply { gravity = Gravity.START }, if (sub.isEmpty()) null else text(sub, 13f, if (fill == look.surface) look.mut else on, lines = 5).apply { gravity = Gravity.START }.top(1f)).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = px(if (i != null) 12f else 2f); rightMargin = px(if (right.isEmpty()) 0f else 6f) })
+        addView(col(text(name, 16f, on, true, 5).apply { gravity = Gravity.START }, if (sub.isEmpty()) null else text(sub, 13f, if (fill == look.surface) look.mut else on, lines = 5).apply { gravity = Gravity.START }.top(1f)).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = px(if (i != null) 12f else 2f); rightMargin = px(if (right.isEmpty()) 0f else 6f) })
         if (right.isNotEmpty()) addView(text(right, 14f, if (fill == look.surface) look.accent else on, true, 1)); contentDescription = listOf(say, sub, right).filter { it.isNotEmpty() }.joinToString(", "); press(this, fill, 26f, f); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6f) }
     }
     /** A round button with a picture on it. */
     protected fun spot(i: Int, say: String, size: Float = 48f, fill: Int = look.raised, on: Int = look.ink, f: () -> Unit) = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(px(size), px(size)); addView(icon(i, on), FrameLayout.LayoutParams(px(size * .46f), px(size * .46f), Gravity.CENTER)); contentDescription = say; press(this, fill, size / 2, f) }
+    /** A round button with its name under it, for a grid of them. */
+    protected fun tool(i: Int, name: String, tint: Int, each: Float, f: () -> Unit) = col(FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(px(52f), px(52f)); addView(icon(i, tint), FrameLayout.LayoutParams(px(25f), px(25f), Gravity.CENTER)); background = GradientDrawable().apply { setColor(look.surface); cornerRadius = 26 * d } }, snug(name, 12.5f, each - 2, 1, look.ink, false).top(4f)).apply { setPadding(0, px(5f), 0, px(5f)); contentDescription = name; press(this, Color.BLACK, 16f, f) }
+    /** One figure with its name over it, what it is out of, and a small chart beside it. */
+    protected fun stat(i: Int, name: String, big: String, small: String, tint: Int, chart: Bitmap?, f: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(px(16f), px(10f), px(14f), px(11f)); val wide = w * .86f - 30; val room = wide - if (chart != null) w * .3f + 8 else 0f
+        addView(row(listOf(icon(i, tint).apply { layoutParams = LinearLayout.LayoutParams(px(15f), px(15f)) }, snug(name, 13f, wide - 22, 1, look.mut, false)), 6f).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL })
+        addView(LinearLayout(this@Kit).apply { gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false
+            addView(col(snug(big, 20f, room, 1).apply { gravity = Gravity.START }, if (small.isEmpty()) null else snug(small, 13f, room, 2, look.mut, false).apply { gravity = Gravity.START }.top(1f)).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f)); if (chart != null) addView(pic(chart), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(8f) }) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(3f) })
+        contentDescription = listOf(name, big, small).filter { it.isNotEmpty() }.joinToString(", "); press(this, look.surface, 26f, f); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6f) }
+    }
     /** The name of a page that scrolls, small enough for the narrow top of the screen. */
     protected fun title(t: String) = snug(t, 21f, w * .62f, 1)
     protected fun name(t: String) = text(t, 15f, look.mut, lines = 2).apply { layoutParams = LinearLayout.LayoutParams(-1, -2) }.top(16f)

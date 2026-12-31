@@ -11,7 +11,7 @@ export const ROWS = [
   ['sleep', 'sleep', 'Sleep a night', 'mean'], ['sls', 'sleep', 'Samsung sleep score', 'mean'], ['skin', 'sleep', 'Skin temperature asleep', 'mean'],
   ['kcal', 'food', 'Energy eaten a day', 'mean'], ['prot', 'food', 'Protein a day', 'mean'], ['water', 'food', 'Water a day', 'mean'],
   ['kg', 'body', 'Weight', 'last'], ['fat', 'body', 'Body fat', 'last'], ['smm', 'body', 'Skeletal muscle', 'last'], ['lean', 'body', 'Lean mass', 'last'],
-  ['rhr', 'heart', 'Resting heart rate', 'mean'], ['nhr', 'heart', 'Heart rate asleep', 'mean'], ['hrv', 'heart', 'Heart rate variability', 'mean'], ['vo2', 'heart', 'VO2 max', 'last'], ['spo2', 'heart', 'Blood oxygen', 'mean'], ['br', 'heart', 'Breathing rate', 'mean'], ['sys', 'heart', 'Blood pressure, higher', 'mean'], ['dia', 'heart', 'Blood pressure, lower', 'mean'],
+  ['rhr', 'heart', 'Resting heart rate', 'mean'], ['nhr', 'heart', 'Heart rate asleep', 'mean'], ['hrv', 'heart', 'Heart rate variability', 'mean'], ['vo2', 'heart', 'VO2 max', 'last'], ['spo2', 'heart', 'Blood oxygen', 'mean'], ['br', 'heart', 'Breathing rate', 'mean'], ['bb', 'heart', 'Body Battery', 'mean'], ['str', 'heart', 'Stress', 'mean'], ['sys', 'heart', 'Blood pressure, higher', 'mean'], ['dia', 'heart', 'Blood pressure, lower', 'mean'],
   ['mood', 'mind', 'Mood', 'mean'], ['heat', 'mind', 'Sauna, steam and cold', 'sum'],
 ];
 export const HOW = Object.fromEntries(ROWS.map(r => [r[0], r[3]]));

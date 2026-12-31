@@ -13,6 +13,7 @@ import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInstant
 import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInt32
 import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
 import java.time.Instant
+import java.time.LocalTime
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
@@ -48,7 +49,7 @@ import kotlin.math.abs
 import kotlin.math.min
 
 private const val QUARTER = 900_000L
-val TILES = listOf(RunTile::class.java, NowTile::class.java, ReadyTile::class.java, MealsTile::class.java, ShopTile::class.java, MonthTile::class.java, TodayTile::class.java, NextTile::class.java, WaterTile::class.java, FoodTile::class.java, SleepTile::class.java, CafTile::class.java, BodyTile::class.java, WeekTile::class.java, RestTile::class.java, HeatTile::class.java)
+val TILES = listOf(RunTile::class.java, NowTile::class.java, ReadyTile::class.java, MealsTile::class.java, ShopTile::class.java, MonthTile::class.java, TodayTile::class.java, NextTile::class.java, WaterTile::class.java, FoodTile::class.java, SleepTile::class.java, CafTile::class.java, BodyTile::class.java, WeekTile::class.java, RestTile::class.java, HeatTile::class.java, AddTile::class.java)
 
 abstract class LedgerTile(private val kind: String) : TileService() {
     override fun onTileRequest(r: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
@@ -57,8 +58,10 @@ abstract class LedgerTile(private val kind: String) : TileService() {
         return Futures.immediateFuture(TileBuilders.Tile.Builder().setResourcesVersion(if (kind == "caf") "${Hold.mark(this)}-${System.currentTimeMillis() / QUARTER}" else Hold.mark(this)).setFreshnessIntervalMillis(if (kind == "caf") min(QUARTER, untilMidnight()) else untilMidnight()).setTileTimeline(face.timeline(kind)).build())
     }
     private fun press(l: List<String>) {
-        val made = l.getOrNull(1)?.toLongOrNull() ?: return; if (l[0] !in listOf("water", "shop", "set") || !Hold.once(this, made, twice = l[0] != "set")) return
-        when (l[0]) { "water" -> l.getOrNull(2)?.toIntOrNull()?.takeIf { it != 0 && it in -2000..2000 }?.let { Hold.tap(this, Taps.water(it)) }; "set" -> Hold.tap(this, Taps.set()); "shop" -> if (l.size > 3) Hold.tap(this, Taps.shop(l.drop(3).joinToString(":"), l[2] == "on")) }
+        val made = l.getOrNull(1)?.toLongOrNull() ?: return; if (l[0] !in listOf("water", "shop", "set", "caf", "eat") || !Hold.once(this, made, twice = l[0] != "set")) return
+        when (l[0]) { "water" -> l.getOrNull(2)?.toIntOrNull()?.takeIf { it != 0 && it in -2000..2000 }?.let { Hold.tap(this, Taps.water(it)) }; "set" -> Hold.tap(this, Taps.set())
+            "caf" -> l.drop(2).joinToString(":").let { id -> Hold.glimpse(this).drinks.firstOrNull { it.id == id } }?.let { Quick.drink(this, it) }; "eat" -> l.drop(2).joinToString(":").let { id -> Hold.glimpse(this).foods.firstOrNull { it.id == id } }?.let { Quick.eat(this, it, 1.0, app.ledger.fitness.mealAt(LocalTime.now().hour)) }
+            "shop" -> if (l.size > 3) Hold.tap(this, Taps.shop(l.drop(3).joinToString(":"), l[2] == "on")) }
     }
     override fun onTileResourcesRequest(r: RequestBuilders.ResourcesRequest): ListenableFuture<Pic.Resources> = Futures.immediateFuture(Face(this, Hold.glimpse(this), r.deviceConfiguration).apply { timeline(kind) }.pictures(r.version))
 }
@@ -79,6 +82,8 @@ class CafTile : LedgerTile("caf")
 class BodyTile : LedgerTile("body")
 class WeekTile : LedgerTile("week")
 class RestTile : LedgerTile("rest")
+/** The usual water, drink and food, one press each. */
+class AddTile : LedgerTile("add")
 /** Starts a sauna or a cold plunge, and counts it down. */
 class HeatTile : LedgerTile("heat")
 
@@ -130,7 +135,7 @@ class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, 
         return Timeline.Builder().addTimelineEntry(first).addTimelineEntry(after).build()
     }
     fun draw(kind: String, resting: Boolean = false): L.LayoutElement {
-        val inside = when (kind) { "rest" -> rest(); "run" -> run(); "heat" -> heat(null); else -> if (g.empty) quiet(R.drawable.ic_rings, "Ledger", NONE) else when (kind) { "now" -> live(resting); "ready" -> ready(); "meals" -> meals(); "shop" -> shop(); "month" -> month(); "today" -> today(); "next" -> next(); "water" -> water(); "food" -> food(); "sleep" -> sleep(); "caf" -> caf(); "body" -> body(); else -> week() } }
+        val inside = when (kind) { "rest" -> rest(); "run" -> run(); "heat" -> heat(null); else -> if (g.empty) quiet(R.drawable.ic_rings, "Ledger", NONE) else when (kind) { "now" -> live(resting); "ready" -> ready(); "meals" -> meals(); "shop" -> shop(); "month" -> month(); "today" -> today(); "next" -> next(); "water" -> water(); "food" -> food(); "sleep" -> sleep(); "caf" -> caf(); "body" -> body(); "add" -> add(); else -> week() } }
         return whole(kind, inside)
     }
     private fun whole(kind: String, inside: L.LayoutElement): L.LayoutElement = L.Box.Builder().setWidth(expand()).setHeight(expand()).setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER).setModifiers(M.Modifiers.Builder().setClickable(M.Clickable.Builder().setId("open").setOnClick(open(way(c, kind, g))).build()).build()).addContent(inside).build()
@@ -185,6 +190,15 @@ class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, 
         val x = g.water ?: Goal(0.0, 0.0); val of = if (x.goal > 0) "of ${x.goal.whole()} ml" else "ml today"
         val s = min(50f, w * 0.23f); val off = min(g.glass.toDouble(), x.v).toInt(); val add = btn("+ ${if (g.glass >= 1000) "${litres(g.glass.toDouble())} l" else "${g.glass}${if (off > 0) "" else " ml"}"}", "water:$now:${g.glass}", load, "Add ${g.glass} millilitres of water", if (off > 0) w * 0.4f else w * 0.52f, s, look.fill, look.onFill, 17f)
         return box(ring(Glimpse.BLUE, x.part, "Water, ${x.v.whole()} $of"), col(icon(R.drawable.ic_water, Glimpse.BLUE, 22f * k), gap(1f), text(x.v.whole(), 40f, look.ink, true), text(note(if (x.met) "Goal reached" else of), 14f, look.mut), gap(9f * k), if (off > 0) row(listOf(spot(R.drawable.ic_undo, "water:$now:-$off", "Take $off millilitres off", s), side(7f), add)) else add))
+    }
+    /** What is most likely wanted at this time of day. The words under the name change as it is pressed, so it can be seen to have worked. */
+    private fun add(): L.LayoutElement {
+        val meal = app.ledger.fitness.mealAt(Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour); val b = g.bites(meal).firstOrNull(); val q = g.drinks.firstOrNull(); val wide = w * .76f; val tall = min(42f, w * .185f)
+        fun one(i: Int, c: Int, name: String, what: String, id: String, say: String) = L.Box.Builder().setWidth(dp(wide)).setHeight(dp(tall)).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER).setModifiers(M.Modifiers.Builder().setClickable(M.Clickable.Builder().setId(id).setOnClick(load).build()).setSemantics(M.Semantics.Builder().setContentDescription(say).setRole(M.SEMANTICS_ROLE_BUTTON).build()).build())
+            .addContent(pic("long", art.pill(wide, tall, look.raised), wide, tall)).addContent(row(listOf(icon(i, c, 18f), side(8f), col(fits(name, 14f, wide - 62f, look.ink, true, least = 11f, left = true), text(what, 11.5f, look.mut), wide = wide - 60f)))).build()
+        val said = listOfNotNull(g.water?.let { "${litres(it.v)} l" }, g.kcal?.let { "${it.v.whole()} kcal" } ?: g.prot?.let { "${it.v.whole()} g protein" }).joinToString(", ").ifEmpty { "Nothing yet today" }
+        return col(text("Add", 15f, look.accent, true), gap(1f), fits(note(said), 13f, w * .56f, look.mut, false), gap(5f * k), one(R.drawable.ic_water, Glimpse.BLUE, "${g.glass} ml water", "One glass", "water:$now:${g.glass}", "Add ${g.glass} millilitres of water"), gap(5f), q?.let { one(R.drawable.ic_caf, Glimpse.ORANGE, it.name, "${it.mg} mg", "caf:$now:${it.id}", "Add ${it.name.lowercase()}") }, if (q != null) gap(5f) else null,
+            b?.let { one(R.drawable.ic_meal, Glimpse.GOLD, it.name, it.said(1.0, g.kcal != null).orEmpty(), "eat:$now:${it.id}", "Add ${it.name}") }, gap(5f), text("More", 13f, look.accent, true))
     }
     private fun food(): L.LayoutElement {
         val off = g.kcal == null; val x = g.kcal ?: g.prot ?: return quiet(R.drawable.ic_kcal, "Food left", "Nothing logged yet"); val tint = if (off) Glimpse.ORANGE else Glimpse.GOLD; val n = if (x.goal > 0 && !off) abs(x.left) else x.v

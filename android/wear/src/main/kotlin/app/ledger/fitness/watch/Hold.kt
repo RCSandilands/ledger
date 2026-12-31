@@ -31,13 +31,13 @@ object Hold {
     private val soon = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile var changed: (() -> Unit)? = null
 
-    @Synchronized fun glimpse(c: Context, day: LocalDate = LocalDate.now()) = Post.open(pack(c), own(c), day)
+    @Synchronized fun glimpse(c: Context, day: LocalDate = LocalDate.now()) = Post.open(pack(c), own(c), day, Walk.get(c, day))
     /** Changes whenever anything shown would. */
     @Synchronized fun mark(c: Context) = "${pack(c)}${own(c)}${LocalDate.now()}".hashCode().toString(36)
 
     fun said(c: Context, text: String) {
         synchronized(this) { if (text == pack(c)) return; val late = LocalDate.now().minusDays(7).toString(); p(c).edit().putString("pack", text).putString("own", JSONArray(Post.unseen(text, own(c)).filter { it.optString("date") > late || it.optString("k") in listOf("gym", "heat") && it.optString("date") > LocalDate.now().minusDays(60).toString() }).toString()).commit() }
-        Kept.had(c, Post.runs(text)); follow(c); refresh(c)
+        Kept.had(c, Post.runs(text)); Walk.on(c); follow(c); refresh(c)
     }
     /** Remembers that this watch is being used for the workout, so it should count the rests too. */
     fun join(c: Context) { p(c).edit().putLong("join", System.currentTimeMillis()).commit(); follow(c) }
@@ -56,7 +56,7 @@ object Hold {
     private fun leave(c: Context, t: JSONObject) { runCatching { Wearable.getDataClient(c).putDataItem(PutDataRequest.create("${Post.TAP}/${t.getString("u")}").setData(t.toString().toByteArray()).setUrgent()) } }
     /** Looks for anything that was missed, when the app is opened. Leaving a tap twice changes nothing, as each has its own name. */
     fun catchUp(c: Context) {
-        own(c).forEach { leave(c, it) }; Kept.late(c); Fit.look(c)
+        own(c).forEach { leave(c, it) }; Kept.late(c); Fit.look(c); Walk.on(c)
         runCatching { Wearable.getDataClient(c).getDataItems(Uri.parse("wear://*${Post.GLANCE}")).addOnSuccessListener { b -> val t = b.mapNotNull { it.data }.map { String(it) }.firstOrNull(); b.release(); if (t != null) said(c, t) } }
     }
     /** A tile may be asked for again with the same press. Two quick presses are two; the same one a while later is not another. */

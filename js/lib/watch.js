@@ -102,8 +102,8 @@ export function session(o) {
   const said = [o.hr > 30 && `average heart rate ${Math.round(o.hr)}`, o.kcal > 0 && `${Math.round(o.kcal)} kcal`].filter(Boolean).join(', '), km = o.km > .05 ? Math.round(o.km * 100) / 100 : 0;
   return { id: `wt-${o.id || o.s}`, date, name: ex, note: `From ${o.src}${said ? `: ${said}` : ''}`, start: o.s, end: o.e || o.s + secs * 1000, watch: o.kind, entries: [{ id: 'e' + (o.id || o.s), ex: exerciseId(ex), note: '', sets: [{ w: 0, r: 0, t: secs, ...(km && { d: km }) }] }] };
 }
-const SIGN = ['spo2', 'br', 'vo2', 'fat', 'act', 'burn', 'floors', 'smm', 'lean', 'bw', 'bone', 'bmr', 'skin', 'sys', 'dia', 'sen', 'sls', 'apnea', 'irr'];
-export const RANGE = { skin: [20, 42, 1], sys: [60, 260, 0], dia: [30, 160, 0], sen: [0, 101, 0], sls: [0, 101, 0], apnea: [0, 3, 0], irr: [0, 2, 0], smm: [5, 90, 1], lean: [18, 200, 1], bw: [10, 130, 1], bone: [.4, 9, 1], bmr: [600, 5000, 0], spo2: [60, 100.5, 0], br: [5, 50, 1], vo2: [10, 95, 1], fat: [2, 75, 1], act: [0, 12000, 0], burn: [500, 15000, 0], floors: [0, 1000, 0] };
+const SIGN = ['spo2', 'br', 'vo2', 'fat', 'act', 'burn', 'floors', 'smm', 'lean', 'bw', 'bone', 'bmr', 'skin', 'sys', 'dia', 'sen', 'sls', 'apnea', 'irr', 'bb', 'str'];
+export const RANGE = { bb: [0, 101, 0], str: [0, 101, 0], skin: [20, 42, 1], sys: [60, 260, 0], dia: [30, 160, 0], sen: [0, 101, 0], sls: [0, 101, 0], apnea: [0, 3, 0], irr: [0, 2, 0], smm: [5, 90, 1], lean: [18, 200, 1], bw: [10, 130, 1], bone: [.4, 9, 1], bmr: [600, 5000, 0], spo2: [60, 100.5, 0], br: [5, 50, 1], vo2: [10, 95, 1], fat: [2, 75, 1], act: [0, 12000, 0], burn: [500, 15000, 0], floors: [0, 1000, 0] };
 /** Keeps a reading if it is one a person could have. */
 export const sign = (r, d, k, v) => { const [lo, hi, n] = RANGE[k]; if (d && v > lo && v < hi && +v.toFixed(n)) put(r, d, { [k]: Math.min(k === 'spo2' ? 100 : hi, +v.toFixed(n)) }); };
 export const blank = src => ({ src, sleep: [], days: new Map(), weights: new Map(), workouts: [], food: new Map() }), put = (r, d, o) => { if (d) r.days.set(d, { ...r.days.get(d), ...o }); };

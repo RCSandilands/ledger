@@ -46,9 +46,9 @@ function Choose({ q0, done }) {
 }
 export const typeIt = o => { warm(); openSheet(() => html`<${TypeIt} ...${o} />`, { full: true, label: 'What did you eat?' }); };
 const TRY = ['2 eggs on toast and a latte', 'Ham and cheese sandwich, crisps, apple', 'Chicken curry, rice and a naan', 'Full English and a tea'];
-function TypeIt({ date, meal: m0 }) {
-  useStore(); const [text, setText] = useState(''), [meal, setMeal] = useState(m0), w = useWords(text), ok = w.rows.filter(r => r.f), n = totals(ok), ref = useRef(); useEffect(() => { ref.current?.focus(); }, []);
-  const add = () => closeSheet(() => { const was = eaten(date); logFood(date, ...ok.map(r => ({ meal, f: slim(r.f), g: r.g }))); toast(`${plural(ok.length, 'food')} added to ${mealName(meal).toLowerCase()}`, { action: 'Undo', run: () => setEaten(date, was) }); });
+function TypeIt({ date, meal: m0, text: t0, done }) {
+  useStore(); const [text, setText] = useState(t0 || ''), [meal, setMeal] = useState(m0), w = useWords(text), ok = w.rows.filter(r => r.f), n = totals(ok), ref = useRef(); useEffect(() => { ref.current?.focus(); }, []);
+  const add = () => closeSheet(() => { const was = eaten(date); logFood(date, ...ok.map(r => ({ meal, f: slim(r.f), g: r.g }))); done?.(); toast(`${plural(ok.length, 'food')} added to ${mealName(meal).toLowerCase()}`, { action: 'Undo', run: () => setEaten(date, was) }); });
   return html`<div class="picker"><header class="head"><button class="iconbtn" aria-label="Close" onClick=${() => closeSheet()}><${Icon} n="x" /></button><div class="head-t"><h1>What did you eat?</h1></div></header>
     <div class="pad-x"><textarea ref=${ref} class="say" rows="3" aria-label="What you ate" placeholder="2 eggs on toast and a latte" value=${text} onInput=${e => setText(e.target.value)}></textarea>${!text.trim() && html`<p class="note">Write it as you would say it. To speak instead, tap the microphone on your phone’s keyboard.</p>`}</div>
     <div class="scroll">${!text.trim() ? html`<h2 class="month">For example</h2>${TRY.map(t => html`<button class="pick" onClick=${() => setText(t)}><span class="grow"><span>${t}</span></span></button>`)}` : html`<${Rows} w=${w} learn />${ok.length > 0 && html`<p class="note pad-x mt">Amounts are usual UK portions, so change any that were different. Tap a food to swap it, and Ledger remembers your choice.</p>`}`}</div>

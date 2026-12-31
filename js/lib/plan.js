@@ -164,9 +164,11 @@ export const itemAt = (it, w) => { if (it.ph) { const { from, to, ...q } = phase
 export const inWeek = (it, w) => it.ph ? !!phaseAt(it, w) : !it.wk || !!weekly(it, w);
 export const phaseOf = (p, w) => p.phases?.find(q => w >= q.from && w <= q.to) || null;
 const key = (w, d) => `${w}-${d}`;
+/** Whether a workout ticks off a session of this plan. After going back to an earlier week, what was done there before no longer does. */
+export const owns = (p, w) => w.plan?.id === p.id && !p.redo?.some(r => w.plan.w >= r.w && (w.start || Date.parse(w.date)) < r.at);
 /** Where someone is in a plan: sessions done or skipped, and the next one. */
 export function progress(p, workouts) {
-  const done = new Map(workouts.filter(w => w.plan?.id === p.id).map(w => [key(w.plan.w, w.plan.d), w])), skip = new Set(p.skip || []); let next = null, passed = 0;
+  const done = new Map(workouts.filter(w => owns(p, w)).map(w => [key(w.plan.w, w.plan.d), w])), skip = new Set(p.skip || []); let next = null, passed = 0;
   for (let w = 0; w < p.weeks; w++) for (let d = 0; d < p.days.length; d++) { const k = key(w, d); if (done.has(k) || skip.has(k)) passed++; else next ||= { w, d }; }
   return { done, skip, next, total: p.weeks * p.days.length, passed, count: done.size };
 }

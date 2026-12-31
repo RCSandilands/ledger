@@ -1,5 +1,6 @@
 // What Ledger on the watch recorded, as a workout, and the sums for the page about a run. Pure, so it can be tested.
 import { iso } from './dates.js';
+import { owns } from './plan.js';
 import { trackOf, climb } from './tracks.js';
 import { partOfDay } from './trip.js';
 import { hearts, speeds } from './route.js';
@@ -32,7 +33,7 @@ export function settle(w, S) {
   if (gym && S.active?.start && S.active.start < w.end) return { is: 'wait' };
   const o = S.workouts.find(x => !String(x.id).startsWith('wt-') && over(x) && (gym || x.entries.length === 1 && x.entries[0].ex === w.entries[0].ex)); if (o) return { is: 'join', w: { ...o, ...(w.pulse && !o.pulse && { pulse: w.pulse }), ...(!gym && !o.track && w.track && { track: w.track }), ...(!gym && { run: w.run }) } };
   // The plan may have been changed or ticked off since the watch was given it.
-  const p = w.plan && S.plans.find(x => x.id === w.plan.id); if (w.plan && (!p || S.workouts.some(x => x.plan?.id === p.id && x.plan.w === w.plan.w && x.plan.d === w.plan.d))) { const { plan, ...x } = w; w = x; }
+  const p = w.plan && S.plans.find(x => x.id === w.plan.id); if (w.plan && (!p || S.workouts.some(x => owns(p, x) && x.plan.w === w.plan.w && x.plan.d === w.plan.d))) { const { plan, ...x } = w; w = x; }
   // A copy of the same run that Samsung Health passed on gives way to this fuller one.
   const old = S.workouts.filter(x => String(x.id).startsWith('wt-') && over(x) && x.entries[0]?.ex === w.entries[0].ex).map(x => x.id); return { is: 'new', w, old };
 }
@@ -49,7 +50,7 @@ export function fromGym(j, S) {
   const entries = j.items.slice(0, 40).map((e, i) => ({ id: `${id}-${i}`, ex: String(e?.x || '').slice(0, 120), note: '', ...(e.p && { pair: true }), sets: (Array.isArray(e?.s) ? e.s : []).slice(0, 30).map(s => ({ w: num(s?.[0], 1500), r: Math.round(num(s?.[1], 1000)), ...(num(s?.[2], 36000) && { t: Math.round(+s[2]) }), ...(num(s?.[3], 500) && { d: +s[3] }), ...(s?.[4] && { warm: true }) })).filter(s => s.r || s.t || s.d) })).filter(e => e.ex && e.sets.length);
   if (!entries.length) return null; if (entries.at(-1).pair) delete entries.at(-1).pair;
   let w = { id, date: iso(new Date(j.start)), start: j.start, end: j.end, name: String(j.name || '').slice(0, 80), note: '', src: 'ledger', entries, wrist: 'sets' };
-  const p = j.plan && S.plans.find(x => x.id === j.plan.id), a = +j.plan?.w, b = +j.plan?.d; if (p && !S.workouts.some(x => x.plan?.id === p.id && x.plan.w === a && x.plan.d === b)) w.plan = { id: p.id, w: a, d: b };
+  const p = j.plan && S.plans.find(x => x.id === j.plan.id), a = +j.plan?.w, b = +j.plan?.d; if (p && !S.workouts.some(x => owns(p, x) && x.plan.w === a && x.plan.d === b)) w.plan = { id: p.id, w: a, d: b };
   const same = S.workouts.filter(x => x.wrist === 'gym' && x.start && Math.min(x.end, w.end) - Math.max(x.start, w.start) > .5 * Math.min(x.end - x.start, w.end - w.start)), beat = same.find(x => x.pulse); if (beat) w = { ...w, pulse: beat.pulse };
   return { w, drop: same.map(x => x.id) };
 }

@@ -70,6 +70,22 @@ class Draw(private val k: Float) {
         drawPath(Path(p).apply { lineTo(x(pts.size - 1), h); lineTo(x(0), h); close() }, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, h, Color.argb(70, Color.red(c), Color.green(c), Color.blue(c)), Color.argb(0, Color.red(c), Color.green(c), Color.blue(c)), Shader.TileMode.CLAMP) })
         drawPath(p, pen(c, wide)); drawCircle(x(pts.size - 1), y(pts.last()), wide * 1.5f, pen(c))
     }
+    /** A bar for each day, the last one in full colour, with a faint line at the goal. A day with nothing has a dot on the ground. */
+    fun bars(w: Float, h: Float, l: List<Double>, c: Int, track: Int, goal: Double = 0.0, least: Double = 0.0, soft: Int = 120) = make(w, h) {
+        val top = max(max(l.maxOrNull() ?: 0.0, goal * 1.05), max(least, 1e-6)); val each = w / l.size; val bw = min(each * .62f, 16f); val round = min(bw / 2, 4f)
+        l.forEachIndexed { i, v -> val x = each * i + (each - bw) / 2; val p = pen(if (i == l.size - 1) c else Color.argb(soft, Color.red(c), Color.green(c), Color.blue(c)))
+            if (v <= 0) drawCircle(x + bw / 2, h - 1.5f, 1.5f, pen(track)) else { val y = (h - (v / top * (h - 1)).toFloat()).coerceAtMost(h - 3f); drawPath(Path().apply { addRoundRect(x, y, x + bw, h, floatArrayOf(round, round, round, round, 1f, 1f, 1f, 1f), Path.Direction.CW) }, p) } }
+        if (goal > 0) { val y = (h - (goal / top * (h - 1)).toFloat()); var x = 0f
+            while (x < w) { drawLine(x, y, min(w, x + 3f), y, pen(Color.argb(130, 255, 255, 255), 1f)); x += 6f } }
+    }
+    /** Days of one reading over the range that is usual, which is a band behind it. Days without one are passed over, and the last is marked. */
+    fun range(w: Float, h: Float, pts: List<Double>, c: Int, lo: Double?, hi: Double?, least: Double) = make(w, h) {
+        val on = pts.withIndex().filter { it.value > 0 }; if (on.isEmpty()) return@make; val a = min(on.minOf { it.value }, lo ?: 1e9); val b = max(on.maxOf { it.value }, hi ?: -1e9); val span = max(least, b - a); val mid = (a + b) / 2; val edge = 5f
+        fun x(i: Int) = edge + (w - 2 * edge) * i / max(1, pts.size - 1)
+        fun y(v: Double) = (h / 2 - (v - mid) / span * (h - 2 * edge)).toFloat()
+        if (lo != null && hi != null) drawRoundRect(0f, y(hi), w, y(lo), 4f, 4f, pen(Color.argb(42, Color.red(c), Color.green(c), Color.blue(c))))
+        for ((p, q) in on.zipWithNext()) drawLine(x(p.index), y(p.value), x(q.index), y(q.value), pen(c, 2f)); for (p in on.dropLast(1)) drawCircle(x(p.index), y(p.value), 2f, pen(c)); val z = on.last(); drawCircle(x(z.index), y(z.value), 5f, pen(Color.BLACK)); drawCircle(x(z.index), y(z.value), 3.8f, pen(c))
+    }
     /** Caffeine from a few hours ago until after bed. What has been is filled in, what is to come is faint, and a line marks bed. */
     fun fade(w: Float, h: Float, x: Caf, c: Int, bed: Int, look: Look) = make(w, h) {
         val from = x.now - 300; val to = max(x.sleep + 90, x.now + 360); val dot = min(5f, h * 0.09f); val top = dot + 2; val base = h - 1.5f; val n = max(24, (w / 2).toInt())

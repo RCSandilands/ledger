@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 import { HELP, GROUPS, AREA, namesIn, findHelp, isHow } from '../js/lib/help.js'; import { PLACES } from '../js/lib/find.js'; import { MENU } from '../js/lib/menu.js';
-const dirs = ['js/screens', 'js/ui', 'js/lib'], src = dirs.flatMap(d => readdirSync(d).filter(f => f.endsWith('.js') && !/^(help|news|tour|howto)\.js$/.test(f)).map(f => readFileSync(`${d}/${f}`, 'utf8'))).join('\n').replace(/<\$\{Icon\}[^>]*>/g, '');
+const dirs = ['js/screens', 'js/ui', 'js/lib'], src = dirs.flatMap(d => readdirSync(d).filter(f => f.endsWith('.js') && !/^(help|news|tour|howto)\.js$/.test(f)).map(f => readFileSync(`${d}/${f}`, 'utf8'))).concat(['AddPage', 'MainActivity', 'GymPage'].map(f => readFileSync(`android/wear/src/main/kotlin/app/ledger/fitness/watch/${f}.kt`, 'utf8')), readFileSync('android/wear/src/main/res/values/values.xml', 'utf8')).join('\n').replace(/<\$\{Icon\}[^>]*>/g, '');
 const app = readFileSync('js/app.js', 'utf8'), pages = new Set(app.match(/const PAGES = \{[\s\S]*?\n\};/)[0].match(/[a-z]+(?=: )/g));
 test('every name in the help guide is a name the app uses', () => { const bad = HELP.flatMap(h => h[5].flatMap(namesIn).filter(n => !src.includes(n)).map(n => `${h[0]}: ${n}`)); assert.deepEqual(bad, []); });
 test('answers are short, have unique ids and lead somewhere real', () => {

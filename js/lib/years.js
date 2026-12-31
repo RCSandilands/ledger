@@ -4,7 +4,7 @@ import { MEASURES, readings } from './comp.js';
 import { totals } from './food.js';
 const mean = l => l.reduce((a, b) => a + b, 0) / l.length;
 /** [key, name, bars from zero or a line] */
-const DAILY = [['sleep', 'Sleep', true], ['steps', 'Steps', true], ['rhr', 'Resting heart rate'], ['nhr', 'Heart rate asleep'], ['hrv', 'Heart rate variability'], ['vo2', 'VO2 max'], ['spo2', 'Blood oxygen'], ['br', 'Breathing rate'], ['act', 'Active energy', true], ['burn', 'Energy used', true], ['floors', 'Floors', true], ['skin', 'Skin temperature asleep'], ['sys', 'Blood pressure, higher'], ['dia', 'Blood pressure, lower'], ['sen', 'Samsung energy score'], ['sls', 'Samsung sleep score'], ['water', 'Water', true], ['mood', 'Mood', true]], EATEN = [['prot', 'Protein', true], ['kcal', 'Energy eaten', true]], AT = { prot: 6, kcal: 0 };
+const DAILY = [['sleep', 'Sleep', true], ['steps', 'Steps', true], ['rhr', 'Resting heart rate'], ['nhr', 'Heart rate asleep'], ['hrv', 'Heart rate variability'], ['vo2', 'VO2 max'], ['spo2', 'Blood oxygen'], ['br', 'Breathing rate'], ['act', 'Active energy', true], ['burn', 'Energy used', true], ['floors', 'Floors', true], ['skin', 'Skin temperature asleep'], ['sys', 'Blood pressure, higher'], ['dia', 'Blood pressure, lower'], ['sen', 'Samsung energy score'], ['sls', 'Samsung sleep score'], ['bb', 'Body Battery'], ['str', 'Stress'], ['water', 'Water', true], ['mood', 'Mood', true]], EATEN = [['prot', 'Protein', true], ['kcal', 'Energy eaten', true]], AT = { prot: 6, kcal: 0 };
 export const KINDS = [...DAILY.slice(0, 2), ['kg', 'Weight'], ...DAILY.slice(2), ...EATEN, ...MEASURES.filter(m => m[0] !== 'kg').map(m => [m[0], m[1]])];
 const BODY = new Set(MEASURES.map(m => m[0]));
 export function all(S, k, now) {

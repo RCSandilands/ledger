@@ -63,7 +63,7 @@ class GymPage : Kit() {
         list(page, all)
     }
     private fun look() {
-        val g = chosen ?: return pick(); val s = Session(JSONObject(g.toString())); list(page, col(title(s.name), note(g.optString("sub")), btn("Start", w * .56f, 54f, look.fill, look.onFill, "Start ${s.name}", 20f) { begin(g) }.top(10f), text("${s.moves.size} exercises, ${s.all} sets", 14f, look.mut).top(14f), *s.moves.map { row(it, null) }.toTypedArray()))
+        val g = chosen ?: return pick(); val s = Session(JSONObject(g.toString())); list(page, col(title(s.name), note(g.optString("sub")), btn("Start", w * .56f, 54f, look.fill, look.onFill, "Start ${s.name}", 20f) { begin(g) }.top(10f), btn("Already done", w * .56f, 44f, look.raised, look.ink, "Log all of it as done") { val x = Lift.whole(this, g); if (x != null) { over = x; ended = System.currentTimeMillis(); feel(120); step("sum") } }.top(7f), text("${s.moves.size} exercises, ${s.all} sets", 14f, look.mut).top(14f), *s.moves.map { row(it, null) }.toTypedArray()))
     }
     private fun row(m: Move, press: (() -> Unit)?): View { val x = m.plan.firstOrNull { !it.warm } ?: m.now; val n = m.plan.count { !it.warm }; val v = line(if (m.left == 0 && m.did.isNotEmpty()) R.drawable.ic_done else null, m.name, if (m.did.isNotEmpty()) "${m.did.size} of ${maxOf(m.plan.size, m.did.size)} sets done" else "$n ${if (n == 1) "set" else "sets"}, ${m.say(x)}", tint = app.ledger.fitness.Glimpse.GREEN) { press?.invoke() }; if (press == null) { v.setOnClickListener(null); v.isClickable = false }; return v }
 

@@ -89,6 +89,15 @@ class GlimpseTest {
         assertTrue(Post.open(null, emptyList(), DAY).empty)
     }
     @Test fun pictures() { val s = """{"v":2,"pics":{"map":"abc"},"now":{"date":"2026-12-26"}}"""; assertEquals("abc", Glimpse.map(s)); assertFalse(Glimpse.plain(s).contains("abc")); assertNull(Glimpse.map("{}")); assertEquals("", Glimpse.map("""{"pics":{"map":null}}""")) }
+    /** Food added on the watch counts at once, is taken back in a pair, and marks a planned meal eaten. */
+    @Test fun ate() {
+        val s = """{"v":2,"now":{"date":"$DAY","kcal":[600,2000],"prot":[30,140],"meals":[{"slot":"l","slotName":"Lunch","name":"Wrap","i":"e:l:w","v":[500,30,40,10]}],"foods":[{"i":"f:1","n":"Oats","v":[200,8,30,4],"m":"b"},{"i":"d:2026-12-24:b","n":"Breakfast again","v":[400,20,50,9],"m":"b"},{"i":"f:2","n":"Soup","v":[100,2,12,4],"m":"l"}],"lately":{"from":"${DAY.minusDays(13)}","kcal":[1,2,3,4,5,6,7,8,9,10,11,12,13,600]},"vit":[{"k":"rhr","n":"Resting heart rate","u":"bpm","v":60,"d":"$DAY","p":[55,60],"lo":52,"hi":57}]}}"""
+        val b = Glimpse(s, today = DAY).foods[0]; val t = Taps(null); for (x in listOf(Taps.eat(b, 1.5, "b", at = 5, date = DAY), Taps.eat(b, 1.0, "b", at = 6, date = DAY), Taps.eat(b, 1.0, "b", true, 6, DAY), Taps.eat(Bite("e:l:w", "Wrap", "", listOf(500, 30, 40, 10), "l"), 1.0, "l", at = 7, date = DAY), Taps.did(Act("swimming", "Swim", 30, 1.0), 1800, 1.5, 0, at = 8, date = DAY), Taps.say("two eggs", "b", 9, DAY))) assertTrue(t.add(x))
+        val g = Glimpse(s, t.shown, DAY); assertEquals(1400.0, g.kcal!!.v, 0.0); assertEquals(72.0, g.prot!!.v, 0.0); assertTrue(g.meals[0].done); assertEquals("1.5 km", g.did[0].about); assertEquals(listOf(8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 1400.0), g.lately("kcal")); assertNull(g.lately("steps"))
+        assertEquals(listOf("d:2026-12-24:b", "f:1", "f:2"), g.bites("b").map { it.id }); assertEquals(listOf("f:2", "f:1"), g.bites("l").map { it.id }); assertEquals(1, g.vitals[0].side); assertEquals("60 bpm", g.vitals[0].said)
+        for (x in listOf("""{"k":"eat","id":"","at":1}""", """{"k":"did","id":"x","s":5,"at":1}""", """{"k":"say","t":" "}""")) assertFalse(x, t.add(JSONObject(x)))
+        assertEquals(3000.0, Glimpse(s, today = DAY, walked = 3000).steps!!.v, 0.0); assertTrue(Glimpse(s, today = DAY.plusDays(20)).vitals.isEmpty())
+    }
     @Test fun scan() { val j = scans(sortedMapOf("2026-12-22" to JSONObject("""{"kg":70,"bmr":1600}"""), "2026-12-24" to JSONObject("""{"fat":18.2,"bmr":1650,"kg":70}"""))); assertEquals(1, j.length()); assertEquals(1650, j.getJSONArray(0).getJSONObject(1).getInt("bmr")) }
     @Test fun glass() { assertEquals(250, Glimpse(sample()).glass); for ((v, ml) in listOf("330" to 330, "0" to 250, "null" to 250, "\"x\"" to 250, "9000" to 250)) assertEquals(ml, Glimpse("""{"v":2,"now":{"date":"2026-12-25","glass":$v}}""", today = DAY).glass) }
     @Test fun words() { assertEquals("6 h 30 min", hours(6.5)); assertEquals("6h 05", mins(365, true)); assertEquals("1.25", litres(1250.0)); assertEquals("2", litres(2000.0)); assertEquals("70", 70.0.one()); assertEquals("down 0.6 kg", moved(-0.6)); assertEquals("no change", moved(0.0)) }

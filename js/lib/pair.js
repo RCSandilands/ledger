@@ -1,6 +1,7 @@
 // Two people on the same plan, each with their own phone. Each keeps their own log; what passes between them is a short list of what is done.
 import { STATIONS, isDouble, makeEvent, refit, agenda, sess, fitsFor } from './events.js';
 import { daysBetween, weekStart } from './dates.js';
+import { owns } from './plan.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), median = l => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 export const newPair = (name, id, seat = 'a') => ({ id, name: name.trim().slice(0, 30), seat, split: {}, splitAt: 0, theirs: null });
 /** Sessions best done together. In doubles that is the station work; otherwise the long one. */
@@ -35,7 +36,7 @@ export const shareText = (s, name, dist) => { const p = s.part, f = p.d ? dist :
 /* ---------- progress ---------- */
 /** This person's finished sessions: Map 'w-d' → {date, mins, km, both}. */
 export function doneOf(p, workouts) {
-  const m = new Map(); for (const w of workouts) { if (w.plan?.id !== p.id) continue; const s = w.entries.flatMap(e => e.sets), t = w.start && w.end ? (w.end - w.start) / 6e4 : s.reduce((a, q) => a + (q.t || 0), 0) / 60; m.set(`${w.plan.w}-${w.plan.d}`, { date: w.date, mins: Math.round(clamp(t || 0, 0, 1500)), km: Math.round(s.reduce((a, q) => a + (q.d || 0), 0) * 10) / 10, both: !!w.with }); } return m;
+  const m = new Map(); for (const w of workouts) { if (!owns(p, w)) continue; const s = w.entries.flatMap(e => e.sets), t = w.start && w.end ? (w.end - w.start) / 6e4 : s.reduce((a, q) => a + (q.t || 0), 0) / 60; m.set(`${w.plan.w}-${w.plan.d}`, { date: w.date, mins: Math.round(clamp(t || 0, 0, 1500)), km: Math.round(s.reduce((a, q) => a + (q.d || 0), 0) * 10) / 10, both: !!w.with }); } return m;
 }
 export const pack = m => [...m].map(([k, v]) => [...k.split('-'), v.date.slice(2).replace(/-/g, ''), v.mins, Math.round(v.km * 10), v.both ? 1 : 0].join('.')).join(' ');
 export function unpack(t) {

@@ -5,7 +5,7 @@ export const MENU = {
     ['Now', [['train', 'dumbbell', 'Next up'], ['quick', 'bolt', 'What should I train?'], ['record', 'run', 'Record a run or ride'], ['week', 'cal', 'Week planner'], ['days', 'timer', 'Your training days']]],
     ['Plans', [['programmes', 'list', 'Programmes'], ['programmes/event', 'flag', 'Train for an event'], ['find', 'search', 'Find my plan'], ['plan/new', 'edit', 'Build my own'], ['goal/lift', 'up', 'Reach a lift goal'], ['goal/stuck/bench', 'repeat', 'Get a lift unstuck'], ['goal/total', 'trophy', 'Big three plan'], ['programme/both', 'run', 'Lift and run']]],
     ['Classes and moves', [['classes', 'play', 'Classes'], ['classmake/new', 'plus', 'Make a class'], ['exercises', 'book', 'Exercises'], ['tidy', 'edit', 'Tidy exercise names'], ['routine/new', 'note', 'New routine'], ['challenges', 'star', 'Challenges'], ['together', 'user', 'Train together']]],
-    ['When things change', [['coach', 'chart', 'Your week in training'], ['life', 'moon', 'Away, ill or short on time'], ['recover', 'heart', 'Recover from injury'], ['recover/birth', 'heart', 'After having a baby']]],
+    ['When things change', [['coach', 'chart', 'Your week in training'], ['life', 'pause', 'Pause, delay, away or ill'], ['recover', 'heart', 'Recover from injury'], ['recover/birth', 'heart', 'After having a baby']]],
     ['Look back', [['history', 'history', 'Workout history'], ['runs', 'run', 'Running results'], ['totals', 'chart', 'Totals']]],
   ],
   Food: [

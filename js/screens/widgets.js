@@ -5,6 +5,9 @@ import { native } from '../lib/native.js';
 import { today, addDays, fLong, fWeekday, ago } from '../lib/dates.js';
 import { widgets, taps, QUICK, quickOf, countTo } from '../lib/widget.js';
 import { measured, trim } from '../lib/spot.js';
+import { added, eatenOn, didOn, markOf } from '../lib/wristlog.js';
+import { recipeFood } from '../lib/eat.js';
+import { slim } from '../lib/food.js';
 import { fromWatch, settle, forWatch, fromGym } from '../lib/wrist.js';
 import { nameOf, lasted } from '../lib/heat.js';
 import { weekOf } from '../lib/week.js';
@@ -15,7 +18,7 @@ import { muscleSets, setText, kindOf } from '../lib/stats.js';
 import { recipeBook } from '../lib/foods.js';
 import { facing } from '../lib/guide.js';
 import { tick, timedSet } from './workout.js';
-import { persistActive, setRest, saveBodyweight, dayLog, index, newEntry, uid } from '../lib/store.js';
+import { persistActive, setRest, saveBodyweight, dayLog, index, newEntry, uid, setEaten } from '../lib/store.js';
 import { WatchHelp } from './howto.js';
 import { SendWatch, FitWatch, canSend } from './send.js';
 import { fitState } from '../lib/sendwatch.js';
@@ -24,12 +27,12 @@ import { targetFor } from './daytarget.js';
 import { workoutTitle } from './common.js';
 import { paintMap } from './share.js';
 import { glance } from './goals.js';
-let map = '', mapKey = '';
+let map = '', mapKey = '', lastBook = null;
 /** What to send now, as text. The body map is only drawn again when it would look different. */
 export async function widgetText() {
   const now = today(), css = getComputedStyle(document.documentElement), accent = css.getPropertyValue('--ac').trim(), light = document.documentElement.dataset.mode === 'light', ms = muscleSets(S.workouts, exMap(), addDays(now, -6), now), top = Object.entries(ms).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => MUSCLES[k]);
   const key = JSON.stringify([ms, accent, light, S.profile.figure]); if (key !== mapKey) { map = top.length ? await paintMap(ms) : ''; mapKey = key; }
-  const book = S.eat?.days || S.eat?.picks?.length ? await recipeBook().catch(() => null) : null;
+  const book = S.eat?.days || S.eat?.picks?.length ? await recipeBook().catch(() => null) : null; lastBook = book;
   return JSON.stringify({ ...widgets(S, now, { title: workoutTitle, target: targetFor(now), accent, light, muscles: top, book, goals: glance(), name: id => ex(id).name, say: setText, gym: gymFor(now), lifts: liftsFor(now) }), pics: { map } });
 }
 const how = () => ({ get: ex, rest: S.profile.rest, timed: (s, x) => timedSet(s, kindOf(x, index().get(x.id))) });
@@ -54,11 +57,21 @@ function takeReadings(l) {
   for (const { date, ...x } of ecg) setDay(date, { ecg: [...(dayLog(date).ecg || []).filter(o => o.at !== x.at), x] }); for (const [d, k] of trim(S.days)) setDay(d, { ecg: k });
   if (!S.active && !S.run) toast(scans.length ? 'Your body scan is here from your watch' : ecg.length ? 'Your ECG trace is here from your watch' : 'Your reading is here from your watch', { action: 'See it', run: () => go(scans.length ? 'body' : 'ready'), ms: 8000 });
 }
+/** Food, workouts done and spoken meals added on the watch. */
+function takeAdded({ eat, eatOff, did, didOff, said }) {
+  const put = book => { const by = new Map(); for (const x of eat) { const l = eatenOn(x, S, id => { const [m, ...r] = id.split(':'), rid = r.join(':'), e = S.eat, at = e?.days ? Math.round((Date.parse(x.date) - Date.parse(e.start)) / 864e5) : -1, y = e?.days?.[at]?.find(y => y.slot === m && (y.r === rid || y.f?.id === rid)); if (y?.f) return { f: y.f, g: y.g }; const rec = book?.map.get(rid); return rec ? { f: slim(recipeFood(rec)), g: (y?.x || 1) * 100 } : null; }); if (l.length) by.set(x.date, [...(by.get(x.date) || []), ...l]); }
+    for (const [d, l] of by) { const was = S.diary[d]?.items || [], had = new Set(was.map(i => i.id)), more = l.filter(i => !had.has(i.id)); if (more.length) setEaten(d, [...was, ...more]); } };
+  for (const x of eatOff) { const was = S.diary[x.date]?.items || [], k = markOf(x.at), l = was.filter(i => !String(i.id).startsWith(k)); if (l.length < was.length) setEaten(x.date, l); }
+  if (eat.some(x => x.id.startsWith('e:')) && !lastBook) recipeBook().then(put, () => put(null)); else if (eat.length) put(lastBook);
+  for (const x of didOff) if (S.workouts.some(w => w.id === 'wd-' + Math.round(x.at))) deleteWorkout('wd-' + Math.round(x.at));
+  for (const x of did) { const w = didOn(x); if (S.workouts.some(o => o.id === w.id)) continue; saveWorkout(w); if (!S.active) toast(`${w.name || 'Your workout'} is here from your watch`, { action: 'See it', run: () => go('workout/' + w.id), ms: 8000 }); }
+  if (said.length) { const was = S.profile.said || []; saveProfile({ said: [...was, ...said.filter(x => !was.some(y => y.at === x.at))].slice(-12) }); if (!S.active) toast('You told your watch what you ate', { action: 'Add it', run: () => go('food'), ms: 8000 }); }
+}
 /** Brings in water and habits tapped while Ledger was closed. */
 export function takeTaps() {
   if (!native?.pending || !S.ready || !S.profile) return false; let l; try { l = JSON.parse(native.pending() || '[]'); } catch { return false; } if (!l.length) return false;
   const { water, ticks, shop, moves, caf, heat, kgs, gyms } = taps(l, today(), S.active?.start); for (const [d, ml] of water) setDay(d, { water: Math.max(0, (S.days[d]?.water || 0) + ml) });
-  takeReadings(l);
+  takeReadings(l); takeAdded(added(l, today()));
   for (const [d, x, off] of caf) { const was = dayLog(d).caf || [], i = off ? was.findLastIndex(y => y.k === x.k && y.at === x.at) : -1; if (!off) setDay(d, { caf: [...was, { id: uid(), ...x }] }); else if (i >= 0) setDay(d, { caf: was.length > 1 ? was.filter((_, j) => j !== i) : null }); }
   for (const [d, x] of heat) { const was = dayLog(d).heat || []; if (was.some(y => y.at === x.at)) continue; setDay(d, { heat: [...was, { id: uid(), ...x }] }); saveProfile({ heatLast: { ...S.profile.heatLast, [x.k]: Math.round(x.s / x.n / 30) / 2 } }); if (!S.active) toast(`${nameOf(x.k)}, ${lasted(x.s)}, is here from your watch`, { action: 'See it', run: () => go('heat'), ms: 8000 }); }
   for (const [d, kg] of kgs) saveBodyweight([...S.bodyweight.filter(b => b.date !== d), { date: d, v: kg }]);

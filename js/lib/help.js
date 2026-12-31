@@ -71,14 +71,20 @@ export const HELP = [
     '*Find my plan* asks a few questions and suggests some. *Programmes* lets you browse them all.',
     'Open one to see every session, choose your days, then press *Start programme*.',
     'Your next session waits on Train and Today, with weights worked out from what you have lifted.',
-    'To change it, press *See the plan* on Train. The dots at the top have *Pause plan*, *Rename plan* and *Delete plan*.',
+    'To change it, press *See the plan* on Train. The dots at the top have *Rename plan* and *Delete plan*.',
     'To make your own from nothing, choose *Build my own*.'], [['find', 'Find my plan'], ['programmes', 'Programmes']]],
+  ['timing', 'Plans and events', 'pause', 'Pause, delay or restart a plan', 'pause stop hold delay postpone put off skip week miss missed days weeks reset restart again start over begin later go back repeat holiday resume carry on unpause', [
+    'Open your plan and press *Pause, skip or start again*. It is also under your next session.',
+    '*Pause the plan* stops it for a week or two, to a date, or until you say. Press *Carry on* when you are back.',
+    '*Put it off a little* moves your next session by a few days, and everything after it.',
+    'You can also skip the rest of a week, press *Go to another week*, or *Start again from week 1*. Your workouts always stay in your history.',
+    'A plan for an event keeps its date. Ledger asks whether to go back over what you missed or join in where it is now.'], [['train', 'Open Train']]],
   ['days', 'Plans and events', 'cal', 'Set your training days and times', 'schedule rest day off monday morning evening afternoon which days week availability', [
     'Open *Your training days* on Train.',
     'For each day you train, tap *Morning*, *Afternoon* or *Evening*.',
     'Press *Save my training days*. Your lifting plan moves to match.'], [['days', 'Your training days']]],
-  ['life', 'Plans and events', 'moon', 'Short on time, away, ill or sore', 'miss skip session holiday travel sick injury pain break behind catch up move', [
-    'Press *Short on time, away, ill or sore?* under your next session.',
+  ['life', 'Plans and events', 'moon', 'When life gets in the way', 'short on time away ill sore miss skip session holiday travel sick injury pain break behind catch up move', [
+    'Press *Short on time, away, or need a break?* under your next session.',
     'Say what has happened. Ledger shortens the session, pauses the plan, swaps what hurts or eases you back in.',
     'To move one session, press *Move* beside it on the *Week planner*.',
     'Missed one? Nothing is lost. The plan waits for you.'], [['life', 'Tell Ledger'], ['week', 'Week planner']]],
@@ -92,10 +98,11 @@ export const HELP = [
     'Open *Classes* and filter by kind or length.',
     'Press *Start class*. Each move is shown, timed and spoken.',
     '*Make your own class* builds one from the moves you like.'], [['classes', 'Open Classes']]],
-  ['together', 'Plans and events', 'user', 'Train with your partner', 'couple friend two phones share plan doubles turns joint', [
+  ['together', 'Plans and events', 'user', 'Train with your partner', 'couple friend two phones share plan doubles turns joint remove stop leave split up alone solo', [
     'On one phone: press *Train with someone* in a workout. It says whose turn it is, with each person’s own weights.',
     'On two phones: open your plan, press *Do this with someone*, and send it. They open it on their phone.',
-    'After sessions, press *Send my update* so each of you sees how the other is getting on.'], [['together', 'Train together']]],
+    'After sessions, press *Send my update* so each of you sees how the other is getting on.',
+    'Finished training together? Press *Not training together any more?* on the plan. You keep the plan and your log.'], [['together', 'Train together']]],
   ['recover', 'Plans and events', 'heart', 'Come back from an injury or a baby', 'rehab physio postnatal knee back ankle shoulder pain birth', [
     'Open *Recover* and choose what fits.',
     'Answer the safety questions first. If one applies to you, Ledger says who to see.',
@@ -215,7 +222,12 @@ export const HELP = [
     'On the iPhone, open Health, tap your picture, then Export All Health Data.',
     'Save the file. In Ledger open *Watches and health data*, choose *Apple*, and press *Choose files*.',
     'Apple does not let web apps update by themselves, so do it again now and then. Only what is new is added.'], [['devices', 'Watches and health data']]],
-  ['connect', 'Watch, phone and other apps', 'swap', 'Strava, Garmin, Oura, FitNotes and others', 'connect import csv gpx fit google fitbit polar strong hevy calendar other app', [
+  ['garmin', 'Watch, phone and other apps', 'watch', 'Garmin watches', 'garmin connect link key token body battery stress forerunner fenix venu vivoactive sync', [
+    'In the Android app, open *Watches and health data*, choose *Garmin* and press *Link Garmin Connect*.',
+    'Make a free key on Garmin’s website and paste it in. It stays on your phone.',
+    'Your sleep, steps, heart rate, Body Battery, stress, weight and activities come in, and update when you open Ledger.',
+    'On an iPhone, let Garmin Connect share with Apple Health, then bring in the Apple Health file.'], [['devices', 'Watches and health data']]],
+  ['connect', 'Watch, phone and other apps', 'swap', 'Strava, Oura, FitNotes and others', 'connect import csv gpx fit garmin google fitbit polar strong hevy calendar other app', [
     'Open *Connections*. *Bring in any file* takes what another app gave you and works out what it is.',
     'You see what is inside before anything is added.',
     'Your sessions can also go into your phone’s calendar from here.'], [['connections', 'Open Connections']]],
@@ -234,6 +246,12 @@ export const HELP = [
     'Open the watch page below and follow *Send Ledger to your watch*. It gets the watch ready, asks for the six numbers it shows, then sends the app across.',
     'After Ledger is updated, open that page again and press *Update the watch*. It goes across over Bluetooth.',
     'Once it is on, it can run a whole workout, time a sauna, record runs with live stats, and send it all back.'], [['settings/widgets/watch', 'See the steps']]],
+  ['watchadd', 'Watch, phone and other apps', 'plus', 'Add things from your watch', 'galaxy watch quick add food water caffeine coffee workout voice say undo tile already done log', [
+    'On the watch, open Ledger and press *Add*. A glass of water, your usual drinks and what you often eat at that time of day each take one press.',
+    'After a food, turn the bezel for more or less of it. *Undo* takes back the last thing you added.',
+    '*Say or type it* sends your words to the Food page here, where you check them and press *Check and add*.',
+    'Under *Workout* you can log one you have already done. A planned gym session has an *Already done* button that logs every set as planned.',
+    'For the quickest way of all, put the *Quick add* tile beside your watch face.'], [['food', 'Open Food']]],
   ['reminders', 'Watch, phone and other apps', 'bell', 'Turn on reminders', 'notification alert water training weigh nudge', [
     'In the Android app, open *Settings*, then *Reminders*.',
     'Choose which you want and when. They are all off until you say so.',

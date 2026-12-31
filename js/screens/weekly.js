@@ -1,12 +1,14 @@
 // The weekly look at your plan, and what to do when life gets in the way.
 import { html, useState, useStore, Head, Sec, Seg, Icon, go, goBack, toast, Empty, Line } from '../ui/kit.js';
-import { S, ex, exMap, index, savePlan, activePlan, activeRun, clone } from '../lib/store.js';
+import { S, ex, exMap, index, savePlan, activePlan, activeRun, activeEvent, clone } from '../lib/store.js';
 import { today, addDays, daysBetween, fDayMonth, fLong } from '../lib/dates.js';
 import { kg, many } from '../lib/stats.js';
 import { hours } from '../lib/well.js';
 import { progress } from '../lib/plan.js';
 import * as W from '../lib/weekly.js';
 import * as L from '../lib/life.js';
+import * as T from '../lib/timing.js';
+import { carryOn } from './timing.js';
 import { Thumb } from '../ui/demo.js';
 import { Pick, Multi } from './plan.js';
 const ctx = () => ({ S, exMap: exMap(), index: index() });
@@ -31,12 +33,12 @@ export function Coach() {
 }
 
 /* ---------- when life gets in the way ---------- */
-const lifters = () => [activePlan(), activeRun()].filter(Boolean);
+const lifters = () => [activePlan(), activeRun(), activeEvent()].filter(Boolean);
 const setLife = (l, only) => (only ? [activePlan()] : lifters()).filter(Boolean).forEach(p => savePlan(l.kind ? L.withLife(clone(p), l) : L.without(clone(p), l.off)));
 const best = id => { const l = index().get(id) || []; return Math.max(0, ...l.slice(-6).map(s => s.top)); };
 export function LifeNotes({ p }) {
-  const now = today(), all = (p.life || []).filter(x => x.to >= now), l = all.some(x => x.kind === 'ill') ? all.filter(x => x.kind === 'ill') : all; if (!l.length) return null;
-  return l.map(x => html`<div class="banner life" key=${x.kind}><span>${x.from > now ? `From ${fDayMonth(x.from)}. ` : ''}${L.lifeLine(x, fDayMonth)}</span>${x.kind === 'ill' ? html`<button onClick=${() => go('life/ill')}>I’m better</button>` : html`<button onClick=${() => { setLife({ off: x.kind }); toast('Back to your plan as it was', { action: 'Undo', run: () => setLife(x, !x.rest) }); }}>End it</button>`}</div>`);
+  const now = today(), all = (p.life || []).filter(x => x.to >= now), rest = all.filter(x => x.rest && x.from <= now), l = rest.length ? rest : all; if (!l.length) return null;
+  return l.map(x => html`<div class="banner life" key=${x.kind}><span>${x.from > now ? `From ${fDayMonth(x.from)}. ` : ''}${L.lifeLine(x, fDayMonth)}</span>${x.kind === 'ill' ? html`<button onClick=${() => go('life/ill')}>I’m better</button>` : x.kind === 'hold' ? html`<button onClick=${() => carryOn(p)}>Carry on</button>` : html`<button onClick=${() => { setLife({ off: x.kind }); toast('Back to your plan as it was', { action: 'Undo', run: () => setLife(x, !x.rest) }); }}>End it</button>`}</div>`);
 }
 const KINDS = [['short', 'Short on time today', 'Fits the session into the minutes you have'], ['away', 'I am going away', 'Pause, or train with what is there'], ['sore', 'Something is sore', 'Swaps the exercises that load it most'], ['ill', 'I am ill, or have been', 'Rest without falling behind, then ease back in']];
 export function Life({ kind }) {
@@ -44,6 +46,7 @@ export function Life({ kind }) {
   if (!any.length) return html`<main><${Head} back="train" title="When life gets in the way" /><${Empty} title="You are not following a plan" body="This reworks the plan you are on. Without one there is nothing to fall behind on. For a short session, use What should I train today." action="What should I train today?" run=${() => go('quick')} /></main>`;
   if (F && (p || kind === 'away' || kind === 'ill')) return html`<main><${Head} back="life" title=${K[1]} /><${F} now=${now} p=${p} /></main>`;
   return html`<main><${Head} back="train" title="When life gets in the way" sub="Your plan bends, then goes back to normal" />${any.map(q => html`<${LifeNotes} p=${q} key=${q.id} />`).slice(0, 1)}
+    <div class="menu pad-x">${any.map(q => html`<button onClick=${() => go('timing/' + q.id)}><${Icon} n="pause" /><span>${any.length > 1 ? `Move ${q.name} about` : 'Pause, delay or skip'}<small>${q.kind === 'event' ? 'Or skip a week, start again or change the date' : 'Or skip a week, go back a week or start again'}</small></span></button>`)}</div>
     <div class="menu pad-x">${KINDS.filter(k => p || ['away', 'ill'].includes(k[0])).map(([k, t, s]) => html`<button onClick=${() => go('life/' + k)}><${Icon} n=${{ short: 'timer', away: 'cal', sore: 'user', ill: 'heart' }[k]} /><span>${t}<small>${s}</small></span></button>`)}<button onClick=${() => go('recover')}><${Icon} n="heart" /><span>I am injured, or have had a baby<small>A plan to come back in stages</small></span></button></div></main>`;
 }
 const fin = t => { toast(t); go('train'); };
@@ -69,7 +72,7 @@ function Sore({ now }) {
 const OFF = [[4, '3 to 6 days'], [8, '7 to 9 days'], [15, '10 days to 3 weeks'], [25, 'Longer']];
 function Ill({ now }) {
   const all = lifters(), on = all.flatMap(p => L.liveLife(p, now, 'ill'))[0], gone = on ? daysBetween(on.from, now) : 0, [n, set] = useState(8);
-  const better = d => { all.forEach(p => savePlan(p.kind ? L.without(clone(p), 'ill') : L.back(clone(p), d, progress(p, S.workouts).next, now, best))); fin(d < 3 ? 'Welcome back' : d < 7 ? 'Welcome back. This week is lighter' : 'Welcome back. The next week is an easy one'); };
+  const better = d => { all.forEach(p => savePlan(p.kind === 'event' ? T.resume(clone(p), now, { ease: d > 6 }) : p.kind ? L.without(clone(p), 'ill') : L.back(clone(p), d, progress(p, S.workouts).next, now, best))); fin(d < 3 ? 'Welcome back' : d < 7 ? 'Welcome back. This week is lighter' : 'Welcome back. The next week is an easy one'); };
   if (on) return html`<div class="pad lifep"><h2>Feeling better?</h2><p class="mut">Your plan has been paused since ${fLong(on.from)}. ${gone < 3 ? 'It carries on where you left off.' : gone < 7 ? 'You start with lighter sessions this week.' : 'You start with an easy week, and lower weights if it was long.'}</p><div class="stack"><button class="btn primary xl" onClick=${() => better(gone)}>I’m better, carry on</button><button class="btn ghost" onClick=${() => goBack('train')}>Not yet</button></div><p class="note mt">Wait until you have had a day or two without a temperature, and feel fine doing normal things.</p></div>`;
   return html`<div class="pad lifep"><h3 class="first">Ill now</h3><p class="mut">Everything is paused until you say you are better. Nothing counts as missed.</p><button class="btn primary xl" onClick=${() => { setLife({ kind: 'ill', from: now, to: addDays(now, 365), rest: true }); fin('Paused. Rest up'); }}>Pause my plan</button>
     <h3>Already better</h3><p class="mut">How long were you off?</p><${Pick} label="How long you were off" value=${n} onChange=${set} options=${OFF} /><button class="btn" onClick=${() => better(n)}>Ease me back in</button>

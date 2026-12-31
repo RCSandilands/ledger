@@ -41,6 +41,7 @@
         </activity>
         <activity android:name=".PartPage" android:exported="true" android:taskAffinity="" />
         <activity android:name=".GymPage" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:label="Workout" android:theme="@style/Ledger.Steps" />
+        <activity android:name=".AddPage" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:label="Quick add" android:theme="@style/Ledger.Steps" />
         <activity android:name=".HeatPage" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:label="Sauna and cold" android:theme="@style/Ledger.Steps" />
         <activity android:name=".HeartPage" android:exported="false" android:taskAffinity="" android:label="Heart rate" />
         <activity android:name=".MeasurePage" android:exported="false" android:taskAffinity="" android:label="Measure" />
@@ -49,6 +50,7 @@
             <intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE" /><category android:name="android.intent.category.HEALTH_PERMISSIONS" /></intent-filter>
         </activity-alias>
         <service android:name=".Runner" android:exported="false" android:foregroundServiceType="health|location" />
+        <service android:name=".Walked" android:exported="true" android:permission="com.google.android.wearable.healthservices.permission.PASSIVE_DATA_BINDING" />
         <receiver android:name=".RestOver" android:exported="false" />
         <receiver android:name=".BoutTurn" android:exported="false" />
         <receiver android:name=".Fitted" android:exported="false" />
@@ -123,6 +125,10 @@
         <service android:name=".HeatTile" android:exported="true" android:label="@string/t_heat" android:description="@string/t_heat_what" android:icon="@mipmap/ic_launcher" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/t_heat" />
+        </service>
+        <service android:name=".AddTile" android:exported="true" android:label="@string/t_add" android:description="@string/t_add_what" android:icon="@mipmap/ic_launcher" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/t_add" />
         </service>
         <service android:name=".WaterComp" android:exported="true" android:label="Water" android:icon="@drawable/ic_water" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
@@ -210,6 +216,11 @@
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="21600" />
         </service>
         <service android:name=".HeatComp" android:exported="true" android:label="Sauna" android:icon="@drawable/ic_heat" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,LONG_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />
+        </service>
+        <service android:name=".AddComp" android:exported="true" android:label="Quick add" android:icon="@drawable/ic_add" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
             <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,LONG_TEXT" />
             <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="0" />

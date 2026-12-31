@@ -76,7 +76,7 @@ class PagesTest {
         fun turn(n: Int) { (a as Kit).turn!!.invoke(n); settle() }
         fun close() { o.pause().stop().destroy() }
     }
-    private fun clean() { for (n in listOf("ledger", "rest", "bout", "lift", "stopw", "timers", "go")) c.getSharedPreferences(n, 0).edit().clear().commit(); shadowOf(c).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS, android.Manifest.permission.BODY_SENSORS, android.Manifest.permission.ACTIVITY_RECOGNITION) }
+    private fun clean() { for (n in listOf("ledger", "rest", "bout", "lift", "stopw", "timers", "go", "quick", "walk")) c.getSharedPreferences(n, 0).edit().clear().commit(); shadowOf(c).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS, android.Manifest.permission.BODY_SENSORS, android.Manifest.permission.ACTIVITY_RECOGNITION) }
     private fun sheet(name: String) { val s = pics[0].width; val b = Bitmap.createBitmap((s + 20) * 6 + 20, (s + 20) * ((pics.size + 5) / 6) + 20, Bitmap.Config.ARGB_8888); val v = Canvas(b); v.drawColor(0xFF3A4A5A.toInt()); pics.forEachIndexed { i, p -> v.drawBitmap(p, 20f + i % 6 * (s + 20), 20f + i / 6 * (s + 20), null) }; keep(name, b); println(wrong.distinct().joinToString("\n")); assertTrue(wrong.distinct().joinToString("\n"), wrong.isEmpty()) }
     private fun small(big: Boolean = true) { if (big) RuntimeEnvironment.setFontScale(1.24f) }
 
@@ -93,7 +93,7 @@ class PagesTest {
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun homeSmall() { small(); homes("home-192") }
 
     private fun parts(n: String) {
-        clean(); say(whole()); for (p in listOf("today", "food", "sleep", "body", "week", "habits", "about")) Run(PartPage::class.java, "part" to p).apply { roll(p); close() }; sheet(n)
+        clean(); say(whole()); for (p in listOf("today", "food", "sleep", "body", "week", "steps", "health", "habits", "about")) Run(PartPage::class.java, "part" to p).apply { roll(p); close() }; sheet(n)
     }
     @Test fun parts() = parts("parts-44")
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun partsSmall() { small(); parts("parts-192") }
@@ -112,6 +112,36 @@ class PagesTest {
     }
     @Test fun logging() = logs("logs-44")
     @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun loggingSmall() { small(); logs("logs-192") }
+
+    private fun quick(n: String) {
+        clean(); say(whole()); val meal = app.ledger.fitness.mealAt(java.time.LocalTime.now().hour); val g = Hold.glimpse(c)
+        Run(AddPage::class.java).apply {
+            roll("menu"); press("250 ml water"); see("water in"); assertEquals(1450.0, Hold.glimpse(c).water!!.v, 0.0); press("Take it back"); assertEquals(1200.0, Hold.glimpse(c).water!!.v, 0.0)
+            press("Coffee"); see("coffee in"); assertEquals("caf", own().last().getString("k")); press("Done"); assertTrue(a.isFinishing); close()
+        }
+        Run(AddPage::class.java, "k" to "food").apply {
+            roll("food"); val b = g.bites(meal).first { it.id == "f:g2" || it.id == "f:g5" || it.id == "f:g6" || it.id == "f:g8" }; if (find(v, b.name) == null) press("More foods"); press(b.name); see("food in"); assertEquals(645.0 + b.v[0], Hold.glimpse(c).kcal!!.v, 0.0); turn(1); see("one and a half"); press("Done")
+            assertEquals("the new amount takes the place of the old", 645 + b.v[0] * 1.5, Hold.glimpse(c).kcal!!.v, .01); assertEquals(listOf(1.0, 1.0, 1.5), own().filter { it.getString("k") == "eat" }.map { it.getDouble("x") }); close()
+        }
+        Run(AddPage::class.java, "k" to "food").apply {
+            press("Take it back"); assertEquals(645.0, Hold.glimpse(c).kcal!!.v, .01); press("Calories only"); see("kcal"); turn(5); press("Add"); see("kcal in"); assertEquals(995.0, Hold.glimpse(c).kcal!!.v, .01); press("Take it back"); has("Add food")
+            (a as AddPage).heard("two eggs on toast and a latte with oat milk"); see("said"); assertEquals("two eggs on toast and a latte with oat milk", own().last().getString("t")); close()
+        }
+        Run(AddPage::class.java, "k" to "did").apply {
+            roll("did"); press("Run"); see("set"); turn(2); press("Change: 5.2 km"); see("km"); turn(3); press("Change: Just finished"); turn(4); see("ago"); has("1 h ago"); press("Save this workout"); see("did in"); close()
+        }
+        own().last().let { assertEquals("did", it.getString("k")); assertEquals("running (outdoor)", it.getString("id")); assertEquals(42 * 60, it.getInt("s")); assertEquals(5.5, it.getDouble("d"), 1e-9); assertEquals(3600, it.getInt("ago")) }; assertEquals("Run", Hold.glimpse(c).did[0].name)
+        Run(GymPage::class.java).apply { press("Lower body 1"); press("Log all of it as done"); see("whole"); close() }
+        own().last().getJSONObject("v").let { x -> assertEquals("every planned set", Hold.glimpse(c).gym[0].getJSONArray("items").let { l -> (0 until l.length()).sumOf { l.getJSONObject(it).getJSONArray("s").length() } }, x.getJSONArray("items").let { l -> (0 until l.length()).sumOf { l.getJSONObject(it).getJSONArray("s").length() } }) }; assertFalse(Lift.on(c)); assertTrue(Lift.did(c, g.gym[0]))
+        clean(); Run(AddPage::class.java).apply { see("bare", true); press("Food"); see("no foods", true); close() }; sheet(n)
+    }
+    @Test fun quickly() = quick("quick-44")
+    @Test @Config(qualifiers = "w192dp-h192dp-round-watch-xhdpi") fun quicklySmall() { small(); quick("quick-192") }
+    /** The watch's own count of steps stands in where the phone's is behind, for today alone. */
+    @Test fun walked() {
+        clean(); say(whole()); assertEquals(6000.0, Hold.glimpse(c).steps!!.v, 0.0); Walk.had(c, 7100, LocalDate.now()); assertEquals(7100.0, Hold.glimpse(c).steps!!.v, 0.0); assertEquals(8000.0, Hold.glimpse(c).steps!!.goal, 0.0); Walk.had(c, 6500, LocalDate.now()); assertEquals(7100, Walk.get(c)); assertEquals(7100.0, Hold.glimpse(c).lately("steps")!!.last(), 0.0)
+        Walk.had(c, 15000, LocalDate.now().minusDays(1)); assertEquals("yesterday's come late", 7100, Walk.get(c)); assertEquals(0, Walk.get(c, LocalDate.now().plusDays(1)))
+    }
 
     private fun heats(n: String) {
         clean(); say(whole()); Run(HeatPage::class.java).apply {
@@ -144,7 +174,7 @@ class PagesTest {
 
     /** Every tile and figure leads to a page that is there, and the sauna tile counts each part down in turn. */
     @Test fun ways() {
-        clean(); say(whole()); val g = Hold.glimpse(c); val kinds = listOf("now", "next", "shop", "heat", "water", "caf", "food", "sleep", "body", "week", "meals", "meal", "protein", "budget", "month", "streak", "plan", "weight", "fat", "rest", "today", "ready", "steps", "run")
+        clean(); say(whole()); val g = Hold.glimpse(c); val kinds = listOf("now", "next", "shop", "heat", "water", "caf", "food", "sleep", "body", "week", "meals", "meal", "protein", "budget", "month", "streak", "plan", "weight", "fat", "rest", "today", "ready", "steps", "run", "health", "add")
         for (k in kinds) { val i = way(c, k, g); assertNotNull(k, c.packageManager.getActivityInfo(i.component!!, 0)); assertTrue(k, c.packageManager.getActivityInfo(i.component!!, 0).exported); Robolectric.buildActivity(Class.forName(i.component!!.className).asSubclass(android.app.Activity::class.java), i).setup().also { settle() }.pause().stop().destroy() }
         val dev = DeviceParameters.Builder().setScreenWidthDp(225).setScreenHeightDp(225).setScreenDensity(2f).setFontScale(1f).setScreenShape(DeviceParametersBuilders.SCREEN_SHAPE_ROUND).build(); assertEquals(1, Face(c, g, dev).timeline("heat").timelineEntries.size); Going.start(c, Bout("sauna", System.currentTimeMillis(), 600, 3, 300)); assertEquals(6, Face(c, g, dev).timeline("heat").timelineEntries.size)
     }
