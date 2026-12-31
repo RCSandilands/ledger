@@ -1,5 +1,5 @@
 // Widgets on the phone's home screen, and Ledger on a Galaxy Watch. Both belong to the Android app.
-import { html, useState, useEffect, Icon, Sec, toast, go, useStore, openSheet, closeSheet } from '../ui/kit.js';
+import { html, useState, useEffect, useRef, Icon, Sec, Fold, toast, go, useStore, openSheet, closeSheet } from '../ui/kit.js';
 import { S, ex, exMap, saveProfile, saveEat, setDay, saveWorkout, deleteWorkout } from '../lib/store.js';
 import { native } from '../lib/native.js';
 import { today, addDays, fLong } from '../lib/dates.js';
@@ -12,6 +12,7 @@ import { facing } from '../lib/guide.js';
 import { tick } from './workout.js';
 import { persistActive, setRest, saveBodyweight, dayLog } from '../lib/store.js';
 import { WatchHelp } from './howto.js';
+import { SendWatch, canSend } from './send.js';
 import { MUSCLES } from '../lib/muscles.js';
 import { targetFor } from './daytarget.js';
 import { workoutTitle } from './common.js';
@@ -71,6 +72,10 @@ export const WidgetList = () => !native?.pin ? html`<div class="pad"><p>${/iPhon
   : html`<div class="blk widg">${KINDS.map(([k, t, s, i]) => html`<div><span class="shelf-i"><${Icon} n=${i} s="22" /></span><span class="grow"><b>${t}</b><small>${s}</small></span><button class="btn sm" aria-label=${`Add the ${t} widget`} onClick=${() => pin(k, t)}>Add</button></div>`)}</div>`;
 /** Ledger on a Galaxy Watch: whether it is there, and how to put it there. */
 export function WatchApp() {
-  const [w, set] = useState(null); useEffect(() => { if (!native?.watch) return; let on = true; native.watch().then(x => on && set(x), () => on && set({ node: false })); return () => { on = false; }; }, []); if (!native?.watch) return html`<${WatchHelp} />`;
-  return html`<${Sec} title="On your Galaxy Watch"><div class="pad-x"><p>${!w ? 'Looking for your watch.' : w.app ? `Ledger is on ${w.name || 'your watch'}. Hold the watch face to add a tile or a complication.` : w.node ? `${w.name || 'Your watch'} is connected, but Ledger is not on it yet.` : 'No watch found. Check that it is connected in the Galaxy Wearable app.'}</p>${w && !w.app && html`<p class="mut">The steps to put it there are below.</p>`}</div></${Sec}><${WatchHelp} />`;
+  const [w, set] = useState(null), [sent, setSent] = useState(false), live = useRef(true), look = () => native.watch().then(x => live.current && set(x), () => live.current && set({ node: false }));
+  useEffect(() => { if (native?.watch) look(); return () => { live.current = false; }; }, []); if (!native?.watch) return html`<${WatchHelp} />`;
+  // It takes the phone a little while to hear from a watch app that has only just arrived.
+  const can = canSend(), send = can && html`<${SendWatch} key="send" done=${() => { setSent(true); setTimeout(look, 8000); }} />`;
+  return html`${!sent && html`<${Sec} title="On your Galaxy Watch"><div class="pad-x"><p>${!w ? 'Looking for your watch.' : w.app ? `Ledger is on ${w.name || 'your watch'}. Hold the watch face to add a tile or a complication.` : w.node ? `${w.name || 'Your watch'} is connected, but Ledger is not on it yet.` : 'No watch found. Check that it is connected in the Galaxy Wearable app.'}</p>${w && !w.app && html`<p class="mut">The steps to put it there are below.</p>`}</div></${Sec}>`}
+    ${w?.app && !sent && can ? html`<${Fold} title="Update the watch app" sub="Sends the one that goes with this Ledger">${send}</${Fold}>` : send}<${WatchHelp} own=${can} />`;
 }

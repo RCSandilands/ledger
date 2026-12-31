@@ -736,3 +736,7 @@ button.award { width: 100%; text-align: left; } .runt { font-size: calc(19px * v
 :root[data-text=largest] :is(.jars, .chips.flush, .field) button { max-width: 100%; white-space: normal; }
 .touring .wkbar { bottom: var(--dockh, 290px); } .touring .restbar { bottom: calc(var(--dockh, 290px) + 62px); } .touring .barred { padding-bottom: 480px; }
 :root[data-text=largest] .feat .dish { transform: translateX(26%); }
+.sendw h3 { margin: 4px 0 8px; } .sendw .method li { margin-bottom: 8px; } .sendw .stack { margin-top: 18px; } .sendw .field { margin-top: 14px; }
+.finds { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; color: var(--mut); } .finds.on { color: var(--ink); font-weight: 600; } .finds .ic { flex: none; } .finds.on .ic { color: #199E70; }
+.codein { font-size: calc(28px * var(--fs)); font-weight: 700; letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+.sendbar { height: 12px; border-radius: 6px; background: var(--s2); overflow: hidden; margin: 16px 0 8px; } .sendbar i { display: block; height: 100%; background: var(--hot); border-radius: 6px; transition: width .4s; }

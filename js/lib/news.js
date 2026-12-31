@@ -1,6 +1,10 @@
 // The version shown in Settings, and what changed. Keep it in step with versionName in android/app/build.gradle.kts.
-export const VERSION = '3.18';
+export const VERSION = '3.19';
 export const NEWS = [
+  ['3.19', [
+    'Send Ledger to a Galaxy Watch straight from your phone, with no computer and no other app. Type the six numbers the watch shows, and Ledger does the rest. It is in Settings, under Widgets and watch.',
+    'The watch app now comes inside the Android app, so there is no second file to download and later updates are one tap.',
+  ]],
   ['3.18', [
     'A proper help guide. Short, step-by-step answers with a button that takes you there. Open it from Settings, or type a question into search.',
     'Search understands more of what you type, such as “log a workout”, “5k time” or “scan barcode”.',

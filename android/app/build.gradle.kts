@@ -19,8 +19,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Always above the watch app's number. The two share a name, so the higher one wins if both files are opened on a phone.
-        versionCode = 2041
-        versionName = "3.18"
+        versionCode = 2042
+        versionName = "3.19"
         ndk { abiFilters += if (project.hasProperty("emu")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }
     if (key.isNotEmpty()) signingConfigs.create("release") {
@@ -50,7 +50,23 @@ val copyPages = tasks.register<CopyPages>("copyPages") {
     from.set(root)
     pages.from(root.file("index.html"), root.dir("css"), root.dir("js"), root.dir("fonts"), root.dir("icons"), root.dir("data"))
 }
-androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(copyPages, CopyPages::out) }
+/** The watch app travels inside the released phone app, so it can be sent to a watch from there and the two always match. */
+abstract class PackWatch : DefaultTask() {
+    @get:InputDirectory abstract val built: DirectoryProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+    @TaskAction fun run() {
+        val to = out.get().asFile.resolve("watch"); to.deleteRecursively(); to.mkdirs()
+        // An unsigned one could not be installed, so it is left out, and Ledger then does not offer to send it.
+        built.get().asFile.listFiles().orEmpty().filter { it.name.endsWith(".apk") && "unsigned" !in it.name }.singleOrNull()?.copyTo(to.resolve("Ledger-Watch.apk"))
+    }
+}
+val packWatch = tasks.register<PackWatch>("packWatch") { dependsOn(":wear:assembleRelease"); built.set(rootProject.layout.projectDirectory.dir("wear/build/outputs/apk/release")) }
+androidComponents.onVariants {
+    it.sources.assets?.addGeneratedSourceDirectory(copyPages, CopyPages::out)
+    if (it.buildType == "release") it.sources.assets?.addGeneratedSourceDirectory(packWatch, PackWatch::out)
+}
+// The tests run on a computer, which has its own build of this library.
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach { exclude(group = "org.conscrypt", module = "conscrypt-android") }
 
 dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
@@ -58,8 +74,11 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    // For the safe line to a watch. Android keeps the part of its own copy that this needs out of reach.
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
     if (!samsung.isEmpty) { implementation(samsung); implementation("com.google.code.gson:gson:2.13.2") }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core:1.7.0")
+    testImplementation("org.conscrypt:conscrypt-openjdk-uber:2.5.2")
 }

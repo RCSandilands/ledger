@@ -229,9 +229,10 @@ export const HELP = [
     'Turn on *Big countdown when your phone is locked* for a full-screen rest timer.',
     '*Today on your lock screen* shows the figures you choose all day.',
     'If nothing appears, *Can’t see it on your lock screen?* has the settings Samsung phones need.'], [['settings/lock', 'Lock screen']]],
-  ['watchapp', 'Watch, phone and other apps', 'watch', 'Put Ledger on a Galaxy Watch', 'wear os install adb tile complication wrist sensors ecg developer', [
-    'The watch app is a separate file that goes on the watch, not the phone. It needs a Galaxy Watch 4 or later.',
-    '*Widgets and watch* has every step, with a computer or with only your phone.',
+  ['watchapp', 'Watch, phone and other apps', 'watch', 'Put Ledger on a Galaxy Watch', 'wear os install send update pair code wifi adb tile complication wrist sensors ecg developer', [
+    'You need the Android app and a Galaxy Watch 4 or later. Put the watch on its charger, on the same wifi as your phone.',
+    'Open the watch page below and follow *Send Ledger to your watch*. It gets the watch ready, asks for the six numbers it shows, then sends the app across.',
+    'When Ledger is updated, use *Update the watch app* on the same page.',
     'Once it is on, it can record runs with live stats, show your sets, and send readings back.'], [['settings/widgets/watch', 'See the steps']]],
   ['reminders', 'Watch, phone and other apps', 'bell', 'Turn on reminders', 'notification alert water training weigh nudge', [
     'In the Android app, open *Settings*, then *Reminders*.',

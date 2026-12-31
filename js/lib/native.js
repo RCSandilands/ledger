@@ -51,6 +51,8 @@ export const native = N && !demo ? {
   sam: N.samState && N.samState() !== 'none' ? { state: () => N.samState(), ask: () => call('samAsk').then(JSON.parse), read: from => call('samRead', String(from)).then(JSON.parse), span: N.samSpan ? (a, b) => call('samSpan', String(a), String(b)).then(JSON.parse) : null } : null,
   /** Widgets and the watch. */
   pending: N.pending ? () => N.pending() : null, pin: N.pinWidget ? k => !!N.pinWidget(k) : null, watch: N.watch ? () => call('watch').then(JSON.parse) : null,
+  /** Putting the watch app on the watch: listening for it, pairing with its code, and sending. pair and go answer {ok, why}. */
+  send: N.sendState ? { state: () => JSON.parse(N.sendState()), look: on => N.sendLook(on), seen: () => JSON.parse(N.sendSeen()), pair: (host, port, code) => call('sendPair', host, port, code).then(JSON.parse), go: (host, port) => call('sendGo', host, port).then(JSON.parse) } : null,
   /** What the watch recorded and sent over, until each is taken. */
   runs: N.watchRuns ? () => call('watchRuns').then(JSON.parse) : null, ran: id => N.ranTaken?.(id),
   /** The open workout, for the lock screen: what is next and when the rest ends. null takes it away. */

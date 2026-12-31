@@ -281,7 +281,8 @@ class MainActivity : ComponentActivity() {
     /** The lock screen is left to go dark by itself, however long the workout is. */
     private fun stay() { if (awake && face == null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 
-    override fun onDestroy() { if (Widgets.heard === hear) Widgets.heard = null; if (wearing) strap.stop(); voice?.shutdown(); if (!gone) web.destroy(); super.onDestroy() }
+    @Volatile private var finder: Finder? = null
+    override fun onDestroy() { finder?.stop(); finder = null; if (Widgets.heard === hear) Widgets.heard = null; if (wearing) strap.stop(); voice?.shutdown(); if (!gone) web.destroy(); super.onDestroy() }
 
     private fun withCamera(then: (Boolean) -> Unit) {
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) return then(true)
@@ -395,6 +396,12 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun watchRuns(id: String) { answer(id, "The recording from your watch could not be opened.") { Runs.waiting(applicationContext) } }
         @JavascriptInterface fun ranTaken(id: String) = Runs.taken(applicationContext, id)
         @JavascriptInterface fun watch(id: String) { answer(id, "Ledger could not check for a watch.") { Watch.state(applicationContext).toString() } }
+        /** Putting Ledger on the watch. Each answers {ok:false, why} in place of failing. */
+        @JavascriptInterface fun sendState(): String = Send.state(applicationContext).toString()
+        @JavascriptInterface fun sendLook(on: Boolean) = runOnUiThread { if (gone) return@runOnUiThread; if (on && finder == null) finder = Finder(applicationContext).start() else if (!on) { finder?.stop(); finder = null } }
+        @JavascriptInterface fun sendSeen(): String = Send.seen(finder).toString()
+        @JavascriptInterface fun sendPair(id: String, host: String, port: Int, code: String) { answer(id, "The watch did not answer.") { Send.pair(applicationContext, host, port, code).toString() } }
+        @JavascriptInterface fun sendGo(id: String, host: String, port: Int) { answer(id, "The watch did not answer.") { Send.go(applicationContext, host, port).toString() } }
         /** Asks the home screen to add a widget. False if it does not take them this way. */
         @JavascriptInterface fun pinWidget(kind: String): Boolean = runCatching { Widgets.pin(applicationContext, kind) }.getOrDefault(false)
         /** The workout that is open, or nothing. It shows outside Ledger whenever the pages are out of sight. */
