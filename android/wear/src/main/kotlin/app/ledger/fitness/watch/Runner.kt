@@ -48,6 +48,7 @@ import androidx.health.services.client.data.WarmUpConfig
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import app.ledger.fitness.Post
+import app.ledger.fitness.Taps
 import app.ledger.fitness.objects
 import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.PutDataMapRequest
@@ -73,10 +74,12 @@ object Kept {
     /** Puts a finished recording in the list. The last 30 stay, and one the phone has not taken is never dropped. */
     fun keep(c: Context, t: Tally, id: String, lines: List<String>, plan: JSONObject?) {
         whole(c, id).writeText(Tally.pack(t, id, lines, plan).toString())
-        val x = JSONObject().put("id", id).put("kind", t.sort.id).put("start", t.start).put("secs", t.secs().roundToInt()).put("m", t.dist.roundToInt()).put("sent", false)
+        val x = JSONObject().put("id", id).put("kind", t.sort.id).put("start", t.start).put("secs", t.secs().roundToInt()).put("m", t.dist.roundToInt()).put("sent", false).apply { list(c).firstOrNull { it.optString("id") == id }?.optInt("felt")?.takeIf { it > 0 }?.let { put("felt", it) } }
         val l = (list(c).filter { it.optString("id") != id } + x).sortedByDescending { it.optLong("start") }; val out = l.drop(30).filter { it.optBoolean("sent") }.map { it.optString("id") }.toSet()
         save(c, l.filter { it.optString("id") !in out }); out.forEach { lines(c, it).delete(); whole(c, it).delete() }
     }
+    /** How hard it was, kept beside it here and sent to the phone by itself, as the recording may already be there. */
+    fun felt(c: Context, id: String, v: Int) { val l = list(c); val x = l.firstOrNull { it.optString("id") == id }; if (x != null) { x.put("felt", v); save(c, l) }; Hold.tap(c, Taps.felt(id, v, date = Instant.ofEpochMilli(x?.optLong("start") ?: id.drop(1).toLongOrNull() ?: System.currentTimeMillis()).atZone(java.time.ZoneId.systemDefault()).toLocalDate())) }
     fun drop(c: Context, id: String) { save(c, list(c).filter { it.optString("id") != id }); lines(c, id).delete(); whole(c, id).delete(); runCatching { Wearable.getDataClient(c).deleteDataItems(android.net.Uri.parse("wear://*${Post.RUN}/$id")) } }
     /** Leaves it where the phone will find it, however long that takes. Doing it twice changes nothing. */
     fun send(c: Context, id: String) {
@@ -117,6 +120,8 @@ object Go {
     fun autoPause(c: Context) = p(c).getBoolean("autop", true)
     fun autoPause(c: Context, on: Boolean) = p(c).edit().putBoolean("autop", on).apply()
     fun voice(c: Context) = p(c).getBoolean("voice", false)
+    fun guide(c: Context) = p(c).getBoolean("guide", true)
+    fun guide(c: Context, on: Boolean) = p(c).edit().putBoolean("guide", on).apply()
     fun voice(c: Context, on: Boolean) = p(c).edit().putBoolean("voice", on).apply()
     /** The recording that was under way when Ledger was last alive, if there is one. */
     fun open(c: Context) = p(c).getString("open", "").orEmpty()
@@ -215,8 +220,8 @@ class Runner : Service() {
         val want = listOf<DataType<*, *>>(DataType.HEART_RATE_BPM, DataType.LOCATION, DataType.DISTANCE_TOTAL, DataType.STEPS_TOTAL, DataType.STEPS_PER_MINUTE, DataType.CALORIES_TOTAL, DataType.ABSOLUTE_ELEVATION, DataType.ELEVATION_GAIN_TOTAL, DataType.ELEVATION_LOSS_TOTAL, DataType.FLOORS_TOTAL, DataType.VO2_MAX, DataType.GROUND_CONTACT_TIME, DataType.VERTICAL_OSCILLATION, DataType.VERTICAL_RATIO, DataType.STRIDE_LENGTH)
             .filter { it in x.supportedDataTypes && (it !in HEARTS || Go.heart(this)) && (it != DataType.LOCATION || Go.sort.out && Go.place(this)) && (it in HEARTS || it == DataType.LOCATION || Go.moves(this)) }.toSet()
         val g = Hold.glimpse(this); val now = System.currentTimeMillis(); val id = "w$now"; val segs = Seg.list(Go.plan?.optJSONArray("segs")); Go.id = id
-        val head = JSONObject().put("kind", Go.sort.id).put("top", g.top).apply { Go.aim?.let { put("aim", JSONObject().put("k", it.k).put("v", it.v)) }; Go.plan?.let { put("plan", it) } }
-        Kept.lines(this, id).writeText("$head\n"); Go.tally = Tally(Go.sort, g.top, Go.aim, segs); ending = false; last.clear(); out = Kept.lines(this, id).bufferedWriter(append = true)
+        val head = JSONObject().put("kind", Go.sort.id).put("top", g.top).apply { Go.aim?.let { put("aim", JSONObject().put("k", it.k).put("v", it.v).put("to", it.to)) }; Go.plan?.let { put("plan", it) } }
+        Kept.lines(this, id).writeText("$head\n"); Go.tally = Tally(Go.sort, g.top, Go.aim, segs).apply { guide = Go.guide(this@Runner) }; ending = false; last.clear(); out = Kept.lines(this, id).bufferedWriter(append = true)
         Go.open(this, id); keepAwake(); put("s"); state("on"); buzz(longArrayOf(0, 120, 80, 250)); segs.firstOrNull()?.let { say("${it.name}.") }
         client.startExerciseAsync(ExerciseConfig(type(), want, Go.autoPause(this) && x.supportsAutoPauseAndResume, Go.sort.out && Go.place(this), batchingModeOverrides = quick)).done({ e -> drop(); bad(if (e is SecurityException) "Ledger is not allowed to use the sensors. Allow it in the watch’s settings, under Apps, Ledger, Permissions." else "Your watch would not start. Close any other workout on it and try again.") }) { runCatching { sweat?.start() } }
         main.removeCallbacks(beat); main.post(beat)
@@ -228,8 +233,8 @@ class Runner : Service() {
     private fun again(id: String) {
         if (Go.tally != null && Go.id == id) return Go.tell(); val f = Kept.lines(this, id); val l = runCatching { f.readLines() }.getOrDefault(emptyList()); val h = runCatching { JSONObject(l.first()) }.getOrNull()
         if (h == null || l.size < 2) { Go.open(this, ""); return if (Go.is_ == "") ready() else Go.tell() }
-        Go.id = id; Go.sort = Sort.of(h.optString("kind")); Go.plan = h.optJSONObject("plan"); Go.aim = h.optJSONObject("aim")?.let { Aim(it.optString("k"), it.optDouble("v")) }
-        Go.tally = Tally.of(Go.sort, h.optInt("top"), Go.aim, Seg.list(Go.plan?.optJSONArray("segs")), l.drop(1)); out = f.bufferedWriter(append = true); keepAwake()
+        Go.id = id; Go.sort = Sort.of(h.optString("kind")); Go.plan = h.optJSONObject("plan"); Go.aim = h.optJSONObject("aim")?.let { Aim(it.optString("k"), it.optDouble("v"), it.optDouble("to", it.optDouble("v"))) }
+        Go.tally = Tally.of(Go.sort, h.optInt("top"), Go.aim, Seg.list(Go.plan?.optJSONArray("segs")), l.drop(1)).apply { guide = Go.guide(this@Runner) }; out = f.bufferedWriter(append = true); keepAwake()
         client.getCurrentExerciseInfoAsync().then({ finish() }) { x -> if (x.exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) { client.setUpdateCallback(back); state(if (Go.tally?.paused == true) "off" else "on"); main.post(beat) } else finish() }
     }
     /** One reading in: kept first, then counted. */
@@ -238,7 +243,7 @@ class Runner : Service() {
     }
     /** The slower figures do not need keeping every second. */
     private fun some(k: String, v: String, t: Long, every: Long = 3000) { if (t - (last[k] ?: 0) >= every) { last[k] = t; put(k, v, t) } }
-    private fun cue(c: Cue) { buzz(when (c.k) { "km" -> longArrayOf(0, 250, 120, 250); "part" -> longArrayOf(0, 400, 120, 400); "done" -> longArrayOf(0, 200, 100, 200, 100, 600); "slow" -> longArrayOf(0, 120, 80, 120, 80, 120); else -> longArrayOf(0, 300) }); Go.said = c; Go.saidAt = System.currentTimeMillis(); say(c.say) }
+    private fun cue(c: Cue) { buzz(when (c.k) { "km" -> longArrayOf(0, 250, 120, 250); "part" -> longArrayOf(0, 400, 120, 400); "done" -> longArrayOf(0, 200, 100, 200, 100, 600); "slow" -> longArrayOf(0, 120, 80, 120, 80, 120); "right" -> longArrayOf(0, 80); "quick" -> longArrayOf(0, 700); else -> longArrayOf(0, 300) }); Go.said = c; Go.saidAt = System.currentTimeMillis(); say(c.say) }
     private fun buzz(l: LongArray) { val v = getSystemService(Vibrator::class.java); val e = VibrationEffect.createWaveform(l, -1); if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)) else @Suppress("DEPRECATION") v.vibrate(e, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()) }
     private fun say(t: String) { if (Go.voice(this)) talk?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "go") }
     private val beat = object : Runnable { override fun run() { val t = Go.tally ?: return; if (t.end > 0) return; val now = System.currentTimeMillis(); t.tick(now).forEach(::cue); if (now - flushed > 5000) { flushed = now; runCatching { out?.flush() } }; if (now - noted > 20_000) renote(); Go.tell(); main.postDelayed(this, 1000) } }

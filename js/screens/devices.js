@@ -3,23 +3,23 @@ import { html, useState, useEffect, useStore, Icon, Head, Sec, Seg, Toggle, Fold
 import { S, saveProfile, applyWatch } from '../lib/store.js';
 import { today, fFull, ago, iso } from '../lib/dates.js';
 import { readFiles, coverage, plan, without, PARTS } from '../lib/watch.js';
-import { GIVES } from '../lib/health.js';
 import { thousands } from '../lib/stats.js';
 import { native } from '../lib/native.js';
-import { want, pull, push, pulses, forget, sam, everything, garAll, garPull, garMissed } from './sync.js';
+import { want, pull, push, pulses, sam, everything, garAll, garPull, garMissed } from './sync.js';
 import { WHY as GARWHY } from '../lib/garmin.js';
 import { inbox, ACCEPT } from './bring.js';
+import { GiveCard, canGive } from './give.js';
 const BRANDS = [['samsung', 'Samsung'], ['garmin', 'Garmin'], ['google', 'Google'], ['apple', 'Apple'], ['oura', 'Oura'], ['strava', 'Strava'], ['polar', 'Polar']], IPHONE = /iPhone|iPad/.test(navigator.userAgent);
 /** live: how to switch on the link inside the maker's own app. file: how to save the older history. */
 const HOW = {
   samsung: { app: 'Samsung Health', for: 'Galaxy Watch, Galaxy Ring and Galaxy Fit, or just the phone.',
     live: ['Open Samsung Health and go to Settings, then Health Connect.', 'Go to App permissions, then Samsung Health, and allow everything.', 'Pull down on the Samsung Health home screen so your watch sends its latest.'],
-    know: 'It works both ways: Samsung Health can also read what you share from Ledger below. Samsung decides which kinds it shows. It keeps some back, such as skeletal muscle and skin temperature. Those have a section of their own on this page, or for a body scan you can share a screenshot of it to Ledger.',
+    know: 'It works both ways: Samsung Health can also read what you send from Ledger, under Send to Samsung Health below. Samsung decides which kinds it shows. It keeps some back, such as skeletal muscle and skin temperature. Those have a section of their own on this page, or for a body scan you can share a screenshot of it to Ledger.',
     file: ['Open Samsung Health and pull down on the home screen, so your watch sends its latest.', 'Tap the three dots at the top right, then Settings.', 'Scroll down to Download personal data and tap Download. It saves a folder to your phone, usually in Download, then Samsung Health.', 'Come back here, tap Choose files, open that folder, and select all the files. A zip of the folder works too.'],
     folder: 'Come back here and tap Choose folder. If it opens on Samsung Health, tap Use this folder, then Allow. If not, open Download, then Samsung Health first. Ledger finds the newest download by itself.' },
   garmin: { app: 'Garmin Connect', for: 'Any Garmin watch that syncs to Garmin Connect.',
     live: ['Open Garmin Connect and tap More, then Settings.', 'Open Connected Apps, then Health Connect.', 'Allow everything on the list, then sync your watch.'],
-    know: 'It only goes one way: Garmin sends, and does not read what you share from Ledger. Heart rate variability, Body Battery, stress and routes stay in Garmin’s app this way.',
+    know: 'It only goes one way: Garmin sends, and does not read what Ledger sends. Heart rate variability, Body Battery, stress and routes stay in Garmin’s app this way.',
     web: IPHONE ? 'Your iPhone can already gather most of this. In Garmin Connect, go to More, Settings, Connected Apps, then Apple Health, and allow everything. After that, choose Apple above and bring in that one file. A web page is not allowed to link to Garmin by itself, so there is no live link on iPhone.' : 'The Ledger app for Android can link to Garmin directly and keep itself up to date. A web page is not allowed to, so here it comes in as a file.',
     file: ['On a computer or phone browser, sign in at garmin.com and open Account, then Data Management.', 'Choose Export Your Data, then Request Data Export.', 'Garmin emails you a link, which can take from an hour to a few days. Download the zip.', 'Come back here, tap Choose files, and pick that zip. There is no need to open it.'] },
   google: { app: 'Google Health', for: 'Fitbit and Pixel Watch. Google Health is the new name for the Fitbit app.',
@@ -138,14 +138,6 @@ function GarminLink({ setR, setBad, setSay }) {
     <${Toggle} label="Update when Ledger opens" sub="At most every half an hour" on=${w.garAuto !== false} onChange=${v => saveProfile({ watch: { ...S.profile.watch, garAuto: v } })} />
     <div class="menu"><button onClick=${all}><${Icon} n="history" /><span>Read every year<small>You choose what to add before anything is saved</small></span></button><button onClick=${off}><${Icon} n="x" /><span>Unlink Garmin</span></button></div></${Sec}>`;
 }
-/** The other direction: each kind has its own switch and its own permission. */
-function Share({ setBad }) {
-  const on = S.profile.give || {}, any = Object.values(on).some(Boolean), used = S.profile.gave, [key, setKey] = useState(0);
-  const flip = async (k, v) => { setBad(''); if (!v) return saveProfile({ give: { ...on, [k]: false } }); try { if (!await native.askGive(k)) { setKey(key + 1); return toast('Health Connect did not give permission. You can allow it there, under App permissions, Ledger.', { ms: 6000 }); } saveProfile({ give: { ...S.profile.give, [k]: true }, gave: true }); const r = await push(); toast(r?.done.length ? `${thousands(r.done.length)} ${r.done.length === 1 ? 'entry' : 'entries'} shared` : 'On. New entries are shared as you log them.'); } catch (e) { setKey(key + 1); setBad(e.message); } };
-  const back = () => confirmSheet({ title: 'Take back what Ledger shared?', body: 'Every workout, weight, drink and meal that Ledger added to Health Connect is removed from it, and sharing is switched off. Your log in Ledger stays as it is. Other apps may keep a copy they already made.', yes: 'Take it back', danger: true, run: async () => { try { await native.takeBack(); forget(); saveProfile({ give: null, gave: null }); toast('Taken back'); } catch (e) { setBad(e.message); } } });
-  return html`<${Sec} title="Share from Ledger" note="Adds what you log here to Health Connect, so Samsung Health, Google Health and others can show it.">${GIVES.map(([k, name, sub]) => html`<${Toggle} key=${k + key} label=${name} sub=${sub} on=${!!on[k]} onChange=${v => flip(k, v)} />`)}
-    <p class="note pad-x">${any ? 'The last 30 days are shared, and changes follow when you edit or delete. Nothing that came from your watch is sent back, and a workout your watch also recorded is left to the watch.' : 'All off to start with. Apps you allow to read Health Connect can then see what is shared.'}</p>${used && html`<div class="pad"><button class="btn ghost" onClick=${back}>Take back what was shared</button></div>`}</${Sec}>`;
-}
 export function Devices() {
   useStore(); const [k, setK] = useState(S.profile.watch?.brand || (IPHONE ? 'apple' : 'samsung')), [r, setR] = useState(() => inbox.take()), [say, setSay] = useState(''), [bad, setBad] = useState(''), H = HOW[k], last = S.profile.watch, has = Object.values(S.days).some(d => d.from) || S.workouts.some(w => String(w.id).startsWith('wt-')) || S.bodyweight.some(b => b.src) || S.workouts.some(w => w.track) || Object.values(S.diary).some(d => d.items.some(i => i.from)), ready = native?.health() === 'ready', here = native?.open;
   const pick = async () => { const f = await pickFiles(ACCEPT); if (!f.length) return; setBad(''); setSay('Opening your files'); try { setR(await readFiles(f, setSay)); } catch (e) { setBad(e.message || 'Those files could not be read.'); } setSay(''); };
@@ -165,7 +157,7 @@ export function Devices() {
     <${Sec} title=${native ? 'Set up your app or watch' : 'Bring your data in'}><div class="pad-x"><div class="chips flush" role="group" aria-label="Which app">${BRANDS.map(([v, t]) => html`<button key=${v} aria-pressed=${v === k} onClick=${() => brand(v)}>${t}</button>`)}</div><p class="note flush mt">${html`<b>${H.app}.</b> ${H.for}`}</p></div>
       ${H.web && !native ? html`<div class="pad-x"><p class="note flush mt">${H.web}</p></div>` : ''}${native?.garmin && k === 'garmin' ? html`<${Fold} title="Through Health Connect instead" sub="No key needed, but it brings less"><${Steps} l=${H.live} /><p class="note flush">${H.know}</p>${!linked && ready !== false && html`<button class="btn" onClick=${async () => { try { if (await native.ask()) { saveProfile({ watch: { ...S.profile.watch, auto: true } }); const x = await everything(setSay); setSay(''); if (x.from) setR(x); else toast('Connected. There is nothing in Health Connect yet.'); } } catch (e) { setSay(''); setBad(e.message); } }}>Connect Health Connect</button>`}</${Fold}><${Fold} title="From a file" sub="Everything Garmin has, but only up to the day you ask"><div class="flushm">${files}</div></${Fold}>` : native && H.live ? html`<div class="pad-x"><${Steps} l=${H.live} /><p class="note flush">${H.know}</p></div>${here && html`<div class="pad"><button class="btn" onClick=${open}>${`Open ${H.app}`}</button></div>`}<details class="older"><summary>Bring in older history from a file</summary>${files}</details>` : html`${H.know && !H.live && !H.web && html`<div class="pad-x"><p class="note flush">${H.know}</p></div>`}${files}`}</${Sec}>
     ${native?.sam && k === 'samsung' && html`<${Straight} setR=${setR} setSay=${setSay} />`}
-    ${ready && native.askGive && html`<${Share} setBad=${setBad} />`}
+    ${ready && canGive() && html`<div class="mt"><${GiveCard} /></div>`}
     ${!native && html`<${Sec} title="Can it update by itself?"><p class="pad-x mut">In the Ledger app for Android, yes. It links straight to Garmin Connect, and to Samsung Health, Google Health, Oura, Strava and Polar Flow through Health Connect, updates each time you open it, and can share your workouts and meals back. A web page is not allowed to, on Android or iPhone, so here it is a file every so often.</p></${Sec}>`}
     ${has && html`<div class="pad"><button class="btn ghost" onClick=${remove}>Remove watch data</button></div>`}`}</main>`;
 }

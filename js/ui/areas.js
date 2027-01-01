@@ -2,7 +2,7 @@
 import { html, useRef, useLayoutEffect, Icon, openSheet, closeSheet, go } from './kit.js';
 import { MENU, menuOf } from '../lib/menu.js';
 import { S } from '../lib/store.js';
-export const FOOD = [['food', 'Diary'], ['eat', 'Plan'], ['recipes', 'Recipes'], ['shopping', 'Shopping'], ['budget', 'Budget'], ['trends', 'Trends']], TRAIN = [['train', 'Next up'], ['programmes', 'Programmes'], ['classes', 'Classes'], ['exercises', 'Exercises'], ['history', 'History']], WELL = [['wellbeing', 'Overview'], ['sleep', 'Sleep'], ['active', 'Activity'], ['heat', 'Sauna'], ['body', 'Body'], ['ready', 'Recovery']];
+export const FOOD = [['food', 'Diary'], ['eat', 'Plan'], ['recipes', 'Recipes'], ['shopping', 'Shopping'], ['budget', 'Budget'], ['trends', 'Trends']], TRAIN = [['train', 'Next up'], ['programmes', 'Programmes'], ['classes', 'Classes'], ['exercises', 'Exercises'], ['history', 'History']], WELL = [['wellbeing', 'Overview'], ['health', 'Health'], ['sleep', 'Sleep'], ['active', 'Activity'], ['heat', 'Sauna'], ['body', 'Body'], ['ready', 'Recovery']];
 /** Pages with a short name of their own in the strip while they are open. */
 const EXTRA = { clock: 'Day clock', review: 'Week', years: 'Years', calm: 'Breathe', good: 'Good days' };
 /** Every section of one area, in named groups. */

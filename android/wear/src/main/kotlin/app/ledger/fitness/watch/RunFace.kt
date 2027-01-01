@@ -46,7 +46,7 @@ class RunFace(c: Context) : View(c) {
     fun pages(t: Tally): List<String> = listOfNotNull("main", if (t.segs.isNotEmpty()) "plan" else null, if (t.sort.far) "pace" else null, "heart", if (t.sort.far) "km" else null, if (t.sort.out) "route" else null, "more")
     /** What a page says, for someone who has it read out. */
     fun said(t: Tally, now: Long): String = when (page) {
-        "pace" -> "${if (t.sort.wheels) "Speed" else "Pace"} ${pace(t.speed(now), t.sort.wheels)}, average ${pace(t.mean, t.sort.wheels)}"
+        "pace" -> "${if (t.sort.wheels) "Speed" else "Pace"} ${pace(t.speed(now), t.sort.wheels)}, average ${pace(t.mean, t.sort.wheels)}" + (t.target?.let { ", aim for ${it.text}" } ?: "") + (t.side(now)?.let { ", ${SIDE[it]!!.second}" } ?: "")
         "heart" -> "Heart rate ${t.beat(now)}, average ${t.hrAvg}, highest ${t.hrTop}"
         "km" -> t.splits.mapIndexed { i, s -> "Kilometre ${i + 1}, ${clock(s.secs)}" }.takeLast(5).joinToString(". ").ifEmpty { "No kilometres yet" }
         "more" -> "Climbed ${t.up.roundToInt()} metres, ${t.kcal.roundToInt()} kilocalories, ${t.steps} steps"
@@ -64,7 +64,7 @@ class RunFace(c: Context) : View(c) {
     private fun word(c: Canvas, now: Long) {
         val s = Go.said ?: return; if (now - Go.saidAt > 6000) return; c.drawColor(Color.BLACK); c.arc(0f, 360f, accent, 6f)
         val t = t!!; if (s.k == "km" && t.splits.isNotEmpty()) { c.say("Kilometre ${t.splits.size}", 113f, 80f, 19f, MUT); c.say(clock(t.splits.last().secs), 113f, 128f, 50f, INK, true); c.say(if (t.splits.size > 1 && t.splits.last().secs <= t.splits.minOf { it.secs }) "Your fastest so far" else if (t.splits.last().hr > 0) "${t.splits.last().hr} bpm on average" else "", 113f, 156f, 16f, accent) }
-        else { val words = s.say.removeSuffix(".").split(' '); val rows = mutableListOf(""); words.forEach { if ((rows.last() + " " + it).length > 19 && rows.last().isNotEmpty()) rows += it else rows[rows.size - 1] = (rows.last() + " " + it).trim() }; rows.forEachIndexed { i, r -> c.say(r, 113f, 119f + (i - (rows.size - 1) / 2f) * 25f, 20f, INK, i == 0, 190f) } }
+        else { val words = s.see.removeSuffix(".").split(' '); val rows = mutableListOf(""); words.forEach { if ((rows.last() + " " + it).length > 19 && rows.last().isNotEmpty()) rows += it else rows[rows.size - 1] = (rows.last() + " " + it).trim() }; rows.forEachIndexed { i, r -> c.say(r, 113f, 119f + (i - (rows.size - 1) / 2f) * 25f, 20f, INK, i == 0, 190f) } }
     }
     /** Five parts round the top, one for each heart rate zone, with where the heart is now. */
     private fun gauge(c: Canvas, t: Tally, now: Long) {
@@ -72,14 +72,23 @@ class RunFace(c: Context) : View(c) {
         for (i in 0..4) c.arc(143f + i * 52f, 46f, if (i == z) ZONE[i] else Color.argb(if (z < 0) 90 else 105, Color.red(ZONE[i]), Color.green(ZONE[i]), Color.blue(ZONE[i])), if (i == z) 11f else 6f, if (i == z) 105f else 107f)
         if (b > 0) { val f = ((b.toFloat() / t.top - .5f) / .5f).coerceIn(0f, 1f); val a = (143 + f * 254) * PI / 180; val x = (113 + 105 * cos(a).toFloat()) * u; val y = (113 + 105 * sin(a).toFloat()) * u; c.drawCircle(x, y, 7.5f * u, pen(Color.BLACK)); c.drawCircle(x, y, 5f * u, pen(INK)) }
     }
+    /** Too slow, on pace and too fast, in a colour and a word each. */
+    private val SIDE = mapOf(-1 to (0xFF5FA2F0.toInt() to "too slow"), 0 to (0xFF3CC48F.toInt() to "on pace"), 1 to (0xFFF08A5B.toInt() to "too fast"))
+    /** Slower to the left, quicker to the right, with the pace to keep in the middle and where they are now. */
+    private fun keep(c: Canvas, t: Tally, b: Band, now: Long) {
+        val s = t.side(now); val parts = listOf(-1 to (143f to 74f), 0 to (225f to 90f), 1 to (323f to 74f)); for ((k, a) in parts) { val col = SIDE[k]!!.first; c.arc(a.first, a.second, if (k == s) col else Color.argb(if (k == 0) 130 else 80, Color.red(col), Color.green(col), Color.blue(col)), if (k == s) 11f else 6f, if (k == s) 105f else 107f) }
+        val v = t.speed(now); if (v > .6) { val mid = (b.quick + b.slow) / 2f; val half = max(8f, (b.slow - b.quick) / 2f); val x = ((mid - 1000 / v.toFloat()) / half).coerceIn(-2.6f, 2.6f); val a = (270 + x * 45) * PI / 180; val px = (113 + 105 * cos(a).toFloat()) * u; val py = (113 + 105 * sin(a).toFloat()) * u; c.drawCircle(px, py, 7.5f * u, pen(Color.BLACK)); c.drawCircle(px, py, 5f * u, pen(INK)) }
+    }
     private fun main(c: Canvas, t: Tally, now: Long) {
         gauge(c, t, now); val b = t.beat(now); val hb = if (b > 0) "$b" else "–"
         if (!t.sort.far) { c.say(t.sort.title, 113f, 52f, 15f, MUT); c.say(clock(t.secs(now)), 113f, 108f, 50f, INK, true, 176f); c.two(listOf(hb to "bpm", "${t.kcal.roundToInt()}" to "kcal"), 142f); return }
         c.say(clock(t.secs(now)), 113f, 53f, 23f, INK, false, 130f); c.say(far(t.dist), 113f, 104f, 54f, INK, true, 168f); c.say(toGo(t, now) ?: "km", 113f, 121f, 14f, if (t.aim != null && t.aim.k != "zone") accent else MUT, room = 150f)
-        c.two(listOf(pace(t.speed(now), t.sort.wheels) to (if (t.sort.wheels) "km/h" else "/km"), hb to "bpm"), 149f)
+        c.two(listOf(pace(t.speed(now), t.sort.wheels) to (t.side(now)?.let { SIDE[it]!!.second } ?: if (t.sort.wheels) "km/h" else "/km"), hb to "bpm"), 149f)
     }
     private fun toGo(t: Tally, now: Long): String? { val a = t.aim ?: return null; return when (a.k) { "km" -> (a.v * 1000 - t.dist).let { if (it <= 0) "${a.v.trim()} km done" else if (it < 1000) "${(it / 10).roundToInt() * 10} m to go" else "${far(it)} km to go" }; "min" -> (a.v * 60 - t.secs(now)).let { if (it <= 0) "km, time is up" else "km, ${clock(it)} to go" }; else -> null } }
     private fun pacing(c: Canvas, t: Tally, now: Long) {
+        t.target?.let { b -> keep(c, t, b, now); val s = t.side(now); c.say("Aim ${b.text}", 113f, 52f, 15f, MUT, room = 150f); c.say(pace(t.speed(now), false), 113f, 99f, 50f, INK, true, 160f); c.say(if (s == null) "/km" else SIDE[s]!!.second.replaceFirstChar { it.uppercase() }, 113f, 120f, 17f, if (s == null) MUT else SIDE[s]!!.first, s != null)
+            c.two(listOf(pace(t.mean, false) to "average", (if (t.paceAll >= 60) "${(t.paceOk / t.paceAll * 100).roundToInt()}%" else "–") to "on pace"), 151f, 23f); return }
         val (s, m) = t.thisKm; c.arc(0f, 360f, TRACK, 7f); if (m > 0) c.arc(-90f, (m / 1000 * 360).toFloat().coerceAtMost(360f), accent, 7f); val wh = t.sort.wheels
         c.say(if (wh) "Speed now" else "Pace now", 113f, 52f, 15f, MUT); c.say(pace(t.speed(now), wh), 113f, 98f, 48f, INK, true, 160f); c.say(if (wh) "km/h" else "/km", 113f, 115f, 14f, MUT)
         c.two(listOf(pace(t.mean, wh) to "average", (if (m > 60) pace(m / max(1.0, s), wh) else "–") to "this km"), 146f, 23f); t.splits.lastOrNull()?.let { c.say("Last km ${clock(it.secs)}", 113f, 187f, 14f, MUT, room = 130f) }
@@ -120,7 +129,8 @@ class RunFace(c: Context) : View(c) {
         val x = t.segs.getOrNull(t.seg); if (x == null) { c.arc(0f, 360f, accent, 8f); c.say("Session done", 113f, 108f, 24f, INK, true); c.say("Carry on, or finish", 113f, 132f, 15f, MUT); return }
         val (left, metres) = t.left(now) ?: return; val all = if (metres) x.m else x.s; c.arc(0f, 360f, TRACK, 8f); val f = (1 - left / max(1, all)).toFloat(); if (f > 0.004f) c.arc(-90f, 360 * f, accent, 8f)
         c.say("${t.seg + 1} of ${t.segs.size}", 113f, 48f, 14f, MUT); c.say(x.name, 113f, 74f, 23f, accent, true); c.say(if (metres) (if (left >= 1000) far(left) else "${(left / 10).toInt() * 10}") else clock(left + .999), 113f, 122f, 50f, INK, true, 160f); c.say(if (metres) (if (left >= 1000) "km left" else "metres left") else "left", 113f, 139f, 14f, MUT)
-        val y = t.segs.getOrNull(t.seg + 1); c.say(if (y == null) "Last one" else "Then ${y.name.lowercase()}, ${if (y.m > 0 && t.sort.far) (if (y.m >= 1000) "${(y.m / 1000.0).trim()} km" else "${y.m} m") else clock(y.s.toDouble())}", 113f, 164f, 15f, MUT, room = 158f); c.say("${pace(t.speed(now), t.sort.wheels)} ${if (t.sort.wheels) "km/h" else "/km"}", 113f, 185f, 16f, INK, room = 120f)
+        val y = t.segs.getOrNull(t.seg + 1); c.say(if (y == null) "Last one" else "Then ${y.name.lowercase()}, ${if (y.m > 0 && t.sort.far) (if (y.m >= 1000) "${(y.m / 1000.0).trim()} km" else "${y.m} m") else clock(y.s.toDouble())}", 113f, 164f, 15f, MUT, room = 158f); val b = t.target; val s = t.side(now)
+        if (b == null) c.say("${pace(t.speed(now), t.sort.wheels)} ${if (t.sort.wheels) "km/h" else "/km"}", 113f, 185f, 16f, INK, room = 120f) else { c.say(if (s == null) pace(t.speed(now), false) else "${pace(t.speed(now), false)}, ${SIDE[s]!!.second}", 113f, 183f, 16f, if (s == null) INK else SIDE[s]!!.first, true, 130f); c.say("aim ${b.text}", 113f, 200f, 13f, MUT, room = 104f) }
     }
     private fun quiet(c: Canvas, t: Tally, now: Long) {
         val m = (t.secs(now) / 60).toInt(); val time = if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"

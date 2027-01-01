@@ -50,8 +50,8 @@ class GymPage : Kit() {
 
     private fun show() {
         turn = null; ring = null; num = null; page.removeAllViews(); main.removeCallbacks(tick); val s = Lift.get(this)
-        if (s == null && at !in listOf("look", "sum")) return pick(); if (at == "hold") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (dim) return quiet(s)
-        when (at) { "look" -> look(); "sum" -> sum(); "list" -> all(s!!); "add" -> more(s!!); "edit" -> edit(s!!); "hold" -> held(s!!); "sure" -> sure(s!!); else -> if (s!!.moves.isEmpty()) more(s) else if (Rest.left(this) != null) rest(s) else if (s.done) finished(s) else set(s) }
+        if (s == null && at !in listOf("look", "sum", "felt")) return pick(); if (at == "hold") window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); if (dim) return quiet(s)
+        when (at) { "look" -> look(); "sum" -> sum(); "felt" -> felt(); "list" -> all(s!!); "add" -> more(s!!); "edit" -> edit(s!!); "hold" -> held(s!!); "sure" -> sure(s!!); else -> if (s!!.moves.isEmpty()) more(s) else if (Rest.left(this) != null) rest(s) else if (s.done) finished(s) else set(s) }
     }
 
     private fun pick() {
@@ -131,11 +131,13 @@ class GymPage : Kit() {
     }
     private fun sure(s: Session) { val n = s.moves.sumOf { it.did.size }; centre(page, .76f, text("Discard it?", 20f, look.ink, true), text(if (n == 0) "No sets are done yet." else if (n == 1) "1 set will be lost." else "$n sets will be lost.", 15f, look.mut).top(4f), btn("Keep going", w * .56f, 48f, look.fill, look.onFill) { step("set") }.top(12f), btn("Discard", w * .5f, 46f, look.raised, look.ink) { Lift.end(this, false); step("pick") }.top(7f)) }
     private fun finished(s: Session) = centre(page, .78f, icon(R.drawable.ic_done, look.accent), text("All sets done", 21f, look.ink, true).top(4f), text("${s.sets} sets, ${mins(((System.currentTimeMillis() - s.start) / 60_000).toInt().coerceAtLeast(1))}", 15f, look.mut).top(2f), btn("Finish", w * .5f, 52f, look.fill, look.onFill, "Finish and save", 19f) { close() }.top(11f), btn("Do more", w * .44f, 44f, look.raised, look.ink) { step("list") }.top(7f))
-    private fun close() { ended = System.currentTimeMillis(); over = Lift.end(this, true); feel(200); step("sum") }
+    private fun close() { ended = System.currentTimeMillis(); over = Lift.end(this, true); feel(200); step(if (over == null) "sum" else "felt") }
+    private fun felt() { val s = over ?: return pick(); list(page, hardness { v -> hard = v; feel(60); Hold.tap(this, app.ledger.fitness.Taps.felt(s.id, v, date = java.time.Instant.ofEpochMilli(s.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate())); step("sum") }.apply { addView(btn("Skip", 110f, 44f, Color.BLACK, look.mut) { step("sum") }.top(6f)) }) }
+    private var hard = 0
     private fun sum() {
         val s = over ?: return pick(); val t = s.lifted; val g = Hold.glimpse(this)
-        centre(page, .8f, icon(R.drawable.ic_done, look.accent), text(mins(((ended - s.start) / 60_000).toInt().coerceAtLeast(1)), 28f, look.ink, true).top(2f), text(listOfNotNull("${s.sets} ${if (s.sets == 1) "set" else "sets"}", if (t > 0) "${t.whole()} kg lifted" else null).joinToString(", "), 15f, look.ink).top(2f), snug("Goes to your phone by itself", 13f, w * .76f, 1, look.mut, false).top(4f),
+        centre(page, .8f, icon(R.drawable.ic_done, look.accent), text(mins(((ended - s.start) / 60_000).toInt().coerceAtLeast(1)), 28f, look.ink, true).top(2f), text(listOfNotNull("${s.sets} ${if (s.sets == 1) "set" else "sets"}", if (t > 0) "${t.whole()} kg lifted" else null, if (hard > 0) app.ledger.fitness.EFFORT[hard - 1].lowercase() else null).joinToString(", "), 15f, look.ink).top(2f), snug("Goes to your phone by itself", 13f, w * .76f, 1, look.mut, false).top(4f),
             btn("+ ${g.glass} ml water", w * .62f, 44f, look.raised, look.ink, "Add ${g.glass} millilitres of water", 15f) { Hold.tap(this, app.ledger.fitness.Taps.water(g.glass)); finish() }.top(9f), btn("Done", w * .5f, 48f, look.fill, look.onFill, size = 18f) { finish() }.top(7f))
     }
-    @Deprecated("The watch’s back button.") override fun onBackPressed() { if (at in listOf("list", "edit", "add", "sure", "hold") && Lift.get(this)?.moves?.isNotEmpty() == true) step("set") else if (at == "look") step("pick") else @Suppress("DEPRECATION") super.onBackPressed() }
+    @Deprecated("The watch’s back button.") override fun onBackPressed() { if (at in listOf("list", "edit", "add", "sure", "hold") && Lift.get(this)?.moves?.isNotEmpty() == true) step("set") else if (at == "look") step("pick") else if (at == "felt") step("sum") else @Suppress("DEPRECATION") super.onBackPressed() }
 }

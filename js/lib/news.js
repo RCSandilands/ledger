@@ -1,6 +1,14 @@
 // The version shown in Settings, and what changed. Keep it in step with versionName in android/app/build.gradle.kts.
-export const VERSION = '3.22.1';
+export const VERSION = '3.23';
 export const NEWS = [
+  ['3.23', [
+    'Your health has a page of its own, on Wellbeing. Sleep, energy, training and body each have a score, worked out by Ledger. Tap one to see what moved it and how it has gone lately.',
+    'The body score follows where your fat, muscle and weight are heading, for what you are aiming for. One odd scan makes no difference.',
+    'The watch helps you keep to a pace. A run from your plan sets its own, or choose one yourself. It buzzes when you are too fast or too slow, and shows how much of the run was on pace.',
+    'Log your mood on the watch, and how hard a workout felt. You can answer on the phone too.',
+    'Send your workouts and food to Samsung Health with one button, with the steps to let Samsung Health read them.',
+    'Settings is tidier. Things that belong together share a card, and widgets and the Galaxy Watch have a page each.',
+  ]],
   ['3.22.1', [
     'If your watch will not take an update over Bluetooth, the watch page now shows the one setting to turn on, so you do not need to send it over wifi again.',
   ]],

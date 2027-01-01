@@ -19,6 +19,7 @@ import { RunAgainst } from './runs.js';
 import { isTrip, RunHero, RunParts, Calming, RunForm, RunBody, RunDetails } from './run.js';
 import { CarryOn } from './resume.js';
 import { Finish } from './finish.js';
+import { Effort } from './felt.js';
 import { Route, FindRoute, outside } from './route.js';
 let keepQ = '';
 export function History() {
@@ -43,6 +44,7 @@ export function WorkoutView({ id, done }) {
     ${done && html`<${TheirHalf} w=${w} /><${PairDone} w=${w} />${w.plan && html`<${NewPace} p=${S.plans.find(q => q.id === w.plan.id)} only=${w.id} />`}`}${simOf(w) && html`<${SimCard} p=${S.plans.find(q => q.id === w.plan?.id)} />`}${!done && (isTrip(w) ? html`<${RunHero} w=${w} />` : cardio ? html`<dl class="facts wide"><div><dd>${clock(secs)}</dd><dt>time</dt></div>${km > 0 && html`<div><dd>${+km.toFixed(2)}</dd><dt>km</dt></div>`}${km > 0 && secs > 0 && html`<div><dd>${w.watch === 'bike' || w.entries.every(e => /cycl/.test(e.ex)) ? (km * 3600 / secs).toFixed(1) : clock(Math.round(secs / km / (w.entries.every(e => /swim/.test(e.ex)) ? 10 : 1)))}</dd><dt>${w.watch === 'bike' || w.entries.every(e => /cycl/.test(e.ex)) ? 'km/h' : w.entries.every(e => /swim/.test(e.ex)) ? 'per 100 m' : 'a kilometre'}</dt></div>`}</dl>` : html`<div class="wv"><${BodyPair} levels=${Object.fromEntries(Object.entries(ms).map(([k, x]) => [k, x / max]))} /><dl class="facts"><div><dd>${setCount(w)}</dd><dt>${setCount(w) === 1 ? 'set' : 'sets'}</dt></div>${v > 0 && html`<div><dd>${tonnes(v)}</dd><dt>lifted</dt></div>`}${mins && html`<div><dd>${mins}</dd><dt>${mins === 1 ? 'minute' : 'minutes'}</dt></div>`}</dl></div>`)}
     ${!done && won.length > 0 && html`<${Sec} title=${won.length === 1 ? 'Record' : 'Records'}>${won.map(a => html`<div class="award"><${Icon} n="trophy" /><span class="grow"><span>${a.x.name}</span><small>${awardText(a)}</small></span><b class="num">${setText(a.set)}</b></div>`)}</${Sec}>`}
     ${done ? !cardio && !w.cls && html`<div class="acts"><${CarryOn} w=${w} /><button class="btn" onClick=${routine}><${Icon} n="list" s="20" />Save as routine</button></div>` : html`<div class="acts"><${CarryOn} w=${w} /><button class="btn" onClick=${() => shareWorkout(w)}><${Icon} n="share" s="20" />Share</button>${!cardio && !w.cls && html`<button class="btn" onClick=${routine}><${Icon} n="list" s="20" />Save as routine</button>`}<button class="btn" onClick=${() => w.cls ? go('class/' + w.cls) : repeatWorkout(w)}><${Icon} n="repeat" s="20" />Repeat</button></div>`}
+    ${!done && html`<div class="pad-x mt"><${Effort} w=${w} /></div>`}
     ${w.note && html`<p class="wnote">${w.note}</p>`}
     ${w.track && html`<${Route} key=${'r' + w.id} w=${w} />`}${!w.track && !done && outside(w) && html`<${FindRoute} key=${'f' + w.id} w=${w} />`}
     ${isTrip(w) && html`<${RunParts} w=${w} />`}${!done && html`<${RunAgainst} w=${w} />`}${w.pulse && html`<${Pulse} key=${w.id} w=${w} />`}${isTrip(w) && html`<${Calming} w=${w} /><${RunBody} w=${w} /><${RunForm} w=${w} /><${RunDetails} w=${w} />`}

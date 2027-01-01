@@ -74,18 +74,18 @@ export function beside(v, was, many = false) {
 const DAYQ = { sleep: 'do I sleep most', steps: 'do I walk the most steps', water: 'do I drink the most water', mood: 'is my mood best', prot: 'do I eat the most protein', kcal: 'do I eat the most calories', rhr: 'is my resting heart rate highest' }, GOQ = { run: 'run', ride: 'cycle', swim: 'swim', walk: 'walk' };
 /** What someone might ask next, as [[what the button says, the question it asks]]. Each is a question the box itself understands. */
 export function next(text, a, now) {
-  const { q, p } = a, out = [], clean = text.trim().replace(/[?!.]+$/, ''), low = clean.toLowerCase(), had = q.p?.text, i = had ? low.indexOf(had) : -1, y = now.slice(0, 4);
+  const { q, p } = a, out = [], clean = text.trim().replace(/[?!.]+$/, ''), low = clean.toLowerCase(), had = q.p?.text, i = had ? low.indexOf(had) : -1, y = now.slice(0, 4), yr = now.slice(5) < '01-15' ? 'last year' : 'this year', mo = now.slice(8) < '04' ? 'last month' : 'this month', big = s => s[0].toUpperCase() + s.slice(1);
   const at = when => `${(i < 0 ? clean : clean.slice(0, i) + clean.slice(i + had.length)).replace(/\s+/g, ' ').trim()} ${when}?`, month = d => `${MONTHS[+d.slice(5, 7) - 1].replace(/^./, c => c.toUpperCase())} ${d.slice(0, 4)}`;
-  if (a.op === 'latest') { out.push(['Last month', `What was my average ${a.name.toLowerCase()} last month?`], ['This year', `What was my average ${a.name.toLowerCase()} this year?`]); return out; }
-  if (q.is === 'lift') { if (a.op === 'last') out.push(['My best', `What is my best ${q.name.toLowerCase()}?`]); else out.push(['When I last did it', `When did I last do ${q.name.toLowerCase()}?`]); if (a.op !== 'last' && !q.p2) { if (p?.name !== 'this year') out.push(['This year', at('this year')]); if (p?.from) out.push(['Of all time', at('ever')]); } return out; }
-  if (a.op === 'last') { if (q.is === 'go') out.push(['This month', `How far did I ${GOQ[q.k]} this month?`], ['This year', `How far did I ${GOQ[q.k]} this year?`]); return out; }
+  if (a.op === 'latest') { out.push(['Last month', `What was my average ${a.name.toLowerCase()} last month?`], [big(yr), `What was my average ${a.name.toLowerCase()} ${yr}?`]); return out; }
+  if (q.is === 'lift') { if (a.op === 'last') out.push(['My best', `What is my best ${q.name.toLowerCase()}?`]); else out.push(['When I last did it', `When did I last do ${q.name.toLowerCase()}?`]); if (a.op !== 'last' && !q.p2) { if (p?.name !== yr) out.push([big(yr), at(yr)]); if (p?.from) out.push(['Of all time', at('ever')]); } return out; }
+  if (a.op === 'last') { if (q.is === 'go') out.push([big(mo), `How far did I ${GOQ[q.k]} ${mo}?`], [big(yr), `How far did I ${GOQ[q.k]} ${yr}?`]); return out; }
   if (a.op !== 'weekday' && !q.p2 && !q.fast) {
     const b = a.was?.v ? before(p) : null, t = q.p?.text || '';
     if (b && /-01-01$/.test(p.from) && !/last \d|months?|weeks?/.test(t) && p.to > `${p.from.slice(0, 4)}-01-31`) out.push(['The year before', at(`in ${b.from.slice(0, 4)}`)]);
     else if (b && /-01$/.test(p.from) && p.to.slice(0, 7) === p.from.slice(0, 7) && !/days?|weeks?/.test(t) && t !== 'today') out.push(['The month before', at(`in ${month(b.from)}`)]);
     else if (b && /week/.test(t) && !/weeks/.test(t)) out.push(['The week before', at(`in the week of ${+b.from.slice(8)} ${month(b.from)}`)]);
     else if (!t && !a.none) out.push(['Last month', at('last month')]);
-    if (p?.name !== 'this year' && p?.name !== `in ${y}`) out.push(['This year', at('this year')]); if (p?.from) out.push(['All time', at(q.is === 'day' ? 'overall' : 'in total')]);
+    if (p?.name !== yr && p?.name !== `in ${yr === 'this year' ? y : y - 1}`) out.push([big(yr), at(yr)]); if (p?.from) out.push(['All time', at(q.is === 'day' ? 'overall' : 'in total')]);
   }
   if (a.op !== 'weekday' && !q.fast && !a.none) { const w = q.is === 'day' ? DAYQ[q.k] : q.is === 'go' ? `do I ${GOQ[q.k]} most` : q.is === 'cat' ? `do I train ${q.name} most` : q.k === 'vol' ? 'do I lift most' : q.k === 'days' ? 'do I train most' : null; if (w) out.push(['By day of the week', `Which day ${w}?`]); }
   return out.slice(0, 4);

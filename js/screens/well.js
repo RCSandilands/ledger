@@ -6,6 +6,7 @@ import { S, saveProfile, saveBodyweight, saveMeasures, dayLog, setDay, activePla
 import { CafCard } from './caffeine.js';
 import { dayLine } from '../lib/heat.js';
 import { ReadyCard } from './body.js';
+import { HealthCard } from './health.js';
 import { today, addDays, fLong, fFull, fDayMonth, fWeekday, ago, daysBetween, weekStart } from '../lib/dates.js';
 import { clockOf, span, nightList, habits, steady } from '../lib/sleep.js';
 import { MOODS, PARTS, weightText, lengthText, weightTrend, review, hours, toStone, LB } from '../lib/well.js';
@@ -68,7 +69,7 @@ export function Wellbeing({ date = today() }) {
   return html`<main><header class="head daynav"><button class="iconbtn" aria-label="Day before" onClick=${() => to(addDays(date, -1))}><${Icon} n="back" /></button><div class="head-t"><h1>Wellbeing</h1><p>${d > -2 ? `${name}, ${fLong(date)}` : name}</p></div><button class="iconbtn" aria-label="Day after" disabled=${d >= 0} onClick=${() => to(addDays(date, 1))}><${Icon} n="next" /></button></header><${WellTabs} at="wellbeing" />
     <div class="pad-x"><${DayLog} key=${date} date=${date} /></div>
     <${Pins} />
-    ${date === now && html`<${ReadyCard} /><${CafCard} />`}<${CycleCard} />
+    ${date === now && html`<${HealthCard} /><${ReadyCard} /><${CafCard} />`}<${CycleCard} />
 
     <${Sec} title="Last two weeks" right=${html`<${YearsLink} k=${k} />`}><div class="pad-x"><${Seg} label="Measure" value=${k} options=${TREND.map(t => [t[0], t[1]])} onChange=${setK} />${seen.length ? html`<${Bars} rows=${rows} avg=${avg} avgLabel=${`Average ${T[4](avg)}`} col=${AREA[k]} say=${T[4]} label=${T[1] + ', day by day'} unit=${T[2]} />` : html`<p class="chart-empty">Nothing logged yet. It fills in as you go.</p>`}</div></${Sec}>
     <${Sec} title="Weight" right=${html`<button class="link" onClick=${logWeight}>Log weight</button>`} note=${bw.length ? `${weightText(bw.at(-1).v, p.weightUnit)}, ${ago(bw.at(-1).date)}.${tr?.change != null ? ` The average for the last seven days is ${Math.abs(tr.change) < .1 ? 'the same as' : `${st ? g1(Math.abs(tr.change) * LB) + ' lb' : g1(Math.abs(tr.change)) + ' kg'} ${tr.change > 0 ? 'above' : 'below'}`} the seven before.${over}` : ''}` : 'Weigh in at the same time of day, once or twice a week. Day to day it moves about, so look at the trend.'}>${bw.length > 1 && html`<div class="pad-x"><${LineChart} mean points=${bw.map(b => ({ date: b.date, v: st ? Math.round(b.v * LB * 10) / 10 : b.v }))} unit=${st ? ' lb' : ' kg'} label="Bodyweight" height=${170} /></div>`}</${Sec}>

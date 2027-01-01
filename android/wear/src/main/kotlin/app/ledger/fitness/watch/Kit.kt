@@ -65,6 +65,8 @@ abstract class Kit : ComponentActivity() {
             addView(col(snug(big, 20f, room, 1).apply { gravity = Gravity.START }, if (small.isEmpty()) null else snug(small, 13f, room, 2, look.mut, false).apply { gravity = Gravity.START }.top(1f)).apply { gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f)); if (chart != null) addView(pic(chart), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = px(8f) }) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(3f) })
         contentDescription = listOf(name, big, small).filter { it.isNotEmpty() }.joinToString(", "); press(this, look.surface, 26f, f); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6f) }
     }
+    /** Five answers to how hard a workout was, a press each. */
+    protected fun hardness(f: (Int) -> Unit) = col(title("How hard was it?"), *(5 downTo 1).map { n -> line(null, app.ledger.fitness.EFFORT[n - 1], listOf("You could have gone all day", "You could chat all the way", "You could say a few words", "Talking was a struggle", "You had nothing left")[n - 1]) { f(n) }.apply { addView(pic(art.effort(34f, 22f, n, look.accent, look.track)), 0, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = px(10f) }) } }.toTypedArray())
     /** The name of a page that scrolls, small enough for the narrow top of the screen. */
     protected fun title(t: String) = snug(t, 21f, w * .62f, 1)
     protected fun name(t: String) = text(t, 15f, look.mut, lines = 2).apply { layoutParams = LinearLayout.LayoutParams(-1, -2) }.top(16f)

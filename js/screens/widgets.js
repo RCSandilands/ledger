@@ -27,6 +27,7 @@ import { targetFor } from './daytarget.js';
 import { workoutTitle } from './common.js';
 import { paintMap } from './share.js';
 import { glance } from './goals.js';
+import { settleFelt } from '../lib/felt.js';
 let map = '', mapKey = '', lastBook = null;
 /** What to send now, as text. The body map is only drawn again when it would look different. */
 export async function widgetText() {
@@ -70,18 +71,21 @@ function takeAdded({ eat, eatOff, did, didOff, said }) {
 /** Brings in water and habits tapped while Ledger was closed. */
 export function takeTaps() {
   if (!native?.pending || !S.ready || !S.profile) return false; let l; try { l = JSON.parse(native.pending() || '[]'); } catch { return false; } if (!l.length) return false;
-  const { water, ticks, shop, moves, caf, heat, kgs, gyms } = taps(l, today(), S.active?.start); for (const [d, ml] of water) setDay(d, { water: Math.max(0, (S.days[d]?.water || 0) + ml) });
+  const { water, ticks, shop, moves, caf, heat, kgs, gyms, moods, felt } = taps(l, today(), S.active?.start); for (const [d, ml] of water) setDay(d, { water: Math.max(0, (S.days[d]?.water || 0) + ml) });
   takeReadings(l); takeAdded(added(l, today()));
   for (const [d, x, off] of caf) { const was = dayLog(d).caf || [], i = off ? was.findLastIndex(y => y.k === x.k && y.at === x.at) : -1; if (!off) setDay(d, { caf: [...was, { id: uid(), ...x }] }); else if (i >= 0) setDay(d, { caf: was.length > 1 ? was.filter((_, j) => j !== i) : null }); }
   for (const [d, x] of heat) { const was = dayLog(d).heat || []; if (was.some(y => y.at === x.at)) continue; setDay(d, { heat: [...was, { id: uid(), ...x }] }); saveProfile({ heatLast: { ...S.profile.heatLast, [x.k]: Math.round(x.s / x.n / 30) / 2 } }); if (!S.active) toast(`${nameOf(x.k)}, ${lasted(x.s)}, is here from your watch`, { action: 'See it', run: () => go('heat'), ms: 8000 }); }
   for (const [d, kg] of kgs) saveBodyweight([...S.bodyweight.filter(b => b.date !== d), { date: d, v: kg }]);
   for (const j of gyms) { const g = fromGym(j, S); if (!g) continue; saveWorkout(g.w); g.drop.forEach(deleteWorkout); toast(`${g.w.name || 'Your workout'} is here from your watch`, { action: 'See it', run: () => go('workout/' + g.w.id), ms: 8000 }); }
+  for (const [d, v] of moods) setDay(d, { mood: v || null }); if (felt.length) saveProfile({ feltWait: [...(S.profile.feltWait || []), ...felt].slice(-40) }); rated();
   if (shop.length && S.eat) { const t = { ...S.eat.ticks }; for (const [k, on] of shop) if (on) t[k] = 1; else delete t[k]; saveEat({ ...S.eat, ticks: t }); }
   // Sets finished on the watch or the lock screen, and the rest between them, in the order they were tapped. Whatever is next in the workout is the one they were showing.
   for (const m of moves.slice(0, 12)) { if (!S.active || S.active.duo) break; if (m !== 'set') { const r = S.rest; if (r) setRest(m && r.end > Date.now() ? { ...r, end: r.end + m * 1000, total: r.total + m } : null); continue; } const n = facing(S.active).now; if (!n) break; if (n.k === 'warm') { n.p.done = true; persistActive(); } else tick(n.e, n.i, true); }
   const r = S.profile.challenge; if (r && ticks.length) { const all = { ...r.ticks }; for (const [d, h, on] of ticks) all[d] = { ...all[d], [h]: on }; saveProfile({ challenge: { ...r, ticks: all } }); }
   return true;
 }
+/** How hard a workout was, said on the watch. It may get here before the workout does, and waits until then. */
+function rated() { const l = S.profile.feltWait; if (!l?.length) return; const r = settleFelt(l, S.workouts, today()); r.put.forEach(saveWorkout); if (r.wait.length !== l.length) saveProfile({ feltWait: r.wait.length ? r.wait : null }); }
 let taking = false;
 /** Brings in what the watch recorded. Each stays in the phone's keeping until it is safely in the log. */
 export async function takeRuns() {
@@ -92,7 +96,7 @@ export async function takeRuns() {
       await saveWorkout(t.w); for (const id of t.old || []) deleteWorkout(id); const day = S.days[w.date]; if (w.run.vo2 && !day?.own?.includes('vo2')) setDay(w.date, { vo2: w.run.vo2 }); native.ran(j.id); const at = t.w.id;
       if (!S.active && !S.run) toast(t.is === 'join' ? 'Your heart rate from the watch is in this workout' : `${w.name} is here from your watch`, { action: 'See it', run: () => go('workout/' + at), ms: 8000 });
     }
-  } catch (e) { console.error('Watch runs', e); } finally { taking = false; }
+  } catch (e) { console.error('Watch runs', e); } finally { rated(); taking = false; }
 }
 export const KINDS = [['live', 'Workout', 'The rest countdown and next set, or a button to resume', 'timer'], ['count', 'Countdown', 'Days to your race or any date you choose', 'flag'], ['dash', 'Dashboard', 'The whole day in one: session, food, water, steps and sleep', 'today'], ['today', 'Today', 'Your session, water and steps', 'today'], ['next', 'Next session', 'What it is and when, with a start button', 'dumbbell'], ['rings', 'Rings', 'Training, water, steps, protein and sleep', 'heart'], ['week', 'Your week', 'Which days you trained, and your streak', 'cal'], ['food', 'Food', 'What is left today, with protein, carbs and fat', 'food'], ['water', 'Water', 'Add a glass without opening Ledger', 'drop'], ['sleep', 'Sleep', 'Last night and its stages', 'moon'], ['body', 'Your body', 'Weight, fat and muscle from your last scan', 'scale'], ['steps', 'Steps', 'How far you are today', 'steps'], ['muscles', 'Muscles', 'A map of what you trained this week', 'user'], ['habits', 'Habits', 'Tick off your challenge habits', 'check'], ['quick', 'Quick buttons', 'Workout, scan, food and run', 'plus'], ['ready', 'Recovery', 'How rested you are, and what to do with it', 'heart'], ['meals', 'Meals', 'What you are eating today, from your plan', 'chef'], ['shop', 'Shopping list', 'Tick things off without opening Ledger', 'basket'], ['budget', 'Food budget', 'What is left to spend this week', 'basket'], ['caf', 'Caffeine', 'What is still in you, now and at bedtime', 'bolt'], ['goals', 'Your goals', 'How far along each one is', 'flag'], ['plan', 'Plan progress', 'Your week, and how far through you are', 'flag'], ['month', 'Your month', 'Every day you trained, on a calendar', 'cal']];
 /** The date the countdown widget and lock screen use. */

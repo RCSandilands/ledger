@@ -16,13 +16,13 @@ export const MENU = {
   Wellbeing: [
     ['Heat and cold', [['heat/sauna', 'flame', 'Sauna'], ['heat/steam', 'steam', 'Steam room'], ['heat/tub', 'steam', 'Hot tub'], ['heat/plunge', 'snow', 'Cold plunge']]],
     ['Unwind', [['calm', 'wind', 'Breathe'], ['caffeine', 'bolt', 'Caffeine']]],
-    ['Sleep and recovery', [['sleep', 'moon', 'Sleep'], ['ready', 'check', 'How ready am I?'], ['landscape', 'moon', 'A year of nights'], ['cycle', 'cal', 'Period log']]],
+    ['Sleep and recovery', [['health', 'heart', 'Your health scores'], ['sleep', 'moon', 'Sleep'], ['ready', 'check', 'How ready am I?'], ['landscape', 'moon', 'A year of nights'], ['cycle', 'cal', 'Period log']]],
     ['Body', [['body', 'user', 'Body and scans'], ['photos', 'camera', 'Progress photos'], ['active', 'steps', 'Activity'], ['wellbeing', 'drop', 'Water, steps and mood']]],
     ['Look back', [['review', 'cal', 'Your week'], ['checkin', 'chart', 'Weekly check-in'], ['clock', 'timer', 'Your day as a clock'], ['good', 'smile', 'What good looks like'], ['years', 'history', 'Over the years'], ['story', 'play', 'Your story so far']]],
-    ['Your data', [['devices', 'watch', 'Watches and health data']]],
+    ['Your data', [['devices', 'watch', 'Watches and health data'], ['give', 'share', 'Send to Samsung Health']]],
   ],
   Summary: [
-    ['Everything', [['progress', 'chart', 'Summary'], ['years', 'history', 'Over the years']]],
+    ['Everything', [['progress', 'chart', 'Summary'], ['health', 'heart', 'Your health scores'], ['years', 'history', 'Over the years']]],
     ['Training', [['progress/overview', 'progress', 'Training overview'], ['progress/strength', 'dumbbell', 'Strength'], ['progress/muscles', 'user', 'Muscles'], ['progress/records', 'trophy', 'Records'], ['runs', 'run', 'Running results']]],
     ['Goals and habits', [['goals', 'flag', 'Your goals'], ['progress/calendar', 'cal', 'Training calendar']]],
     ['Look back', [['photos', 'camera', 'Progress photos'], ['month', 'play', 'Your month'], ['year', 'play', 'Your year']]],

@@ -113,6 +113,11 @@ export const HELP = [
     'Press *Start* and allow your location when asked. It is used only while you record.',
     'On an iPhone, keep Ledger open with the screen on. *Pocket* stops accidental taps. The Android app carries on with the screen off.',
     'You get a map, splits, hills and pace at the end.'], [['record', 'Record one now']]],
+  ['pace', 'Runs and rides', 'timer', 'Keep to a pace on your watch', 'pace guide buzz too fast too slow target zone interval galaxy watch run speed', [
+    'A run from your plan sets its own pace for each part. For any other run on the watch, choose *Easy pace*, *Steady pace* or *Fast pace*, or *Set a pace*.',
+    'One long buzz means too slow, three short ones mean too fast, and a small tap means you are back on pace.',
+    'It waits a minute before it says anything, and speaks up less often if you carry on as you are.',
+    'To stop the buzzing, turn off *Pace buzz* on the watch before you start. The colours stay.'], [['runs', 'Running results']]],
   ['times', 'Runs and rides', 'trophy', 'See your 5K and 10K times', 'best time race pace speed predict half marathon results 1 mile faster running stats expected km', [
     'Open *Running results*, under *All* on Train.',
     '*Your best times* finds your quickest 1 km, mile, 5 km, 10 km and more. “About” means it was part of a longer run.',
@@ -174,6 +179,11 @@ export const HELP = [
     'Sleep comes in from your watch or ring. Without one, press *Type it in*.',
     'Drag along the night to read each stage. The score is worked out from the parts below it.',
     'Tap *Your nights* to change the period, or open *Over the years* for all of them.'], [['sleep', 'Open Sleep'], ['years', 'Over the years']]],
+  ['health', 'Sleep and wellbeing', 'heart', 'Your four health scores', 'health score sleep energy training body overall ledger own score fat muscle trend effort', [
+    'Open *Health* on Wellbeing. Sleep, energy, training and body sit side by side, and the line above says which one to look at.',
+    'Tap a score to see *What moved it*. Tap any part for what it means.',
+    'Body follows where your fat, muscle and weight are heading, for the aim in your *Food targets*. It needs three readings over two weeks, and never marks you on your size.',
+    'Training counts time, strength days and how steady you have been. Answer *How hard was it?* after a workout and that counts too.'], [['health', 'See your scores'], ['body', 'Add a body reading']]],
   ['ready', 'Sleep and wellbeing', 'check', 'What Recovery is telling you', 'readiness hrv resting heart rate energy training load strain rest day score', [
     'It compares last night, your resting heart rate and recent training with your own usual, not with anyone else’s.',
     'It needs about a week of nights before it says anything.',
@@ -213,11 +223,16 @@ export const HELP = [
     'It shows the week, then suggests one small change. Accept it or ask for another.',
     'On a lifting plan, *Your week in training* suggests changes to the plan itself.'], [['checkin', 'Weekly check-in'], ['coach', 'Your week in training']]],
   // Watch, phone and other apps
-  ['samsung', 'Watch, phone and other apps', 'watch', 'Bring in Samsung Health', 'galaxy watch sync health connect years history sleep steps missing import food diary', [
+  ['samsung', 'Watch, phone and other apps', 'watch', 'Bring in Samsung Health', 'galaxy watch sync health connect years history sleep steps missing import food diary bring in', [
     'In the Android app, open *Watches and health data*, press *Connect* and allow what it asks for.',
     'After that it updates each time you open Ledger.',
     'For older years, press *Bring in all my years*. For food diaries and anything still missing, use *Bring in older history from a file*.',
     'The page has the steps for the file, one by one.'], [['devices', 'Watches and health data']]],
+  ['give', 'Watch, phone and other apps', 'share', 'Send workouts and food to Samsung Health', 'samsung health export share update sync out health connect exercise nutrition meals google', [
+    'In the Android app, open *Send to Samsung Health* and press *Turn on workouts and food*. Allow what Health Connect asks.',
+    'Then let Samsung Health read it. The steps are on the same page, and you do them once.',
+    'After that, what you log goes across by itself. Change or delete it in Ledger and it changes there too.',
+    'A workout your watch also recorded is left to the watch, so nothing shows twice.'], [['give', 'Send to Samsung Health']]],
   ['apple', 'Watch, phone and other apps', 'heart', 'Bring in Apple Health', 'iphone apple watch export zip xml', [
     'On the iPhone, open Health, tap your picture, then Export All Health Data.',
     'Save the file. In Ledger open *Watches and health data*, choose *Apple*, and press *Choose files*.',
@@ -232,10 +247,10 @@ export const HELP = [
     'You see what is inside before anything is added.',
     'Your sessions can also go into your phone’s calendar from here.'], [['connections', 'Open Connections']]],
   ['widgets', 'Watch, phone and other apps', 'grid', 'Put widgets on your home screen', 'widget android pin resize home screen quick buttons countdown', [
-    'In the Android app, open *Widgets and watch* and press *Add* beside the one you want.',
+    'In the Android app, open *Settings*, then *Widgets*, and press *Add* beside the one you want.',
     'Hold a widget to resize it. Most show more as they grow.',
     'The same page covers changing how they look, and what to do if one is out of date.',
-    'Apple does not allow widgets from web apps, so they are not on iPhone.'], [['settings/widgets', 'Widgets and watch']]],
+    'Apple does not allow widgets from web apps, so they are not on iPhone.'], [['settings/widgets', 'Widgets']]],
   ['lock', 'Watch, phone and other apps', 'lock', 'See your workout on the lock screen', 'notification countdown rest timer locked always on', [
     'In the Android app, open *Settings*, then *Lock screen*.',
     'Turn on *Big countdown when your phone is locked* for a full-screen rest timer.',
@@ -243,14 +258,15 @@ export const HELP = [
     'If nothing appears, *Can’t see it on your lock screen?* has the settings Samsung phones need.'], [['settings/lock', 'Lock screen']]],
   ['watchapp', 'Watch, phone and other apps', 'watch', 'Put Ledger on a Galaxy Watch', 'wear os install send update pair code wifi adb tile complication wrist sensors ecg developer update bluetooth sauna timer', [
     'You need the Android app and a Galaxy Watch 4 or later. Put the watch on its charger, on the same wifi as your phone.',
-    'Open the watch page below and follow *Send Ledger to your watch*. It gets the watch ready, asks for the six numbers it shows, then sends the app across.',
+    'Open *Settings*, then *Galaxy Watch*, and follow *Send Ledger to your watch*. It gets the watch ready, asks for the six numbers it shows, then sends the app across.',
     'After Ledger is updated, open that page again and press *Update the watch*. It goes across over Bluetooth.',
-    'Once it is on, it can run a whole workout, time a sauna, record runs with live stats, and send it all back.'], [['settings/widgets/watch', 'See the steps']]],
+    'Once it is on, it can run a whole workout, time a sauna, record runs with live stats, and send it all back.'], [['settings/watch/app', 'See the steps']]],
   ['watchadd', 'Watch, phone and other apps', 'plus', 'Add things from your watch', 'galaxy watch quick add food water caffeine coffee workout voice say undo tile already done log', [
     'On the watch, open Ledger and press *Add*. A glass of water, your usual drinks and what you often eat at that time of day each take one press.',
     'After a food, turn the bezel for more or less of it. *Undo* takes back the last thing you added.',
     '*Say or type it* sends your words to the Food page here, where you check them and press *Check and add*.',
     'Under *Workout* you can log one you have already done. A planned gym session has an *Already done* button that logs every set as planned.',
+    '*Mood* takes one press. After a run, a gym session or a workout you log on the watch, it asks *How hard was it?*',
     'For the quickest way of all, put the *Quick add* tile beside your watch face.'], [['food', 'Open Food']]],
   ['reminders', 'Watch, phone and other apps', 'bell', 'Turn on reminders', 'notification alert water training weigh nudge', [
     'In the Android app, open *Settings*, then *Reminders*.',
@@ -301,7 +317,7 @@ export const GROUPS = [...new Set(HELP.map(h => h[1]))];
 export const namesIn = s => [...s.matchAll(/\*([^*]+)\*/g)].map(m => m[1]);
 export const plainStep = s => s.replace(/\*/g, '');
 /** Which answers belong to an area, for the link at the foot of its All list. */
-export const AREA = { Train: ['workout', 'plan', 'change', 'resume', 'days', 'event', 'run', 'times'], Food: ['food', 'scan', 'targets', 'eat', 'shop', 'recipes'], Wellbeing: ['log', 'sleep', 'ready', 'heat', 'caffeine', 'body'], Summary: ['summary', 'strength', 'goals', 'week'] };
+export const AREA = { Train: ['workout', 'plan', 'change', 'resume', 'days', 'event', 'run', 'pace', 'times'], Food: ['food', 'scan', 'targets', 'eat', 'shop', 'recipes'], Wellbeing: ['log', 'health', 'sleep', 'ready', 'heat', 'caffeine', 'body'], Summary: ['summary', 'strength', 'goals', 'week'] };
 // People ask in whole sentences, so the small words are left out and a word may be missing or have a different ending.
 const SMALL = new Set('am a an the to do does did i my me we you your it is are was be of in on at for from with and or how what where when why which can could should would will not no dont cant get got have has there this that them its im ive please about use using make want need go ledger app work works'.split(' '));
 const flat = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();

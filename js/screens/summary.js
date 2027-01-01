@@ -8,6 +8,7 @@ import { span } from '../lib/sleep.js';
 import { Spark } from '../ui/charts.js';
 import { COL, AREA } from '../ui/viz.js';
 import { show } from './years.js';
+import { HealthCard } from './health.js';
 import * as M from '../lib/summary.js';
 /** Read from nothing upwards, so drawn as bars. */
 const ZERO = new Set(['steps', 'sleep', 'prot', 'kcal', 'water', 'act', 'floors']);
@@ -43,7 +44,7 @@ export function Summary() {
   const p = M.period(by, n, now, first), title = by === 'all' ? 'All of it' : by === 'year' ? p.from.slice(0, 4) : by === 'month' ? fMonth(p.from) : n ? between(p.from, p.to) : 'The last 7 days', hide = new Set(S.profile.showEnergy ? [] : ['kcal']);
   const got = M.ROWS.filter(r => !hide.has(r[0])).map(([k, area, name]) => ({ k, area, name, r: M.reading(k, o[k], p) })).filter(x => x.r).map(x => x.k === 'secs' && !M.fair(o, p) ? { ...x, r: { ...x.r, d: null }, some: !M.timed(o, p.from, p.to) } : x), { cols, unit } = M.columns(p), past = cols.filter(c => c[0] <= now), short = unit === 'day' && past.length > 10 ? M.weekly(past) : past, notes = M.moved(o, p).map(x => ({ ...x, t: size(x.k, x.d) })).filter(x => x.t), best = M.bests(o, p), any = p.was && got.some(x => x.r.d != null && M.HOW[x.k] !== 'last');
   const open = (unit, d) => { const y = +d.slice(0, 4) - +now.slice(0, 4); set(unit === 'year' ? { by: 'year', n: y } : { by: 'month', n: y * 12 + +d.slice(5, 7) - +now.slice(5, 7) }); scrollTo({ top: 0, behavior: 'smooth' }); };
-  return html`<div class="pad-x sumtop"><${Seg} label="Period" value=${by} onChange=${v => set({ by: v, n: 0 })} options=${[['week', '7 days'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']]} />
+  return html`<${HealthCard} /><div class="pad-x sumtop"><${Seg} label="Period" value=${by} onChange=${v => set({ by: v, n: 0 })} options=${[['week', '7 days'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']]} />
       <div class=${'tnav' + (by === 'all' ? ' mid' : '')}>${by !== 'all' && html`<button class="iconbtn" aria-label="Earlier" disabled=${p.from <= first} onClick=${() => set({ by, n: n - 1 })}><${Icon} n="back" /></button>`}<h2 aria-live="polite">${title}</h2>${by !== 'all' && html`<button class="iconbtn" aria-label="Later" disabled=${n >= 0} onClick=${() => set({ by, n: n + 1 })}><${Icon} n="next" /></button>`}</div>
       ${any ? html`<p class="note sumvs">Compared with ${between(...p.was)}</p>` : by === 'all' ? html`<p class="note sumvs">Since ${fFull(first)}</p>` : ''}</div>
     ${!got.length ? html`<p class="chart-empty">Nothing recorded in this time.</p>` : html`<${Lanes} key=${by + n} o=${o} p=${p} open=${open} />

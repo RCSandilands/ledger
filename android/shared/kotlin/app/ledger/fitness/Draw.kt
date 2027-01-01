@@ -109,6 +109,12 @@ class Draw(private val k: Float) {
     /** An empty box or a ticked one, for something to tick. */
     fun box(size: Float, on: Boolean, c: Int, mark: Int, line: Int) = if (on) tick(size, true, c, mark, line) else make(size, size) { drawCircle(size / 2, size / 2, size * 0.42f, pen(line, size * 0.09f)) }
     /** A soft circle for an icon to sit on. */
+    fun face(size: Float, mood: Int, c: Int) = make(size, size) {
+        val p = pen(c, size * .085f); val r = size / 2; drawCircle(r, r, r - p.strokeWidth / 2 - size * .02f, p); val eye = pen(c); drawCircle(size * .35f, size * .4f, size * .058f, eye); drawCircle(size * .65f, size * .4f, size * .058f, eye)
+        val bend = (mood - 3) * size * .1f; val y = size * .66f - bend * .5f; drawPath(android.graphics.Path().apply { moveTo(size * .31f, y); quadTo(r, y + bend * 2, size * .69f, y) }, p)
+    }
+    /** Five bars that rise, with as many filled as it was hard. */
+    fun effort(w: Float, h: Float, n: Int, c: Int, track: Int) = make(w, h) { val gap = w * .07f; val b = (w - gap * 4) / 5; for (i in 0..4) { val top = h * (.68f - i * .17f); drawRoundRect(i * (b + gap), top, i * (b + gap) + b, h, b * .35f, b * .35f, pen(if (i < n) c else track)) } }
     fun disc(size: Float, c: Int) = make(size, size) { drawCircle(size / 2, size / 2, size / 2, pen(Color.argb(44, Color.red(c), Color.green(c), Color.blue(c)))) }
     /** One piece for each step of the way, with the ones that are done filled in. */
     fun steps(w: Float, h: Float, n: Int, on: Int, c: Int, track: Int) = make(w, h) {

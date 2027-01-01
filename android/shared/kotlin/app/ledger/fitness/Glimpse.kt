@@ -46,6 +46,9 @@ class Vital(val k: String, val name: String, val unit: String, val v: Double, va
 }
 /** The meal it is likely to be at this hour, the same as on the phone. */
 fun mealAt(h: Int) = if (h < 11) "b" else if (h < 15) "l" else if (h < 17) "s" else if (h < 22) "d" else "s"
+/** How someone can feel, and how hard a workout can be, from 1 to 5. The same words as on the phone. */
+val MOODS = listOf("Rough", "Low", "OK", "Good", "Great")
+val EFFORT = listOf("Very easy", "Easy", "Moderate", "Hard", "All out")
 val MEALS = linkedMapOf("b" to "Breakfast", "l" to "Lunch", "d" to "Dinner", "s" to "Snack")
 /** What Samsung's body scan has to be told before it can work anything out. */
 class Who(val cm: Double, val kg: Double, val male: Boolean, val age: Int)
@@ -105,12 +108,17 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
     val accent = colour(j.word("accent"))
     /** For recording on the watch: the highest heart rate the zones use, and a planned session with parts to follow if there is one today. */
     val top = now?.optJSONObject("run")?.int("top") ?: 0
+    /** The paces to train at, worked out on the phone from recent runs: name, quick end and slow end, in seconds a kilometre. */
+    val paces: List<Triple<String, Int, Int>> = now?.optJSONObject("run")?.optJSONArray("paces").objects().mapNotNull { x -> Triple(x.word("n"), x.int("q"), x.int("s")).takeIf { it.first.isNotEmpty() && it.second in 120..1200 && it.third >= it.second } }
     val who: Who? = now?.optJSONObject("me")?.let { m -> Who(m.num("cm") ?: 0.0, m.num("kg") ?: 0.0, m.word("sex") == "male", m.int("age")) }?.takeIf { it.cm in 100.0..250.0 && it.age in 10..120 }
     val runPlan: JSONObject? = if (fresh) now?.optJSONObject("run")?.optJSONObject("plan")?.takeIf { (it.optJSONArray("segs")?.length() ?: 0) > 0 } else null
     val days: List<Day> = j.optJSONArray("days").objects().mapNotNull { d -> d.day("date")?.let { Day(it, d.word("top"), d.word("big"), d.word("sub"), d.word("kind")) } }.filter { it.big.isNotEmpty() }.sortedBy { it.date }
     val day = days.firstOrNull { it.date == today }
     /** Today's session, or the next one there is. */
     val next = days.firstOrNull { it.date >= today && (it.session || it.kind.isEmpty() && it.date == today) }
+
+    /** How they said they feel today, 1 to 5. Nothing tapped yet, or taken back, is null. */
+    val mood: Int? = (mine.lastOrNull { it.optString("k") == "mood" }?.optInt("v") ?: if (fresh) now?.int("mood") ?: 0 else 0).takeIf { it in 1..5 }
 
     /** Food added on the watch today that the pages have not counted yet, less any taken back. */
     private val ate = kept("eat")
@@ -250,7 +258,7 @@ class Taps(raw: String?) {
     fun add(t: JSONObject): Boolean {
         val k = t.optString("k"); val u = t.optString("u"); if (u.isNotEmpty() && u in seen) return false
         if (u.isNotEmpty()) { seen += u; while (seen.size > 60) seen.removeAt(0) }
-        if (!(k == "water" && t.optInt("ml").let { it != 0 && it in -5000..5000 } || (k == "habit" || k == "shop") && t.optString("id").isNotEmpty() || k == "set" || k == "rest" && t.optInt("add") in 0..120 || k == "caf" && t.optString("id").isNotEmpty() && t.optLong("at") > 0 || k == "kg" && t.optDouble("v").let { it in 25.0..400.0 } || k == "heat" && t.optString("id").isNotEmpty() && t.optInt("s") in 20..10_800 || k == "gym" && t.optJSONObject("v")?.optJSONArray("items").let { it != null && it.length() in 1..60 } || k == "read" && t.optJSONObject("v")?.length().let { it != null && it in 1..12 } || k == "ecg" && t.optString("v").length in 400..12_000 || k == "eat" && t.optString("id").isNotEmpty() && t.optLong("at") > 0 || k == "did" && t.optString("id").isNotEmpty() && t.optLong("at") > 0 && t.optInt("s") in 60..43_200 || k == "say" && t.optString("t").trim().length in 2..300) || t.optString("date").isEmpty()) return false
+        if (!(k == "water" && t.optInt("ml").let { it != 0 && it in -5000..5000 } || (k == "habit" || k == "shop") && t.optString("id").isNotEmpty() || k == "set" || k == "rest" && t.optInt("add") in 0..120 || k == "caf" && t.optString("id").isNotEmpty() && t.optLong("at") > 0 || k == "kg" && t.optDouble("v").let { it in 25.0..400.0 } || k == "heat" && t.optString("id").isNotEmpty() && t.optInt("s") in 20..10_800 || k == "gym" && t.optJSONObject("v")?.optJSONArray("items").let { it != null && it.length() in 1..60 } || k == "read" && t.optJSONObject("v")?.length().let { it != null && it in 1..12 } || k == "ecg" && t.optString("v").length in 400..12_000 || k == "eat" && t.optString("id").isNotEmpty() && t.optLong("at") > 0 || k == "did" && t.optString("id").isNotEmpty() && t.optLong("at") > 0 && t.optInt("s") in 60..43_200 || k == "mood" && t.optInt("v", -1) in 0..5 || k == "felt" && t.optString("id").length in 5..24 && t.optInt("v") in 0..5 || k == "say" && t.optString("t").trim().length in 2..300) || t.optString("date").isEmpty()) return false
         wait += t; while (wait.size > 500) wait.removeAt(0)
         return true
     }
@@ -274,6 +282,10 @@ class Taps(raw: String?) {
         fun eat(b: Bite, x: Double, meal: String, off: Boolean = false, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "eat").put("id", b.id).put("n", b.name).put("v", JSONArray(b.v)).put("x", x).put("m", meal).put("at", at).put("date", date.toString()).apply { if (off) put("off", true) }
         /** A workout that is over: which, seconds, kilometres if there were any, and how many seconds ago it ended. */
         fun did(a: Act, secs: Int, km: Double, ago: Int = 0, off: Boolean = false, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "did").put("id", a.id).put("n", a.name).put("s", secs).put("at", at).put("date", date.toString()).apply { if (km > 0) put("d", km); if (ago > 0) put("ago", ago); if (off) put("off", true) }
+        /** How they feel, 1 to 5, or 0 to take it back. */
+        fun mood(v: Int, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "mood").put("v", v).put("at", at).put("date", date.toString())
+        /** How hard a workout was, 1 to 5. `id` is the name the watch gave it. */
+        fun felt(id: String, v: Int, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "felt").put("id", id).put("v", v).put("at", at).put("date", date.toString())
         /** What someone said they ate, for the phone to read. */
         fun say(t: String, meal: String, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "say").put("t", t.trim().take(300)).put("m", meal).put("at", at).put("date", date.toString())
         fun kg(v: Double, at: Long = System.currentTimeMillis(), date: LocalDate = LocalDate.now()): JSONObject = JSONObject().put("k", "kg").put("v", v).put("at", at).put("date", date.toString())

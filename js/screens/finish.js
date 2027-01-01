@@ -13,6 +13,7 @@ import { Count } from '../ui/charts.js';
 import { BodyPair } from '../ui/bodymap.js';
 import { workoutTitle, workoutAwards, awardText, minutes } from './common.js';
 import { shareWorkout } from './share.js';
+import { Effort } from './felt.js';
 import { beginClass } from './classes.js';
 import { muscleWords } from './common.js';
 import { plural } from './plan.js';
@@ -45,6 +46,7 @@ export function Finish({ w }) {
   const fin = m.p?.days[w.plan.d] && classOn(m.p.days[w.plan.d], w.plan.w, 'then'), v = m.g ? m.g.passed / m.g.total : 0;
   return html`<div class="fin-top" style=${`--c:${tint(w.plan?.d || 0)}`}><${Cover} x=${leadOf(xs)} /><div><small>Done${w.with ? `, with ${w.with}` : ''}</small><h1>${workoutTitle(w)}</h1><p>${sayWell(w, won, m, vol)}</p></div></div>
     <dl class="fin-f">${facts.map(([n, t]) => html`<div><dd>${n}</dd><dt>${t}</dt></div>`)}</dl>
+    <div class="pad-x fin-e"><${Effort} w=${w} /></div>
     ${won.length > 0 && html`<section class="fin-w" aria-label="Records">${won.slice(0, 4).map((a, i) => html`<${Beat} a=${a} w=${w} i=${i} />`)}${won.length > 4 && html`<p>And ${won.length - 4} more</p>`}</section>`}
     ${top.length > 0 && html`<section class="card fin-m"><div><h2>What it worked</h2><p class="mut">${muscleWords(top.filter(x => x[1] >= max * .4).slice(0, 4).map(x => x[0]))}</p></div><${BodyPair} lit=${top.map(x => x[0])} levels=${Object.fromEntries(top.map(([k, x]) => [k, x / max]))} /></section>`}
     <section class="card fin-p"><h2>${m.n === 1 ? 'One day trained this week' : `${m.n} days trained this week`}</h2><div class="fin-d" aria-hidden="true">${m.days.map((on, i) => html`<span class=${on ? 'on' : ''}><i>${on && html`<${Icon} n="check" s="16" />`}</i>${'MTWTFSS'[i]}</span>`)}</div>

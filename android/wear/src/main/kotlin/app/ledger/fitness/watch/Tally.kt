@@ -16,16 +16,19 @@ enum class Sort(val id: String, val title: String, val far: Boolean, val out: Bo
     val wheels get() = this == RIDE || this == SPIN
     companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: RUN }
 }
-/** One part of a planned session. m is metres to cover, or 0 when it goes by time. */
-class Seg(val k: String, val s: Int, val m: Int) {
+/** One part of a planned session. m is metres to cover, or 0 when it goes by time. `quick` and `slow` are the pace to keep between, in seconds a kilometre, or 0 where any will do. */
+class Seg(val k: String, val s: Int, val m: Int, val quick: Int = 0, val slow: Int = 0) {
+    val pace get() = if (quick in 120..1200 && slow in quick..1500) Band(quick, slow) else null
     val name get() = when (k) { "W" -> "Walk"; "E" -> "Easy"; "R" -> "Run"; "S" -> "Steady"; "F" -> "Fast"; else -> "Go" }
-    companion object { fun list(a: JSONArray?): List<Seg> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Seg(it.optString("k"), it.optDouble("s", 0.0).toInt(), it.optDouble("m", 0.0).toInt()) }.filter { it.s > 0 || it.m > 0 } }
+    companion object { fun list(a: JSONArray?): List<Seg> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Seg(it.optString("k"), it.optDouble("s", 0.0).toInt(), it.optDouble("m", 0.0).toInt(), it.optJSONArray("p")?.optInt(0) ?: 0, it.optJSONArray("p")?.optInt(1) ?: 0) }.filter { it.s > 0 || it.m > 0 } }
 }
-/** Something to aim for: km, min or zone (1 to 5). */
-class Aim(val k: String, val v: Double) { val text get() = when (k) { "km" -> "${v.trim()} km"; "min" -> "${v.trim()} min"; "zone" -> "Zone ${v.toInt()}"; else -> "None" } }
+/** A pace to keep between, in seconds a kilometre. */
+class Band(val quick: Int, val slow: Int) { val text get() = if (slow - quick < 3) clock(quick.toDouble()) else "${clock(quick.toDouble())} to ${clock(slow.toDouble())}" }
+/** Something to aim for: km, min, zone (1 to 5) or pace, which is kept between v and `to` seconds a kilometre. */
+class Aim(val k: String, val v: Double, val to: Double = v) { val band get() = if (k == "pace" && v >= 120 && to >= v) Band(v.roundToInt(), to.roundToInt()) else null; val text get() = when (k) { "pace" -> "${band?.text} a km"; "km" -> "${v.trim()} km"; "min" -> "${v.trim()} min"; "zone" -> "Zone ${v.toInt()}"; else -> "None" } }
 class Split(val secs: Double, val hr: Int, val cad: Int)
-/** Something worth a buzz. */
-class Cue(val k: String, val say: String)
+/** Something worth a buzz: said out loud, and the same in fewer words for the screen. */
+class Cue(val k: String, val say: String, val see: String = say)
 
 fun Double.trim(): String = if (this % 1.0 == 0.0) "${toInt()}" else String.format(Locale.UK, "%.1f", this)
 fun clock(s: Double): String { val n = s.toInt(); return if (n >= 3600) "%d:%02d:%02d".format(n / 3600, n / 60 % 60, n % 60) else "%d:%02d".format(n / 60, n % 60) }
@@ -95,6 +98,21 @@ class Tally(val sort: Sort, val top: Int = 0, val aim: Aim? = null, val segs: Li
     private var met = false
     private var wrong = 0L
     private var told = 0L
+    /** Whether to buzz when the pace is off. Where it stands is shown either way. */
+    var guide = true
+    private var side = 0
+    private var since = 0L
+    private var off = false
+    /** Seconds before it says so again. Longer each time, as someone who has not changed by then has chosen not to. */
+    private var gap = 45
+    private var paceAt = 0L
+    /** Seconds run at the pace aimed for, and seconds there was one to run at. */
+    var paceOk = 0.0; private set
+    var paceAll = 0.0; private set
+    /** The pace to keep now: the one for this part of the plan, or the one they chose. Only a run has one. */
+    val target: Band? get() = if (sort != Sort.RUN) null else if (segs.isNotEmpty()) segs.getOrNull(seg)?.pace else aim?.band
+    /** 1 for too fast, -1 for too slow, 0 for on pace, null where there is nothing to go by yet. A little either side is let go, and going gently on an easy part is never wrong by much. */
+    fun side(at: Long = now): Int? { val b = target ?: return null; val v = speed(at); if (v < .6) return null; val p = 1000 / v; return if (p < b.quick * .97) 1 else if (p > b.slow * (if (segs.getOrNull(seg)?.k == "E") 1.12 else 1.03)) -1 else 0 }
 
     /** Moving time in seconds, at `at` or as of the last reading. */
     fun secs(at: Long = now): Double = if (start == 0L) 0.0 else ((if (end > 0) end else if (held > 0) held else maxOf(at, start)) - start - lost) / 1000.0
@@ -119,7 +137,7 @@ class Tally(val sort: Sort, val top: Int = 0, val aim: Aim? = null, val segs: Li
         val out = mutableListOf<Cue>(); if (t > now) now = t
         when (p[0]) {
             "s" -> if (start == 0L) { start = t; now = t }
-            "p" -> if (on) { held = t; tail.clear() }
+            "p" -> if (on) { held = t; tail.clear(); since = 0; paceAt = 0 }
             "r" -> if (held > 0) { lost += t - held; held = 0; tail.clear(); hrAt = 0; kick = true }
             "x" -> if (end == 0L && start > 0) { if (held > 0) { lost += t - held; held = 0 }; end = t }
             "h" -> n(2)?.toInt()?.takeIf { it in 30..240 }?.let { b -> beat(t, b, out) }
@@ -138,11 +156,11 @@ class Tally(val sort: Sort, val top: Int = 0, val aim: Aim? = null, val segs: Li
             "y" -> n(2)?.toInt()?.takeIf { it in 30..240 && end > 0 }?.let { rec += ((t - end) / 1000).toInt() to it }
             "f" -> listOf("ct", "vo", "vr", "sl").forEachIndexed { i, k -> n(i + 2)?.takeIf { it > 0 && on }?.let { form.getOrPut(k) { mutableListOf() } += it } }
         }
-        if (on) { parts(t, out); clocks(t, out) }
+        if (on) { parts(t, out); clocks(t, out); if (p[0] == "d") steady(t, out) }
         return out
     }
     /** Called every second, so that a goal in time is met on time even when nothing else comes in. */
-    fun tick(at: Long): List<Cue> { val out = mutableListOf<Cue>(); if (on) { if (at > now) now = at; parts(at, out); clocks(at, out) }; return out }
+    fun tick(at: Long): List<Cue> { val out = mutableListOf<Cue>(); if (on) { if (at > now) now = at; parts(at, out); clocks(at, out); steady(at, out) }; return out }
     private var kick = false
 
     private fun beat(t: Long, b: Int, out: MutableList<Cue>) {
@@ -161,14 +179,26 @@ class Tally(val sort: Sort, val top: Int = 0, val aim: Aim? = null, val segs: Li
         tail.addLast(t to d); while (tail.size > 2 && t - tail[1].first > 18_000) tail.removeFirst()
         if (aim?.k == "km") { val m = aim.v * 1000; if (!met && d >= m) { met = true; out += Cue("done", "That is your ${aim.v.trim()} kilometres, in ${said(s1)}.") } else if (!half && !met && aim.v >= 2 && d >= m / 2) { half = true; out += Cue("half", "Halfway.") } }
     }
+    /**
+     * Says when the pace has been off for a quarter of a minute, and once more when it is right again. The first minute, and the
+     * first half minute of each part, are left alone, as the speed is still settling and so is the runner.
+     */
+    private fun steady(t: Long, out: MutableList<Cue>) {
+        val b = target; val s = side(t); val dt = if (paceAt > 0) ((t - paceAt) / 1000.0).coerceIn(0.0, 5.0) else 0.0; paceAt = t
+        if (b == null || s == null || secs(t) < 60 || secs(t) - segS < 30) { since = 0; side = 0; if (b == null) off = false; return }
+        paceAll += dt; if (s == 0) paceOk += dt; if (s != side || since == 0L) { side = s; since = t }; if (!guide) return
+        val p = said(1000 / speed(t))
+        if (s != 0) { if (t - since >= 15_000 && (t - told) / 1000 >= (if (off) gap else 45)) { gap = if (off) (gap * 2).coerceAtMost(360) else 90; told = t; off = true; out += if (s > 0) Cue("slow", "Ease off. You are at $p a kilometre.", "Too fast. Aim for ${b.text}") else Cue("quick", "Pick it up. You are at $p a kilometre.", "Too slow. Aim for ${b.text}") } }
+        else if (off && t - since >= 10_000) { off = false; out += Cue("right", "That is the pace.", "On pace") }
+    }
     private fun clocks(t: Long, out: MutableList<Cue>) {
         if (aim?.k != "min") return; val s = secs(t); val all = aim.v * 60
         if (!met && s >= all) { met = true; out += Cue("done", "That is your ${aim.v.trim()} minutes.") } else if (!half && !met && aim.v >= 10 && s >= all / 2) { half = true; out += Cue("half", "Halfway.") }
     }
     private fun parts(t: Long, out: MutableList<Cue>) {
         val x = segs.getOrNull(seg) ?: return; val l = left(t) ?: return; if (l.first > 0) return
-        val s = if (l.second) secs(t) else segS + x.s; parts += (s - segS) to (dist - segM); segS = s; segM = if (l.second) segM + x.m else dist; seg++
-        val y = segs.getOrNull(seg); out += if (y == null) Cue("done", "That is the whole session. Carry on if you like.") else Cue("part", "${y.name}, ${if (y.m > 0 && sort.far) if (y.m >= 1000) "${(y.m / 1000.0).trim()} kilometres" else "${y.m} metres" else said(y.s.toDouble())}.")
+        val s = if (l.second) secs(t) else segS + x.s; parts += (s - segS) to (dist - segM); segS = s; segM = if (l.second) segM + x.m else dist; seg++; since = 0; side = 0; off = false; told = 0
+        val y = segs.getOrNull(seg); out += if (y == null) Cue("done", "That is the whole session. Carry on if you like.") else { val w = "${y.name}, ${if (y.m > 0 && sort.far) if (y.m >= 1000) "${(y.m / 1000.0).trim()} kilometres" else "${y.m} metres" else said(y.s.toDouble())}"; Cue("part", "$w.", if (target == null) w else "$w at ${target!!.text}") }
     }
     private fun spot(la: Double, lo: Double) {
         val o = first ?: doubleArrayOf(la, lo).also { first = it }; val x = ((lo - o[1]) * PI / 180 * cos(o[0] * PI / 180) * 6371000).toFloat(); val y = ((la - o[0]) * PI / 180 * 6371000).toFloat()
@@ -190,7 +220,7 @@ class Tally(val sort: Sort, val top: Int = 0, val aim: Aim? = null, val segs: Li
             for (p in l) when (p[0]) { "p" -> if (from == null) from = at(p); "r" -> { br = true; from?.let { stops.put(JSONArray().put(it).put(at(p))) }; from = null }; "g" -> if (p.size > 5) { g.put(at(p)).put(num(p[2])).put(num(p[3])).put(num(p[4])).put(num(p[5])).put(if (br) 1 else 0); br = false } }
             val f = JSONObject(); listOf("ct", "vo", "vr", "sl").forEachIndexed { i, k -> val a = JSONArray(); l.forEach { if (it[0] == "f") it.getOrNull(i + 2)?.toDoubleOrNull()?.let { v -> a.put(at(it)).put(v) } }; if (a.length() > 0) f.put(k, a) }
             fun two(x: List<Pair<Double, Double>>) = JSONArray().apply { x.forEach { put(JSONArray().put(it.first.roundToInt()).put(it.second.roundToInt())) } }
-            return JSONObject().put("v", 1).put("id", id).put("kind", t.sort.id).put("start", t.start).put("end", t.end).put("secs", Math.round(t.secs())).put("m", Math.round(t.dist)).put("kcal", Math.round(t.kcal)).put("steps", t.steps).put("up", Math.round(t.up)).put("down", Math.round(t.down)).put("floors", Math.round(t.floors)).put("vo2", Math.round(t.vo2 * 10) / 10.0).apply { if (t.sweat > 0) put("sweat", Math.round(t.sweat)) }
+            return JSONObject().put("v", 1).put("id", id).put("kind", t.sort.id).put("start", t.start).put("end", t.end).put("secs", Math.round(t.secs())).put("m", Math.round(t.dist)).put("kcal", Math.round(t.kcal)).put("steps", t.steps).put("up", Math.round(t.up)).put("down", Math.round(t.down)).put("floors", Math.round(t.floors)).put("vo2", Math.round(t.vo2 * 10) / 10.0).apply { if (t.sweat > 0) put("sweat", Math.round(t.sweat)); if (t.paceAll >= 60) put("pace", JSONObject().put("ok", Math.round(t.paceOk)).put("all", Math.round(t.paceAll)).apply { t.aim?.band?.let { if (t.segs.isEmpty()) put("p", JSONArray().put(it.quick).put(it.slow)) } }) }
                 .put("hr", pairs("h")).put("d", pairs("d")).put("c", pairs("c")).put("e", pairs("e")).put("gps", g).put("f", f).put("stops", stops).put("laps", two(t.laps)).put("parts", two(t.parts)).put("rec", JSONArray().apply { t.rec.forEach { put(it.first).put(it.second) } }).apply { if (plan != null) put("plan", plan) }
         }
     }

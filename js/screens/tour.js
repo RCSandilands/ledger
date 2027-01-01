@@ -34,6 +34,7 @@ export const FULL = [
   ['Food', 'shopping', null, 'A list for your supermarket', 'It fills in from your meals. Pick a shop to see roughly what the whole list costs there, and at the others.'],
   ['Food', 'budget', null, 'What food costs', 'Set a weekly amount, read receipts, and see roughly what each recipe and your shopping list will come to.'],
   ['Wellbeing', 'wellbeing', null, 'Beyond the gym', 'Water, sleep, steps and mood take a few taps. There are breathing exercises and a period log too, if you want them.'],
+  ['Wellbeing', 'health', null, 'Four scores, one page', 'Sleep, energy, training and body side by side. Tap one to see what moved it.'],
   ['Wellbeing', 'sleep', null, 'Sleep and heart', 'Your nights, resting heart rate and how they move over the weeks.'],
   ['Wellbeing', 'caffeine', null, 'When coffee wears off', 'What is likely still in you now and at bedtime. Tap a drink to see what one more would do, before you have it.'],
   ['Wellbeing', 'heat', null, 'Saunas, steam and cold', 'Time a sauna, steam room or cold plunge, round by round, with what to do before and after.'],

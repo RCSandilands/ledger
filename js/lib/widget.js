@@ -11,13 +11,14 @@ import { doses, bedtime, usual, DRINKS } from './caffeine.js';
 import { heatOf, KINDS as HEATS, secsOf } from './heat.js';
 import { progress } from './plan.js';
 import { whenIs } from './slots.js';
+import { shape, mine } from './runs.js';
 import { shopping, ahead, mealOf, isLogged } from './eat.js';
 import { keeps } from './cost.js';
 import { weekSpend, pounds } from './cost.js';
 import { facing } from './guide.js';
 import { topRate } from './health.js';
 import { runParts, runOf, nounOf } from './programmes.js';
-import { sess } from './events.js';
+import { sess, pacesFrom } from './events.js';
 import { counts } from './session.js';
 import { foodsFor, actsFor, lately, vitals, recentFor } from './wristlog.js';
 import { stopped, liveLife } from './life.js';
@@ -50,10 +51,13 @@ export function widgets(S, now, o) {
   } };
 }
 /** Today's planned run or ride with its parts, in the shape the watch follows. */
+/** What each kind of running is aimed at, in seconds a kilometre: from the plan's own 5K time, or the best of someone's recent runs. */
+export const pacesFor = (S, now, p) => { const t5 = p?.opts?.t5 || shape(mine(S.workouts), now)?.t5; return t5 > 0 ? Object.fromEntries(Object.entries(pacesFrom(t5)).map(([k, l]) => [k, l.map(Math.round)])) : null; };
+const NAMED = [['E', 'Easy'], ['S', 'Steady'], ['F', 'Fast']];
 export function runToday(S, now) {
   const day = weekOf(S, now, now)[0]; for (const x of day.due) { const p = S.plans.find(q => q.id === x.pid); if (!p) continue; let segs, sort = 'run';
     if (p.kind === 'run') { const n = nounOf(p); if (n === 'swim') continue; segs = runParts(p, x.w, x.d); sort = n === 'ride' ? 'bike' : runOf(p).sport === 'hike' ? 'hike' : 'run'; } else if (p.kind === 'event') { const s = sess(p, x.w, x.d); if (!['run', 'ride', 'hike'].includes(s.kind) || !s.segs?.length) continue; segs = s.segs; sort = { ride: 'bike', hike: 'hike' }[s.kind] || 'run'; } else continue;
-    return { name: x.name, pid: x.pid, w: x.w, d: x.d, sort, segs: segs.slice(0, 60).map(({ k, s, m }) => ({ k, s: Math.round(s), ...(m > 0 && { m: Math.round(m) }) })) }; }
+    const P = sort === 'run' && pacesFor(S, now, p); return { name: x.name, pid: x.pid, w: x.w, d: x.d, sort, segs: segs.slice(0, 60).map(({ k, s, m }) => ({ k, s: Math.round(s), ...(m > 0 && { m: Math.round(m) }), ...(P?.[k] && { p: P[k] }) })) }; }
   return null;
 }
 /** The parts that need recipes, a plan or a workout. Each is left out when there is nothing to say. */
@@ -80,7 +84,8 @@ export function more(S, now, o) {
     if (l.length) out.shop = { n: l.length, got: l.filter(x => x.got).length, items: l.sort((a, z) => a.got - z.got).slice(0, 14) };
   }
   // For recording on the watch: what heart rate zones are worked out from, and today's run in parts if one is planned.
-  const top = topRate(p0), due = runToday(S, now); if (top || due) out.run = { top: top?.v || 0, ...(due && { plan: due }) };
+  const top = topRate(p0), due = runToday(S, now); const P = pacesFor(S, now, S.plans.find(x => x.on && x.opts?.t5)); if (top || due || P) out.run = { top: top?.v || 0, ...(due && { plan: due }), ...(P && { paces: NAMED.map(([k, n]) => ({ n, q: P[k][0], s: P[k][1] })) }) };
+  const mood = S.days[now]?.mood; if (mood) out.mood = mood;
   // A body scan on the watch cannot be worked out without these.
   const b0 = p0.body, kg0 = S.bodyweight?.at(-1)?.v || p0.target?.kg; if (b0?.cm && b0.born && b0.sex) out.me = { cm: b0.cm, sex: b0.sex, age: +now.slice(0, 4) - b0.born, ...(kg0 && { kg: r1(kg0) }) };
   const w = S.active; if (w && !w.duo && o.name) { const st = facing(w), n = st.now, s = n && (n.k === 'warm' ? n.p : n.e.sets[n.i]); if (st.list.length) out.live = { title: w.title || 'Workout', ex: n ? o.name(n.k === 'warm' ? n.p.ex : n.e.ex) : 'All done', set: n?.no || 1, of: n?.of || 1, what: n ? n.k === 'warm' ? 'Warm-up' : o.say(s) : '', next: st.next ? o.name(st.next.k === 'warm' ? st.next.p.ex : st.next.e.ex) : '', rest: S.rest && !S.rest.hold && S.rest.end > Date.now() ? S.rest.end : 0, done: !n }; }
@@ -89,9 +94,9 @@ export function more(S, now, o) {
 /** What a plan on hold says in place of its week. */
 const pausedTo = (p, now) => { const to = liveLife(p, now).find(l => l.rest)?.to; return to && to < addDays(now, 300) ? `On hold until ${new Date(addDays(to, 1) + 'T12:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}` : 'On hold'; };
 const HOUR = 36e5;
-/** Works out what taps on widgets and the watch add up to. Anything odd is left out. Gives { water: Map(date, ml), ticks: [[date, id, on]], shop: [[key, on]], sets: how many were finished on the watch, caf: [[date, {at, k, n, mg}, taken back]], heat: [[date, session]], kgs: [[date, kg]], gyms: whole workouts }. A set pressed before `since`, when this workout began, belongs to an older one. */
+/** Works out what taps on widgets and the watch add up to. Anything odd is left out. Gives { water: Map(date, ml), ticks: [[date, id, on]], shop: [[key, on]], sets: how many were finished on the watch, caf: [[date, {at, k, n, mg}, taken back]], heat: [[date, session]], kgs: [[date, kg]], gyms: whole workouts, moods: [[date, 1 to 5 or 0 for none]], felt: [{id, v, date}], how hard workouts were }. A set pressed before `since`, when this workout began, belongs to an older one. */
 export function taps(list, now, since = 0) {
-  const water = new Map(), ticks = [], shop = [], moves = [], caf = [], heat = [], kgs = [], gyms = []; let sets = 0;
+  const water = new Map(), ticks = [], shop = [], moves = [], caf = [], heat = [], kgs = [], gyms = [], moods = [], felt = []; let sets = 0;
   for (const x of Array.isArray(list) ? list : []) {
     const d = String(x?.date || ''); if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > now || d < addDays(now, -14)) continue; const at = +x.at;
     if (x.k === 'water' && Number.isFinite(x.ml) && x.ml && Math.abs(x.ml) <= 2000) water.set(d, (water.get(d) || 0) + Math.round(x.ml));
@@ -102,7 +107,9 @@ export function taps(list, now, since = 0) {
     else if (x.k === 'caf' && at > 0) { const q = DRINKS.find(q => q[0] === x.id), t = new Date(at), m = t.getHours() * 60 + t.getMinutes(); if (q) caf.push([m < 300 ? addDays(d, -1) : d, { at: m, k: q[0], n: q[1], mg: q[2] }, !!x.off]); }
     else if (x.k === 'kg' && x.v >= 25 && x.v <= 400) kgs.push([d, Math.round(x.v * 10) / 10]);
     else if (x.k === 'heat' && Object.hasOwn(HEATS, x.id) && at > 0 && x.s >= 20 && x.s <= 3 * HOUR / 1000) heat.push([d, { k: x.id, s: Math.round(x.s), n: Math.max(1, Math.min(12, Math.round(+x.n) || 1)), at, ...(x.hr > 30 && x.hr < 240 && { hr: Math.round(x.hr) }) }]);
+    else if (x.k === 'mood' && [0, 1, 2, 3, 4, 5].includes(x.v)) moods.push([d, x.v]);
+    else if (x.k === 'felt' && [0, 1, 2, 3, 4, 5].includes(x.v) && /^[wgd]\d{10,16}$/.test(x.id)) felt.push({ id: x.id, v: x.v, date: d });
     else if (x.k === 'gym' && x.v && typeof x.v === 'object') gyms.push(x.v);
   }
-  return { water, ticks, shop, sets, moves, caf, heat, kgs, gyms };
+  return { water, ticks, shop, sets, moves, caf, heat, kgs, gyms, moods, felt };
 }

@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.wear.ambient.AmbientLifecycleObserver
+import app.ledger.fitness.EFFORT
 import app.ledger.fitness.Look
 import app.ledger.fitness.named
 import java.time.Instant
@@ -35,6 +36,8 @@ class RunPage : Kit() {
     private val main = Handler(Looper.getMainLooper())
     /** pick, ready, goal, count, live or sum. */
     private var at = "pick"
+    /** Kept on this page until it is answered or passed over, once for each recording. */
+    private var felt = mutableMapOf<String, Int>()
     private var drawn = ""
     private var face: RunFace? = null
     private var scroll: ScrollView? = null
@@ -70,9 +73,9 @@ class RunPage : Kit() {
         if (live) at = "live" else if (Go.is_ in listOf("rest", "done") && Go.tally != null && at == "live") { at = "sum"; looking = Go.id } else if (at == "live" || at in listOf("ready", "count") && Go.is_ == "") at = "pick"
         val key = "$at/${if (at == "live") "${Go.is_}${Go.id}" else if (at == "ready") "${Go.sort}${Go.gps}${Go.beat}${Go.other}${Go.is_}${Go.aim?.text}${Go.plan != null}" else if (at == "sum") "$looking${Go.is_}${if (Go.is_ == "rest") Go.tally?.rec?.size else 0}${Kept.list(this).firstOrNull { it.optString("id") == looking }?.optBoolean("sent")}" else if (at == "pick") Go.why else ""}"
         if (key == drawn && !all) { face?.invalidate(); return }; drawn = key; look = Look(false, glimpse.accent)
-        when (at) { "live" -> live(); "ready" -> ready(); "goal" -> goal(); "count" -> {} ; "sum" -> sum(); else -> pick() }
+        when (at) { "live" -> live(); "ready" -> ready(); "goal" -> goal(); "own" -> own(); "count" -> {} ; "sum" -> sum(); "felt" -> rate(); else -> pick() }
     }
-    private fun clear() { face = null; val y = scroll?.scrollY ?: 0; scroll = null; page.removeAllViews(); keep = y }
+    private fun clear() { turn = null; face = null; val y = scroll?.scrollY ?: 0; scroll = null; page.removeAllViews(); keep = y }
     private var keep = 0
     private fun roll(all: LinearLayout, same: Boolean) {
         clear(); all.setPadding(px(w * 0.07f), px(w * 0.16f), px(w * 0.07f), px(w * 0.24f)); val y = if (same) keep else 0
@@ -88,6 +91,7 @@ class RunPage : Kit() {
         val past = Kept.list(this).take(6); if (past.isNotEmpty()) { all.addView(text("Your last ones", 15f, look.mut).top(16f)); past.forEach { x -> val s = Sort.of(x.optString("kind")); val day = Instant.ofEpochMilli(x.optLong("start")).atZone(ZoneId.systemDefault()).toLocalDate(); all.addView(line(pick(s), named(day, LocalDate.now()), listOf(if (s.far) "${far(x.optDouble("m"))} km" else s.title, clock(x.optDouble("secs"))).joinToString(", ") + if (x.optBoolean("sent")) "" else ". Waiting for your phone") { looking = x.optString("id"); at = "sum"; show() }) } }
         all.addView(text("Settings", 15f, look.mut).top(16f)); val auto = Go.autoPause(this); val voice = Go.voice(this)
         all.addView(line(null, "Pause by itself", "When you stop moving", right = if (auto) "On" else "Off") { Go.autoPause(this, !auto); show(true) }); all.addView(line(null, "Speak", "Each kilometre, out loud", right = if (voice) "On" else "Off") { Go.voice(this, !voice); show(true) })
+        val guide = Go.guide(this); all.addView(line(null, "Pace buzz", "When you run too fast or too slow", right = if (guide) "On" else "Off") { Go.guide(this, !guide); show(true) })
         roll(all, drawn.startsWith("pick"))
     }
     private var chosen: Pair<Sort, Boolean>? = null
@@ -106,14 +110,23 @@ class RunPage : Kit() {
         if (Go.is_ == "bad") { page.addView(ScrollView(this).apply { addView(col(text(s.title, 19f, look.ink, true), text(Go.why, 15f, look.mut, lines = 8).top(8f), btn("Back", 100f, 48f, look.raised, look.ink) { Go.is_ = ""; Go.why = ""; at = "pick"; show(true) }.top(12f)).apply { setPadding(px(w * .12f), px(w * .2f), px(w * .12f), px(w * .2f)) }) }); return }
         val aim = Go.plan?.let { it.optString("name").ifEmpty { "Planned session" } } ?: Go.aim?.text
         val box = col(text(s.title, 20f * k * k, look.ink, true), if (Go.other) snug("Another app is recording.\nStarting here ends it.", 13f, w * .74f, 2, look.mut, false).top(4f) else if (Go.beat > 0) text("${Go.beat} bpm", 14f * k, look.ink).top(3f) else if (Go.heart(this)) snug("Finding your heartbeat", 14f, w * .56f, 1, look.mut, false).top(3f) else null, gps?.takeIf { !Go.other }?.let { text(it, 14f * k, if (Go.gps == 1) look.accent else look.mut).top(1f) },
-            btn("Start", w * .5f, 60f * k, look.fill, look.onFill, "Start ${s.title.lowercase()}", 22f) { count() }.top(9f * k), if (Go.plan != null) snug(aim!!, 14f, w * .6f, 1, look.mut, false).top(10f) else btn(if (aim == null) "Add a goal" else "Goal: $aim", w * .54f, 46f * k, look.raised, look.ink, size = 15f) { at = "goal"; show() }.top(8f))
+            btn("Start", w * .5f, 60f * k, look.fill, look.onFill, "Start ${s.title.lowercase()}", 22f) { count() }.top(9f * k), if (Go.plan != null) snug(aim!!, 14f, w * .6f, 1, look.mut, false).top(10f) else btn(if (aim == null) "Add a goal" else if (aim.endsWith(" a km")) aim.removeSuffix(" a km") else "Goal: $aim", w * .54f, 46f * k, look.raised, look.ink, if (aim == null) "Add a goal" else "Goal: $aim", 15f) { at = "goal"; show() }.top(8f))
         page.addView(box, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
     }
     private fun goal() {
         val s = Go.sort; val all = col(text("Goal", 21f, look.ink, true)); fun one(a: Aim?, name: String, sub: String = "") { val on = Go.aim?.text == a?.text; all.addView(line(null, name, sub, if (on) look.fill else look.surface, if (on) look.onFill else look.ink) { Go.aim = a; at = "ready"; show(true) }) }
         one(null, "No goal"); if (s.far) (if (s.wheels) listOf(10.0, 20.0, 40.0, 60.0, 100.0) else listOf(1.0, 3.0, 5.0, 8.0, 10.0, 15.0, 21.1, 42.2)).forEach { one(Aim("km", it), if (it == 21.1) "Half marathon" else if (it == 42.2) "Marathon" else "${it.trim()} km") }
+        if (s == Sort.RUN) { glimpse.paces.forEach { (n, q, z) -> one(Aim("pace", q.toDouble(), z.toDouble()), "$n pace", "${Band(q, z).text} a km. Buzzes if you drift") }
+            val mine = Go.aim?.takeIf { a -> a.k == "pace" && glimpse.paces.none { it.second == a.v.roundToInt() && it.third == a.to.roundToInt() } }; all.addView(line(null, "Set a pace", mine?.text ?: "Any pace, by the bezel", if (mine != null) look.fill else look.surface, if (mine != null) look.onFill else look.ink) { at = "own"; show() }) }
         listOf(20.0, 30.0, 45.0, 60.0, 90.0).forEach { one(Aim("min", it), "${it.trim()} minutes") }; if (glimpse.top > 0) for (z in 2..4) one(Aim("zone", z.toDouble()), "Stay in zone $z", "${ZONES[z - 1]}, ${(glimpse.top * (.4 + z * .1)).roundToInt()} to ${(glimpse.top * (.5 + z * .1)).roundToInt() - 1} bpm. Buzzes if you drift")
         roll(all, false)
+    }
+    private var secs = 0
+    /** A pace of their own, with five seconds either way let go. */
+    private fun own() {
+        val p = getSharedPreferences("go", MODE_PRIVATE); if (secs == 0) secs = (Go.aim?.takeIf { it.k == "pace" }?.let { (it.v + it.to) / 2 }?.roundToInt() ?: p.getInt("own", glimpse.paces.getOrNull(1)?.let { (it.second + it.third) / 2 } ?: 360)) / 5 * 5
+        clear(); val b = dial(36f, w * .8f, "pace", { clock(secs.toDouble()) }) { secs = (secs + it * 5).coerceIn(150, 900) }; val t = turn
+        centre(page, .82f, text("Pace", 15f, look.accent, true), b.top(12f), text("a kilometre", 14f, look.mut).top(2f), btn("Set", w * .5f, 50f, look.fill, look.onFill, "Aim for this pace", 19f) { p.edit().putInt("own", secs).apply(); Go.aim = Aim("pace", secs - 5.0, secs + 5.0); at = "ready"; show(true) }.top(12f)); turn = t
     }
     private var left = 0
     private val tick = object : Runnable { override fun run() { if (at != "count") return; if (left == 0) { at = "live"; Go.send(this@RunPage, "start"); return }; clear(); page.addView(text("$left", 96f, look.accent, true), FrameLayout.LayoutParams(-1, -1)); nudge(60); left--; main.postDelayed(this, 1000) } }
@@ -147,8 +160,11 @@ class RunPage : Kit() {
         val now = looking == Go.id && Go.tally != null; val t = (if (now) Go.tally else Kept.open(this, looking, glimpse.top)) ?: run { at = "pick"; return show() }; val s = t.sort; val iw = w * .86f; val x = Kept.list(this).firstOrNull { it.optString("id") == looking }
         val all = col(text(s.title, 16f, look.accent, true), text(if (s.far) "${far(t.dist)} km" else clock(t.secs()), 34f, look.ink, true).top(2f))
         val resting = now && Go.is_ == "rest"; fun calm() { if (now && Go.is_ == "rest" || t.rec.size > 3) { val a = t.rec.firstOrNull()?.second ?: t.hr; val b = t.rec.lastOrNull(); all.addView(col(text(if (now && Go.is_ == "rest") "Catch your breath" else "Heart rate recovery", 14f, look.mut), text(if (b == null) "Measuring" else "${b.second} bpm", 24f, look.ink, true).top(5f), text(if (b == null) "Stand still if you can" else "Down ${maxOf(0, a - b.second)} after ${clock(b.first.toDouble())}", 14f, look.mut).top(2f), if (now && Go.is_ == "rest") btn("Skip this", 110f, 44f, look.raised, look.ink) { Go.send(this, "skip") }.top(9f) else null).apply { background = android.graphics.drawable.GradientDrawable().apply { setColor(look.surface); cornerRadius = 26 * d }; setPadding(px(12f), px(14f), px(12f), px(14f)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(14f) } }) } }
+        val fresh = now || (x?.optLong("start") ?: 0) > System.currentTimeMillis() - 86_400_000L
+        val said = felt[looking] ?: x?.optInt("felt") ?: 0; if (fresh || said > 0) all.addView(line(null, if (said > 0) EFFORT[said - 1] else "How hard was it?", if (said > 0) "How hard it was. Press to change" else "Goes in your log", if (said > 0) look.surface else look.fill, if (said > 0) look.ink else look.onFill) { at = "felt"; show() }.apply { if (said > 0) addView(pic(art.effort(34f, 22f, said, look.accent, look.track))) })
         if (resting) calm()
         val f = mutableListOf<Pair<String, String>>(); if (s.far) { f += clock(t.secs()) to "time"; f += pace(t.mean, s.wheels) to if (s.wheels) "km/h" else "a kilometre" }; if (t.hrAvg > 0) { f += "${t.hrAvg}" to "average bpm"; f += "${t.hrTop}" to "highest bpm" }; if (t.kcal >= 1) f += "${t.kcal.roundToInt()}" to "kcal"; if (s.out) f += "${t.up.roundToInt()} m" to "climbed"; if (t.cadAvg > 0) { f += "${t.cadAvg}" to "steps a minute"; f += String.format(Locale.UK, "%,d", t.steps) to "steps" }; if (t.vo2 > 0) f += t.vo2.trim() to "VO2 max"; t.mean("ct")?.let { f += "${it.roundToInt()} ms" to "on the ground" }; t.mean("vo")?.let { f += "${it.trim()} cm" to "bounce" }
+        if (t.paceAll >= 60) f += "${(t.paceOk / t.paceAll * 100).roundToInt()}%" to "on pace"
         f.chunked(2).forEach { r -> all.addView(row(r.map { (v, n) -> col(text(v, 21f, look.ink, true, 1), text(n, 13f, look.mut, lines = 1).top(1f)) }, even = true).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(11f) } }) }
         if (!resting) calm()
         if (t.route.size > 5) all.addView(RunFace(this).apply { this.t = t; accent = look.accent; page = "small"; contentDescription = "The way you went"; layoutParams = LinearLayout.LayoutParams(-1, px(iw * .62f)).apply { topMargin = px(14f) } })
@@ -159,6 +175,7 @@ class RunPage : Kit() {
         all.addView(btn("Done", 110f, 48f, look.fill, look.onFill) { if (Go.is_ == "rest") Go.send(this, "skip"); if (Go.is_ == "done") { Go.is_ = ""; Go.tally = null }; at = "pick"; show(true) }.top(12f))
         all.addView(btn("Delete", 110f, 44f, Color.BLACK, look.mut) { sure() }.top(4f)); roll(all, drawn.startsWith("sum") && keep > 0)
     }
+    private fun rate() { clear(); scroll = list(page, hardness() { v -> felt[looking] = v; Kept.felt(this, looking, v); feel(60); at = "sum"; drawn = ""; show(true) }) }
     private fun sure() { clear(); page.addView(col(snug("Delete this one?", 18f, w * .52f, 1, look.ink, true), snug(if (Kept.list(this).firstOrNull { it.optString("id") == looking }?.optBoolean("sent") == true) "It stays on your phone." else "It is not on your phone yet.", 14f, w * .72f, 1, look.mut, false).top(5f), btn("Delete", 120f, 48f * k, look.fill, look.onFill) { if (Go.id == looking) { if (Go.is_ == "rest") Go.send(this, "skip"); Go.is_ = ""; Go.tally = null }; Kept.drop(this, looking); at = "pick"; show(true) }.top(12f), btn("Keep it", 120f, 44f, look.raised, look.ink) { show(true) }.top(6f)), FrameLayout.LayoutParams((w * .8f * d).toInt(), -2, Gravity.CENTER)) }
-    @Deprecated("The watch’s back button.") override fun onBackPressed() { if (at == "goal") { at = "ready"; show(true) } else if (at == "sum" && Go.is_ != "rest") { if (Go.is_ == "done") { Go.is_ = ""; Go.tally = null }; at = "pick"; show(true) } else if (at == "ready") { Go.send(this, "quit"); at = "pick"; Go.is_ = ""; show(true) } else @Suppress("DEPRECATION") super.onBackPressed() }
+    @Deprecated("The watch’s back button.") override fun onBackPressed() { if (at == "goal") { at = "ready"; show(true) } else if (at == "own") { at = "goal"; show(true) } else if (at == "felt") { at = "sum"; show(true) } else if (at == "sum" && Go.is_ != "rest") { if (Go.is_ == "done") { Go.is_ = ""; Go.tally = null }; at = "pick"; show(true) } else if (at == "ready") { Go.send(this, "quit"); at = "pick"; Go.is_ = ""; show(true) } else @Suppress("DEPRECATION") super.onBackPressed() }
 }
