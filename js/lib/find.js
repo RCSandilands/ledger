@@ -1,7 +1,7 @@
 // What search knows about: every page, every setting, and how a few typed words are matched to them.
 /** [route, name, tab, other words people might use] */
 export const PLACES = [
-  ['train', 'Next up', 'Train', 'training next session workout start'], ['runs', 'Running results', 'Train', 'best times 1k mile 5k 10k half marathon pace speed predict prediction expected cycling results'], ['help', 'Help guide', 'Ledger', 'help how do i support questions faq manual instructions guide'],
+  ['train', 'Next up', 'Train', 'training next session workout start'], ['run', 'Running', 'Train', 'run running coach coached plan next run paces expected times week jog intervals tempo'], ['runplan', 'Build a running plan', 'Train', 'running plan 5k 10k half marathon race training couch faster keep fit'], ['runs', 'Running results', 'Train', 'best times 1k mile 5k 10k half marathon pace speed predict prediction expected cycling results'], ['help', 'Help guide', 'Ledger', 'help how do i support questions faq manual instructions guide'],
   ['heat/sauna', 'Sauna', 'Wellbeing', 'heat infrared log timer'], ['heat/tub', 'Hot tub', 'Wellbeing', 'jacuzzi spa heat log'],
   ['health', 'Your health scores', 'Wellbeing', 'health score sleep energy training body together dashboard overall fitness fat muscle trend'], ['give', 'Send to Samsung Health', 'Wellbeing', 'share export sync workouts food update samsung health connect google nutrition exercise write'],
   ['devices', 'Watches and health data', 'Wellbeing', 'samsung garmin body battery stress key apple health google oura polar fitbit galaxy sync steps sleep import'],

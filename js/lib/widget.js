@@ -11,14 +11,14 @@ import { doses, bedtime, usual, DRINKS } from './caffeine.js';
 import { heatOf, KINDS as HEATS, secsOf } from './heat.js';
 import { progress } from './plan.js';
 import { whenIs } from './slots.js';
-import { shape, mine } from './runs.js';
+import { shape, mine, expected } from './runs.js';
 import { shopping, ahead, mealOf, isLogged } from './eat.js';
 import { keeps } from './cost.js';
 import { weekSpend, pounds } from './cost.js';
 import { facing } from './guide.js';
 import { topRate } from './health.js';
 import { runParts, runOf, nounOf } from './programmes.js';
-import { sess, pacesFrom } from './events.js';
+import { sess, pacesFrom, guideOf } from './events.js';
 import { counts } from './session.js';
 import { foodsFor, actsFor, lately, vitals, recentFor } from './wristlog.js';
 import { stopped, liveLife } from './life.js';
@@ -54,12 +54,16 @@ export function widgets(S, now, o) {
 /** What each kind of running is aimed at, in seconds a kilometre: from the plan's own 5K time, or the best of someone's recent runs. */
 export const pacesFor = (S, now, p) => { const t5 = p?.opts?.t5 || shape(mine(S.workouts), now)?.t5; return t5 > 0 ? Object.fromEntries(Object.entries(pacesFrom(t5)).map(([k, l]) => [k, l.map(Math.round)])) : null; };
 const NAMED = [['E', 'Easy'], ['S', 'Steady'], ['F', 'Fast']];
-export function runToday(S, now) {
-  const day = weekOf(S, now, now)[0]; for (const x of day.due) { const p = S.plans.find(q => q.id === x.pid); if (!p) continue; let segs, sort = 'run';
-    if (p.kind === 'run') { const n = nounOf(p); if (n === 'swim') continue; segs = runParts(p, x.w, x.d); sort = n === 'ride' ? 'bike' : runOf(p).sport === 'hike' ? 'hike' : 'run'; } else if (p.kind === 'event') { const s = sess(p, x.w, x.d); if (!['run', 'ride', 'hike'].includes(s.kind) || !s.segs?.length) continue; segs = s.segs; sort = { ride: 'bike', hike: 'hike' }[s.kind] || 'run'; } else continue;
-    const P = sort === 'run' && pacesFor(S, now, p); return { name: x.name, pid: x.pid, w: x.w, d: x.d, sort, segs: segs.slice(0, 60).map(({ k, s, m }) => ({ k, s: Math.round(s), ...(m > 0 && { m: Math.round(m) }), ...(P?.[k] && { p: P[k] }) })) }; }
-  return null;
+/** One planned session as the watch runs it, or null if it is not a run, a ride or a hike. x is a row of weekOf's `due`. */
+export function runParted(S, now, x) {
+  const p = S.plans.find(q => q.id === x.pid); if (!p) return null; let segs, sort = 'run', why = '';
+  if (p.kind === 'run') { const n = nounOf(p); if (n === 'swim') return null; segs = runParts(p, x.w, x.d); sort = n === 'ride' ? 'bike' : runOf(p).sport === 'hike' ? 'hike' : 'run'; }
+  else if (p.kind === 'event') { const s = sess(p, x.w, x.d); if (!['run', 'ride', 'hike'].includes(s.kind) || !s.segs?.length) return null; segs = s.segs; sort = { ride: 'bike', hike: 'hike' }[s.kind] || 'run'; why = s.type ? guideOf(s).aim : ''; } else return null;
+  const P = sort === 'run' && pacesFor(S, now, p), free = /^Hill|\btest$/i.test(x.name); return { name: x.name, pid: x.pid, w: x.w, d: x.d, sort, ...(why && { why }), segs: segs.slice(0, 60).map(({ k, s, m }) => ({ k, s: Math.round(s), ...(m > 0 && { m: Math.round(m) }), ...(P?.[k] && !(free && k === 'F') && { p: P[k] }) })) };
 }
+export function runToday(S, now) { for (const x of weekOf(S, now, now)[0].due) { const r = runParted(S, now, x); if (r) return r; } return null; }
+/** The next planned runs, each with its date, so the watch can coach them on a day it never sees the phone. */
+export function runsAhead(S, now, days = 10, most = 8) { return [...weekOf(S, now, now), ...weekOf(S, addDays(now, 7), now)].slice(0, days).flatMap(d => d.due.map(x => { const r = runParted(S, now, x); return r && { date: d.date, ...r }; })).filter(Boolean).slice(0, most); }
 /** The parts that need recipes, a plan or a workout. Each is left out when there is nothing to say. */
 export function more(S, now, o) {
   const p0 = S.profile;
@@ -83,8 +87,9 @@ export function more(S, now, o) {
     const people = e.opts?.people || 1, picks = (e.picks || []).filter(x => B?.map.has(x.r)), l = [...(e.extra || []).map(x => ({ k: '+' + x, name: x, amount: '' })), ...(B ? shopping([...ahead(e, now), picks.map(x => ({ r: x.r, x: x.x / people }))], B.recipes, B.ing, B.aisles, { people }).groups.flatMap(q => q.rows).filter(x => !keeps(x.k) || e.need?.[x.k]) : [])].map(x => ({ k: x.k, name: x.name, amount: x.amount, got: !!e.ticks?.[x.k] }));
     if (l.length) out.shop = { n: l.length, got: l.filter(x => x.got).length, items: l.sort((a, z) => a.got - z.got).slice(0, 14) };
   }
-  // For recording on the watch: what heart rate zones are worked out from, and today's run in parts if one is planned.
-  const top = topRate(p0), due = runToday(S, now); const P = pacesFor(S, now, S.plans.find(x => x.on && x.opts?.t5)); if (top || due || P) out.run = { top: top?.v || 0, ...(due && { plan: due }), ...(P && { paces: NAMED.map(([k, n]) => ({ n, q: P[k][0], s: P[k][1] })) }) };
+  // For recording on the watch: what heart rate zones are worked out from, and the runs planned for the next ten days in parts.
+  const top = topRate(p0), due = runToday(S, now), next = runsAhead(S, now), P = pacesFor(S, now, S.plans.find(x => x.on && x.opts?.t5)), best = expected(mine(S.workouts), now)?.rows.filter(r => r.km >= 5).map(r => [Math.round(r.km * 10) / 10, r.secs]);
+  if (top || next.length || P) out.run = { top: top?.v || 0, ...(due && { plan: due }), ...(next.length && { next }), ...(P && { paces: NAMED.map(([k, n]) => ({ n, q: P[k][0], s: P[k][1] })) }), ...(best && { times: best }) };
   const mood = S.days[now]?.mood; if (mood) out.mood = mood;
   // A body scan on the watch cannot be worked out without these.
   const b0 = p0.body, kg0 = S.bodyweight?.at(-1)?.v || p0.target?.kg; if (b0?.cm && b0.born && b0.sex) out.me = { cm: b0.cm, sex: b0.sex, age: +now.slice(0, 4) - b0.born, ...(kg0 && { kg: r1(kg0) }) };

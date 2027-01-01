@@ -61,7 +61,7 @@ const swapPlan = () => go('programmes');
 /** Switch to a plan, asking first if it would pause another of the same kind. */
 export function startPlan(p, then = () => go('train')) {
   const others = S.plans.filter(q => clashes(p, q)), other = others[0], run = () => { savePlan({ ...clone(p), on: true, start: p.start || today() }); toast(p.kind === 'run' ? 'Plan started' : p.kind === 'event' ? 'Plan started' : 'Programme started'); then(); };
-  if (other) confirmSheet({ title: `Switch to ${p.name}?`, body: `${others.map(q => q.name).join(' and ')} ${others.length > 1 ? 'are paused where they are' : 'is paused where it is'}.${p.kind === 'event' ? ' This plan includes its own strength work.' : ''} You can go back at any time.`, yes: 'Switch', danger: false, run }); else run();
+  if (other) confirmSheet({ title: `Switch to ${p.name}?`, body: `${others.map(q => q.name).join(' and ')} ${others.length > 1 ? 'are paused where they are' : 'is paused where it is'}.${p.kind === 'event' && others.some(q => !q.kind) ? ' This plan includes its own strength work.' : ''} You can go back at any time.`, yes: 'Switch', danger: false, run }); else run();
 }
 export { Days } from './days.js';
 /** The next session as a card, for Today and Train. */

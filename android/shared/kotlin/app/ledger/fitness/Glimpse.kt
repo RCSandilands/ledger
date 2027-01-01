@@ -111,7 +111,11 @@ class Glimpse(raw: String?, taps: List<JSONObject> = emptyList(), val today: Loc
     /** The paces to train at, worked out on the phone from recent runs: name, quick end and slow end, in seconds a kilometre. */
     val paces: List<Triple<String, Int, Int>> = now?.optJSONObject("run")?.optJSONArray("paces").objects().mapNotNull { x -> Triple(x.word("n"), x.int("q"), x.int("s")).takeIf { it.first.isNotEmpty() && it.second in 120..1200 && it.third >= it.second } }
     val who: Who? = now?.optJSONObject("me")?.let { m -> Who(m.num("cm") ?: 0.0, m.num("kg") ?: 0.0, m.word("sex") == "male", m.int("age")) }?.takeIf { it.cm in 100.0..250.0 && it.age in 10..120 }
-    val runPlan: JSONObject? = if (fresh) now?.optJSONObject("run")?.optJSONObject("plan")?.takeIf { (it.optJSONArray("segs")?.length() ?: 0) > 0 } else null
+    val runPlan: JSONObject? = if (fresh) now?.optJSONObject("run")?.optJSONObject("plan")?.takeIf { (it.optJSONArray("segs")?.length() ?: 0) > 0 } else now?.optJSONObject("run")?.optJSONArray("next").objects().firstOrNull { it.day("date") == today }
+    /** Planned runs for the days ahead, each with its date, so that one can be followed on a day the phone stayed at home. */
+    val runs: List<JSONObject> = now?.optJSONObject("run")?.optJSONArray("next").objects().filter { it.day("date") != null && (it.optJSONArray("segs")?.length() ?: 0) > 0 }
+    /** Times it thinks they could run: km and seconds. */
+    val times: List<Pair<Double, Int>> = now?.optJSONObject("run")?.optJSONArray("times")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { it.optDouble(0) to it.optInt(1) } } }.orEmpty().filter { it.first > 0 && it.second > 0 }
     val days: List<Day> = j.optJSONArray("days").objects().mapNotNull { d -> d.day("date")?.let { Day(it, d.word("top"), d.word("big"), d.word("sub"), d.word("kind")) } }.filter { it.big.isNotEmpty() }.sortedBy { it.date }
     val day = days.firstOrNull { it.date == today }
     /** Today's session, or the next one there is. */

@@ -184,8 +184,9 @@ export const topSets = w => w.entries.map(e => ({ e, x: ex(e.ex), n: working(e).
 const keep = n => x => { const i = S[n].findIndex(y => y.id === x.id); if (i < 0) S[n].push(x); else S[n][i] = x; emit(); return bg(write(s => s(n).put(clone(x)))); };
 const drop = n => id => { S[n] = S[n].filter(x => x.id !== id); emit(); bg(write(s => s(n).delete(id))); };
 export const saveFood = keep('foods'), deleteFood = drop('foods'), saveMeal = keep('meals'), deleteMeal = drop('meals'), deletePlan = drop('plans');
-/** One lifting plan and one running plan at a time; starting another of the same kind rests the first. An event plan covers both, so it rests everything else. */
-export const clashes = (p, q) => q.on && q.id !== p.id && (q.kind === p.kind || q.kind === 'event' || p.kind === 'event');
+/** One lifting plan and one running plan at a time; starting another of the same kind rests the first. An event plan covers both, so it rests everything else, unless it was built with runs alone: that one leaves a lifting plan be. */
+const runsOnly = p => p.kind === 'event' && !!p.opts?.mix && !/lift/.test(p.opts.mix);
+export const clashes = (p, q) => q.on && q.id !== p.id && (q.kind === p.kind || (q.kind === 'event' || p.kind === 'event') && !(runsOnly(p) && !q.kind || runsOnly(q) && !p.kind));
 export function savePlan(p) { if (p.on) S.plans.filter(q => clashes(p, q)).forEach(q => { q.on = false; bg(write(s => s('plans').put(clone(q)))); }); return keep('plans')(p); }
 export const activePlan = () => S.plans.find(p => p.on && !p.kind), activeRun = () => S.plans.find(p => p.on && p.kind === 'run'), activeEvent = () => S.plans.find(p => p.on && p.kind === 'event');
 /** A guided run under way. Kept on the phone, so it carries on if the app is closed and opened again. */

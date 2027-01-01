@@ -108,6 +108,23 @@ export const HELP = [
     'Answer the safety questions first. If one applies to you, Ledger says who to see.',
     'You move on a stage when your body is ready, not by the calendar.'], [['recover', 'Open Recover']]],
   // Running
+  ['runplan', 'Runs and rides', 'flag', 'Build a running plan', 'coach 5k 10k half marathon race training faster start jogging couch keep fit runs a week', [
+    'On *Train*, choose *Running*, then *Build my running plan*.',
+    'Say what you are running for, how far you run now, how many days you have and which day suits the long run. Add a race date if there is one.',
+    'You see every week before you start it. Runs come with paces if you know your 5 km time. If not, go by feel until the 5 km test.',
+    'Choose *None* for strength days if you already follow a gym plan, and the two run side by side.',
+    'After hard runs the coach checks your paces. If they no longer fit, it offers new ones, and nothing changes until you say so.'], [['runplan', 'Build a plan'], ['run', 'Running']]],
+  ['runcoach', 'Runs and rides', 'run', 'Run with the coach', 'coached runs voice spoken cues intervals pace headphones too fast slow guided repeats tempo', [
+    'Start your next run, or pick a coached run, on *Running*. None of them need a plan.',
+    'The coach tells you what is next, warns you before each change, and says how the last part went.',
+    'With GPS on, it also says when you are too quick or too slow. Turn that off with *Help me keep to the pace*.',
+    'The page for the run shows every part against the pace you were given, and what to try next time.'], [['run', 'Open Running']]],
+  ['runwatch', 'Runs and rides', 'watch', 'Run with just your watch', 'without phone galaxy watch gps map route sync coach standalone leave phone at home offline music', [
+    'Open Ledger on the watch and press *Run*. Today’s planned run is at the top, with the next ones and *Coached runs* below. Your phone sends planned runs ahead, for up to ten days.',
+    'Wait for the watch to find GPS, then press *Start*. It records your route, distance, pace and heart rate by itself.',
+    'It shows the pace to hold, buzzes before each change, and says it out loud if you want that. Use headphones, or the watch’s own speaker.',
+    'When your phone is back in reach, the run goes across with its map, splits and every part. You can leave Ledger closed. If it has not arrived, open Ledger on the phone.',
+    'After you build or change a plan, open Ledger on the phone near the watch once, so the watch has the new runs.'], [['run', 'Open Running'], ['settings/watch', 'Galaxy Watch']]],
   ['run', 'Runs and rides', 'run', 'Record a run or ride', 'gps map route cycle walk hike distance tracking pocket strava', [
     'Open *Record a run or ride* and choose run, ride, walk or hike.',
     'Press *Start* and allow your location when asked. It is used only while you record.',

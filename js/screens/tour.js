@@ -21,6 +21,7 @@ export const FULL = [
   ['Train', 'programmes', null, 'Programmes and events', 'Strength, muscle, running, kettlebells and more, plus countdown plans for races and big days out.'],
   ['Train', 'classes', null, 'Classes to follow', 'Short sessions at home, with each move shown and timed for you.'],
   ['Train', () => 'workout/' + lastRun(), '.route, .rmap, .track', 'Runs, rides and walks', 'Record with your phone, or bring them in from a watch. You get the map, your splits and the hills.'],
+  ['Train', 'run', null, 'A running coach', 'Your next run, the pace to hold, your week and where your times are heading. Build a plan, or pick a coached run.'],
   ['Train', 'runs', '"Your best times', 'Your 5K, 10K and more', 'Your quickest time at every distance, found inside any run you have recorded, and what to expect on a good day now.'],
   ['Train', 'week', null, 'Your week, laid out', 'Training, meals and notes day by day. On a lifting plan, a coach also looks back each week and suggests small changes for you to accept or not.'],
   ['Recover', 'recover', null, 'Coming back from injury or birth', 'Step-by-step plans for common injuries and for after a baby. You move on when your body is ready, not by the calendar.'],

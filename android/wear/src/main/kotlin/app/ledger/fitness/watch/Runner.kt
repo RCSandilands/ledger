@@ -11,6 +11,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -21,6 +23,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -74,7 +77,7 @@ object Kept {
     /** Puts a finished recording in the list. The last 30 stay, and one the phone has not taken is never dropped. */
     fun keep(c: Context, t: Tally, id: String, lines: List<String>, plan: JSONObject?) {
         whole(c, id).writeText(Tally.pack(t, id, lines, plan).toString())
-        val x = JSONObject().put("id", id).put("kind", t.sort.id).put("start", t.start).put("secs", t.secs().roundToInt()).put("m", t.dist.roundToInt()).put("sent", false).apply { list(c).firstOrNull { it.optString("id") == id }?.optInt("felt")?.takeIf { it > 0 }?.let { put("felt", it) } }
+        val x = JSONObject().put("id", id).put("kind", t.sort.id).put("start", t.start).put("secs", t.secs().roundToInt()).put("m", t.dist.roundToInt()).put("sent", false).apply { plan?.let { q -> Coached.key(q).takeIf { it.isNotEmpty() }?.let { put("plan", it) }; put("name", q.optString("name")) }; list(c).firstOrNull { it.optString("id") == id }?.optInt("felt")?.takeIf { it > 0 }?.let { put("felt", it) } }
         val l = (list(c).filter { it.optString("id") != id } + x).sortedByDescending { it.optLong("start") }; val out = l.drop(30).filter { it.optBoolean("sent") }.map { it.optString("id") }.toSet()
         save(c, l.filter { it.optString("id") !in out }); out.forEach { lines(c, it).delete(); whole(c, it).delete() }
     }
@@ -90,7 +93,10 @@ object Kept {
     /** The phone says which ones it has. */
     fun had(c: Context, ids: Set<String>): Boolean { val l = list(c); val new = l.filter { !it.optBoolean("sent") && it.optString("id") in ids }; if (new.isEmpty()) return false; new.forEach { it.put("sent", true) }; save(c, l); return true }
     /** Put back together from its lines, for looking at. */
-    fun open(c: Context, id: String, top: Int): Tally? { val x = list(c).firstOrNull { it.optString("id") == id } ?: return null; val f = lines(c, id); return if (f.exists()) Tally.of(Sort.of(x.optString("kind")), top, null, emptyList(), f.readLines().drop(1)) else null }
+    fun open(c: Context, id: String, top: Int): Tally? { val x = list(c).firstOrNull { it.optString("id") == id } ?: return null; val f = lines(c, id); if (!f.exists()) return null; val l = f.readLines(); val h = head(l.firstOrNull()); return Tally.of(Sort.of(x.optString("kind")), top, aim(h), Seg.list(h?.optJSONObject("plan")?.optJSONArray("segs")), l.drop(1)) }
+    /** The first line of a recording says what it was meant to be. */
+    fun head(l: String?): JSONObject? = runCatching { JSONObject(l!!) }.getOrNull()
+    fun aim(h: JSONObject?) = h?.optJSONObject("aim")?.let { Aim(it.optString("k"), it.optDouble("v"), it.optDouble("to", it.optDouble("v"))) }
 }
 
 /** Where things stand, for whatever is on the screen. */
@@ -120,6 +126,11 @@ object Go {
     fun autoPause(c: Context) = p(c).getBoolean("autop", true)
     fun autoPause(c: Context, on: Boolean) = p(c).edit().putBoolean("autop", on).apply()
     fun voice(c: Context) = p(c).getBoolean("voice", false)
+    /** Whether they have been asked if the coach may speak. */
+    fun asked(c: Context) = p(c).contains("voice")
+    /** How much the coach says: 0 only when a part changes, 1 the moments that matter, 2 tips as well. */
+    fun coach(c: Context) = p(c).getInt("coach", 1).coerceIn(0, 2)
+    fun coach(c: Context, v: Int) = p(c).edit().putInt("coach", v).apply()
     fun guide(c: Context) = p(c).getBoolean("guide", true)
     fun guide(c: Context, on: Boolean) = p(c).edit().putBoolean("guide", on).apply()
     fun voice(c: Context, on: Boolean) = p(c).edit().putBoolean("voice", on).apply()
@@ -173,6 +184,7 @@ class Runner : Service() {
             "start" -> start()
             "pause" -> client.pauseExerciseAsync().done({ put("p"); state("off") })
             "resume" -> client.resumeExerciseAsync().done({ put("r"); state("on") })
+            "next" -> put("j")
             "lap" -> { put("l"); buzz(longArrayOf(0, 60)) }
             "end" -> finish()
             "skip" -> close()
@@ -204,7 +216,7 @@ class Runner : Service() {
     /** Finds the satellites and the heartbeat before the start, so that the first metres count. */
     private fun ready() {
         // The one before may still be counting how fast the heart settles, and would take this one with it when it stopped.
-        if (calming) settle(); Go.tally = null; Go.beat = 0; Go.gps = if (!Go.sort.out) 1 else if (Go.place(this)) 0 else -2; Go.why = ""; Go.other = false; state("ready")
+        if (calming) settle(); if (Go.voice(this)) voice(); Go.tally = null; Go.beat = 0; Go.gps = if (!Go.sort.out) 1 else if (Go.place(this)) 0 else -2; Go.why = ""; Go.other = false; state("ready")
         sweat?.close(); sweat = if (Go.sort == Sort.RUN && Sensors.IN && Go.moves(this) && What.BODY.may(this)) Hold.glimpse(this).who?.let { w -> runCatching { Sensors.sweat(this, w) { ml -> main.post { if (calming) { put("z", "$ml"); Go.tell() } } } }.getOrNull() } else null
         client.getCurrentExerciseInfoAsync().then { x -> Go.other = x.exerciseTrackedStatus == ExerciseTrackedStatus.OTHER_APP_IN_PROGRESS; Go.tell() }
         client.getCapabilitiesAsync().then({ bad("Your watch’s health service did not answer. Restart the watch and try again.") }) { all ->
@@ -221,32 +233,59 @@ class Runner : Service() {
             .filter { it in x.supportedDataTypes && (it !in HEARTS || Go.heart(this)) && (it != DataType.LOCATION || Go.sort.out && Go.place(this)) && (it in HEARTS || it == DataType.LOCATION || Go.moves(this)) }.toSet()
         val g = Hold.glimpse(this); val now = System.currentTimeMillis(); val id = "w$now"; val segs = Seg.list(Go.plan?.optJSONArray("segs")); Go.id = id
         val head = JSONObject().put("kind", Go.sort.id).put("top", g.top).apply { Go.aim?.let { put("aim", JSONObject().put("k", it.k).put("v", it.v).put("to", it.to)) }; Go.plan?.let { put("plan", it) } }
-        Kept.lines(this, id).writeText("$head\n"); Go.tally = Tally(Go.sort, g.top, Go.aim, segs).apply { guide = Go.guide(this@Runner) }; ending = false; last.clear(); out = Kept.lines(this, id).bufferedWriter(append = true)
-        Go.open(this, id); keepAwake(); put("s"); state("on"); buzz(longArrayOf(0, 120, 80, 250)); segs.firstOrNull()?.let { say("${it.name}.") }
+        Kept.lines(this, id).writeText("$head\n"); Go.tally = Tally(Go.sort, g.top, Go.aim, segs, Go.coach(this)).apply { guide = Go.guide(this@Runner) }; ending = false; last.clear(); out = Kept.lines(this, id).bufferedWriter(append = true)
+        Go.open(this, id); keepAwake(); put("s"); state("on"); buzz(longArrayOf(0, 120, 80, 250)); hello(segs)
         client.startExerciseAsync(ExerciseConfig(type(), want, Go.autoPause(this) && x.supportsAutoPauseAndResume, Go.sort.out && Go.place(this), batchingModeOverrides = quick)).done({ e -> drop(); bad(if (e is SecurityException) "Ledger is not allowed to use the sensors. Allow it in the watch’s settings, under Apps, Ledger, Permissions." else "Your watch would not start. Close any other workout on it and try again.") }) { runCatching { sweat?.start() } }
         main.removeCallbacks(beat); main.post(beat)
     }
     private fun File.bufferedWriter(append: Boolean) = java.io.FileOutputStream(this, append).bufferedWriter()
     private fun drop() { runCatching { out?.close() }; out = null; Kept.lines(this, Go.id).delete(); Go.open(this, ""); Go.tally = null }
-    private fun keepAwake() { if (lock == null) lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ledger:go").apply { acquire(14 * 3_600_000L) }; if (Go.voice(this) && talk == null) talk = TextToSpeech(this) { if (it == TextToSpeech.SUCCESS) talk?.language = Locale.UK } }
+    private fun keepAwake() { if (lock == null) lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ledger:go").apply { acquire(14 * 3_600_000L) }; if (Go.voice(this)) voice() }
+    private val aloud = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    /** Turns music down for as long as the coach is speaking. */
+    private val hush by lazy { AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(aloud).build() }
+    @Volatile private var words = 0
+    @Volatile private var ready = false
+    /** What was to be said before the voice was there to say it. */
+    private var early = ""
+    private fun voice() {
+        if (talk != null) return; talk = TextToSpeech(this) { ok -> main.post { val v = talk; if (ok == TextToSpeech.SUCCESS && v != null) {
+            v.setAudioAttributes(aloud); if (v.isLanguageAvailable(Locale.UK) >= TextToSpeech.LANG_AVAILABLE) v.language = Locale.UK; ready = true
+            v.setOnUtteranceProgressListener(object : UtteranceProgressListener() { private fun over() { main.post { words--; if (words <= 0) { words = 0; runCatching { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(hush) } } } }; override fun onStart(id: String?) {}; override fun onDone(id: String?) = over(); @Deprecated("") override fun onError(id: String?) = over(); override fun onStop(id: String?, cut: Boolean) = over() })
+            if (early.isNotEmpty()) { say(early); early = "" } } } }
+    }
+    /** What lies ahead, as they set off. */
+    private fun hello(l: List<Seg>) {
+        val p = Go.plan; if (p == null || l.isEmpty()) { if (Go.coach(this) > 0) Go.aim?.takeIf { it.k == "race" }?.let { say("${Aim.named(it.v).replace(" km", " kilometres")}. Aim for ${Tally.short(it.to / it.v)} a kilometre, and start no faster.") }; return }
+        val n = l.count { it.hard }; say(if (Go.coach(this) == 0) "${l[0].name}." else "${p.optString("name").ifEmpty { "Your session" }}. ${(l.sumOf { it.s } / 60.0).roundToInt()} minutes${if (n > 1) ", with $n hard parts" else ""}. ${when (l[0].k) { "E" -> "Start easy, slow enough to talk."; "W" -> "Start with a walk."; else -> "Start with ${l[0].name.lowercase()}." }}")
+    }
     /** Joins a recording again after the watch closed Ledger. What was kept is read back first. */
     private fun again(id: String) {
         if (Go.tally != null && Go.id == id) return Go.tell(); val f = Kept.lines(this, id); val l = runCatching { f.readLines() }.getOrDefault(emptyList()); val h = runCatching { JSONObject(l.first()) }.getOrNull()
         if (h == null || l.size < 2) { Go.open(this, ""); return if (Go.is_ == "") ready() else Go.tell() }
-        Go.id = id; Go.sort = Sort.of(h.optString("kind")); Go.plan = h.optJSONObject("plan"); Go.aim = h.optJSONObject("aim")?.let { Aim(it.optString("k"), it.optDouble("v"), it.optDouble("to", it.optDouble("v"))) }
-        Go.tally = Tally.of(Go.sort, h.optInt("top"), Go.aim, Seg.list(Go.plan?.optJSONArray("segs")), l.drop(1)).apply { guide = Go.guide(this@Runner) }; out = f.bufferedWriter(append = true); keepAwake()
+        Go.id = id; Go.sort = Sort.of(h.optString("kind")); Go.plan = h.optJSONObject("plan"); Go.aim = Kept.aim(h)
+        Go.tally = Tally.of(Go.sort, h.optInt("top"), Go.aim, Seg.list(Go.plan?.optJSONArray("segs")), l.drop(1), Go.coach(this)).apply { guide = Go.guide(this@Runner) }; out = f.bufferedWriter(append = true); keepAwake()
         client.getCurrentExerciseInfoAsync().then({ finish() }) { x -> if (x.exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS) { client.setUpdateCallback(back); state(if (Go.tally?.paused == true) "off" else "on"); main.post(beat) } else finish() }
     }
     /** One reading in: kept first, then counted. */
     private fun put(k: String, v: String = "", t: Long = System.currentTimeMillis()) {
-        val y = Go.tally ?: return; val line = if (v.isEmpty()) "$k $t" else "$k $t $v"; runCatching { out?.write(line + "\n") }; if (k in "sprlx") runCatching { out?.flush() }; when (k) { "p" -> runCatching { sweat?.pause(true) }; "r" -> runCatching { sweat?.pause(false) }; "x" -> runCatching { sweat?.stop() } }; y.add(line).forEach(::cue)
+        val y = Go.tally ?: return; val line = if (v.isEmpty()) "$k $t" else "$k $t $v"; runCatching { out?.write(line + "\n") }; if (k in "sprlx") runCatching { out?.flush() }; when (k) { "p" -> runCatching { sweat?.pause(true) }; "r" -> runCatching { sweat?.pause(false) }; "x" -> runCatching { sweat?.stop() } }; cues(y.add(line))
     }
     /** The slower figures do not need keeping every second. */
     private fun some(k: String, v: String, t: Long, every: Long = 3000) { if (t - (last[k] ?: 0) >= every) { last[k] = t; put(k, v, t) } }
-    private fun cue(c: Cue) { buzz(when (c.k) { "km" -> longArrayOf(0, 250, 120, 250); "part" -> longArrayOf(0, 400, 120, 400); "done" -> longArrayOf(0, 200, 100, 200, 100, 600); "slow" -> longArrayOf(0, 120, 80, 120, 80, 120); "right" -> longArrayOf(0, 80); "quick" -> longArrayOf(0, 700); else -> longArrayOf(0, 300) }); Go.said = c; Go.saidAt = System.currentTimeMillis(); say(c.say) }
+    /** Several things can come at once, such as the end of a part on the stroke of a kilometre. The one that matters most is felt and shown, and all are said. */
+    private fun cues(l: List<Cue>) {
+        if (l.isEmpty()) return; val c = l.minBy { RANK.indexOf(it.k).let { i -> if (i < 0) 99 else i } }
+        buzz(when (c.k) { "km" -> longArrayOf(0, 250, 120, 250); "part" -> longArrayOf(0, 400, 120, 400); "done" -> longArrayOf(0, 200, 100, 200, 100, 600); "slow" -> longArrayOf(0, 120, 80, 120, 80, 120); "right" -> longArrayOf(0, 80); "quick" -> longArrayOf(0, 700); "tick" -> longArrayOf(0, 50); "tip", "fuel" -> longArrayOf(0, 90, 90, 90); "soon" -> longArrayOf(0, 150); else -> longArrayOf(0, 300) })
+        if (c.k == "tick") return; Go.said = c; Go.saidAt = System.currentTimeMillis(); say(l.sortedBy { it.k != "km" }.joinToString(" ") { it.say }.trim(), c.k in listOf("part", "done"))
+    }
     private fun buzz(l: LongArray) { val v = getSystemService(Vibrator::class.java); val e = VibrationEffect.createWaveform(l, -1); if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)) else @Suppress("DEPRECATION") v.vibrate(e, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()) }
-    private fun say(t: String) { if (Go.voice(this)) talk?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "go") }
-    private val beat = object : Runnable { override fun run() { val t = Go.tally ?: return; if (t.end > 0) return; val now = System.currentTimeMillis(); t.tick(now).forEach(::cue); if (now - flushed > 5000) { flushed = now; runCatching { out?.flush() } }; if (now - noted > 20_000) renote(); Go.tell(); main.postDelayed(this, 1000) } }
+    /** Out loud, over music. `now` cuts short whatever was being said, for the ones that have to be on time. */
+    private fun say(t: String, now: Boolean = false) {
+        if (!Go.voice(this) || t.isEmpty()) return; if (!ready) { early = t; return }; runCatching { getSystemService(AudioManager::class.java).requestAudioFocus(hush) }; words++
+        if (talk?.speak(t, if (now) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "go${System.nanoTime()}") != TextToSpeech.SUCCESS) words--
+    }
+    private val beat = object : Runnable { override fun run() { val t = Go.tally ?: return; if (t.end > 0) return; val now = System.currentTimeMillis(); cues(t.tick(now)); if (now - flushed > 5000) { flushed = now; runCatching { out?.flush() } }; if (now - noted > 20_000) renote(); Go.tell(); main.postDelayed(this, 1000) } }
     private var flushed = 0L
 
     private val back = object : ExerciseUpdateCallback {
@@ -288,7 +327,7 @@ class Runner : Service() {
     private fun over(t: Tally) {
         if (t.end > 0) return; put("x"); runCatching { out?.flush() }; client.endExerciseAsync().done(); main.removeCallbacks(beat); Go.open(this, "")
         if (!t.worth) { drop(); Go.why = "short"; state(""); return leave() }
-        planned = Go.plan; write(t); buzz(longArrayOf(0, 200, 100, 400)); if (t.hrAvg == 0 || !Go.heart(this)) { Kept.send(this, Go.id); state("done"); return leave() }
+        planned = Go.plan; write(t); buzz(longArrayOf(0, 200, 100, 400)); if (Go.coach(this) > 0) say("Finished. ${if (t.sort.far) "${(Math.round(t.dist / 100) / 10.0).trim()} kilometres in " else ""}${Tally.said(Math.round(t.secs() / 60) * 60.0)}. ${t.verdict()?.let { "${it.first}. ${it.second}" }.orEmpty()}", true); if (t.hrAvg == 0 || !Go.heart(this)) { Kept.send(this, Go.id); state("done"); return leave() }
         // Sent now as well, in case the watch comes off before the two minutes are up.
         Kept.send(this, Go.id); state("rest"); calming = true; runCatching { HealthServices.getClient(this).measureClient.registerMeasureCallback(DataType.HEART_RATE_BPM, slow) }; main.postDelayed(shut, 125_000)
     }
@@ -310,9 +349,9 @@ class Runner : Service() {
     /** Leaves before anything was started, or throws it away. */
     private fun quit() { main.removeCallbacks(beat); runCatching { client.clearUpdateCallbackAsync(back); client.endExerciseAsync().done() }; if (Go.tally?.end == 0L) drop(); state(""); leave() }
     private fun leave() { runCatching { sweat?.close() }; sweat = null; runCatching { out?.close() }; out = null; stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
-    override fun onDestroy() { main.removeCallbacks(beat); if (calming) close(); runCatching { sweat?.close() }; sweat = null; if (lock?.isHeld == true) lock?.release(); lock = null; talk?.shutdown(); talk = null; runCatching { client.clearUpdateCallbackAsync(back) }; if (Go.is_ == "ready") { runCatching { client.endExerciseAsync() }; Go.is_ = "" }; super.onDestroy() }
+    override fun onDestroy() { main.removeCallbacks(beat); if (calming) close(); runCatching { sweat?.close() }; sweat = null; if (lock?.isHeld == true) lock?.release(); lock = null; runCatching { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(hush) }; talk?.shutdown(); talk = null; ready = false; runCatching { client.clearUpdateCallbackAsync(back) }; if (Go.is_ == "ready") { runCatching { client.endExerciseAsync() }; Go.is_ = "" }; super.onDestroy() }
 
-    companion object { private const val NOTE = 12 }
+    companion object { private const val NOTE = 12; private val RANK = listOf("done", "part", "km", "half", "fuel", "slow", "quick", "right", "soon", "tip", "tick") }
 }
 
 /** Tells what became of something the health service was asked to do. Several of its answers are empty when all is well, and Kotlin would stop the app over one it did not expect. */

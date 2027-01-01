@@ -1,6 +1,15 @@
 // The version shown in Settings, and what changed. Keep it in step with versionName in android/app/build.gradle.kts.
-export const VERSION = '3.23';
+export const VERSION = '3.24';
 export const NEWS = [
+  ['3.24', [
+    'Running has a page of its own, on Train. See your next run and the pace to hold, your week, the times you could run now, and what the coach makes of it all.',
+    'Build a running plan for a 5K, 10K, half marathon or marathon, to keep fit, or to come back after a break. Choose how many runs, which days, and where the long run goes.',
+    'A running plan with no strength days can sit beside your gym plan.',
+    'The watch coaches you through a run without your phone. It tells you what is next, counts down each change, and says when to ease off or pick it up. When your phone is back in reach, the run goes across with its map, splits and every part.',
+    'Twelve coached runs, on the phone and the watch, for days without a plan.',
+    'After a run, see how each part went against the pace you were given, and one thing to try next time. When your paces no longer fit, the coach offers new ones.',
+    'The phone coaches out loud too, and shows your pace against the one to hold.',
+  ]],
   ['3.23', [
     'Your health has a page of its own, on Wellbeing. Sleep, energy, training and body each have a score, worked out by Ledger. Tap one to see what moved it and how it has gone lately.',
     'The body score follows where your fat, muscle and weight are heading, for what you are aiming for. One odd scan makes no difference.',

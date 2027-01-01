@@ -2,11 +2,12 @@
 /** area: [[group, [[route, icon, name]]]] */
 export const MENU = {
   Train: [
-    ['Now', [['train', 'dumbbell', 'Next up'], ['quick', 'bolt', 'What should I train?'], ['record', 'run', 'Record a run or ride'], ['week', 'cal', 'Week planner'], ['days', 'timer', 'Your training days']]],
+    ['Now', [['train', 'dumbbell', 'Next up'], ['quick', 'bolt', 'What should I train?'], ['week', 'cal', 'Week planner'], ['days', 'timer', 'Your training days']]],
+    ['Running', [['run', 'run', 'Your running'], ['runplan', 'flag', 'Build a running plan'], ['record', 'timer', 'Record a run or ride'], ['runs', 'trophy', 'Running results']]],
     ['Plans', [['programmes', 'list', 'Programmes'], ['programmes/event', 'flag', 'Train for an event'], ['find', 'search', 'Find my plan'], ['plan/new', 'edit', 'Build my own'], ['goal/lift', 'up', 'Reach a lift goal'], ['goal/stuck/bench', 'repeat', 'Get a lift unstuck'], ['goal/total', 'trophy', 'Big three plan'], ['programme/both', 'run', 'Lift and run']]],
     ['Classes and moves', [['classes', 'play', 'Classes'], ['classmake/new', 'plus', 'Make a class'], ['exercises', 'book', 'Exercises'], ['tidy', 'edit', 'Tidy exercise names'], ['routine/new', 'note', 'New routine'], ['challenges', 'star', 'Challenges'], ['together', 'user', 'Train together']]],
     ['When things change', [['coach', 'chart', 'Your week in training'], ['life', 'pause', 'Pause, delay, away or ill'], ['recover', 'heart', 'Recover from injury'], ['recover/birth', 'heart', 'After having a baby']]],
-    ['Look back', [['history', 'history', 'Workout history'], ['runs', 'run', 'Running results'], ['totals', 'chart', 'Totals']]],
+    ['Look back', [['history', 'history', 'Workout history'], ['totals', 'chart', 'Totals']]],
   ],
   Food: [
     ['Every day', [['food', 'food', 'Food diary'], ['ideas', 'star', 'Meal ideas'], ['targets', 'flag', 'Targets'], ['trends', 'chart', 'Trends']]],

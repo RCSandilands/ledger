@@ -2,7 +2,7 @@
 import { html, Icon, go } from '../ui/kit.js';
 import { S, ex, exMap, index } from '../lib/store.js';
 import { setCount, workoutVolume, tonnes, setText, muscleSets, many, kg1, e1rm } from '../lib/stats.js';
-import { today, weekStart, addDays, fWeekday, daysBetween } from '../lib/dates.js';
+import { today, weekStart, addDays, fWeekday, daysBetween, clock } from '../lib/dates.js';
 import { heavy } from '../lib/insights.js';
 import { leadOf } from '../lib/covers.js';
 import { classOn, minutesOf } from '../lib/classes.js';
@@ -42,7 +42,7 @@ function Beat({ a, w, i }) {
 }
 export function Finish({ w }) {
   const now = today(), m = movedOn(w, S, now), won = workoutAwards(w), vol = workoutVolume(w, exMap()), mins = minutes(w), xs = w.entries.map(e => ex(e.ex)), ms = muscleSets([w], exMap(), w.date, w.date), max = Math.max(1, ...Object.values(ms)), top = Object.entries(ms).sort((a, b) => b[1] - a[1]), all = w.entries.flatMap(e => e.sets), km = all.reduce((a, s) => a + (s.d || 0), 0);
-  const facts = [vol > 0 && [html`<${Count} v=${vol >= 1e4 ? vol / 1000 : vol} fmt=${vol >= 1e4 ? kg1 : undefined} />`, vol >= 1e4 ? 'tonnes lifted' : 'kg lifted'], km > 0 && [html`<${Count} v=${km} fmt=${v => String(+v.toFixed(2))} />`, 'km'], mins > 0 && [html`<${Count} v=${mins} />`, mins === 1 ? 'minute' : 'minutes'], [html`<${Count} v=${setCount(w)} />`, setCount(w) === 1 ? 'set' : 'sets']].filter(Boolean).slice(0, 3);
+  const facts = [vol > 0 && [html`<${Count} v=${vol >= 1e4 ? vol / 1000 : vol} fmt=${vol >= 1e4 ? kg1 : undefined} />`, vol >= 1e4 ? 'tonnes lifted' : 'kg lifted'], km > 0 && [html`<${Count} v=${km} fmt=${v => String(+v.toFixed(2))} />`, 'km'], mins > 0 && [html`<${Count} v=${mins} />`, mins === 1 ? 'minute' : 'minutes'], w.entries.length === 1 && setCount(w) === 1 && km > 0 && mins > 0 && !/cycl|bike/.test(w.entries[0].ex) ? [clock(Math.round((w.entries[0].sets[0].t || mins * 60) / km)), 'a kilometre'] : [html`<${Count} v=${setCount(w)} />`, setCount(w) === 1 ? 'set' : 'sets']].filter(Boolean).slice(0, 3);
   const fin = m.p?.days[w.plan.d] && classOn(m.p.days[w.plan.d], w.plan.w, 'then'), v = m.g ? m.g.passed / m.g.total : 0;
   return html`<div class="fin-top" style=${`--c:${tint(w.plan?.d || 0)}`}><${Cover} x=${leadOf(xs)} /><div><small>Done${w.with ? `, with ${w.with}` : ''}</small><h1>${workoutTitle(w)}</h1><p>${sayWell(w, won, m, vol)}</p></div></div>
     <dl class="fin-f">${facts.map(([n, t]) => html`<div><dd>${n}</dd><dt>${t}</dt></div>`)}</dl>

@@ -237,7 +237,7 @@ class Face(private val c: Context, private val g: Glimpse, d: DeviceParameters, 
     private fun run(): L.LayoutElement {
         val s = min(54f, w * 0.238f); fun b(i: Int, id: String, name: String) = L.Box.Builder().setWidth(dp(s)).setHeight(dp(s)).setHorizontalAlignment(L.HORIZONTAL_ALIGN_CENTER).setVerticalAlignment(L.VERTICAL_ALIGN_CENTER)
             .setModifiers(M.Modifiers.Builder().setClickable(M.Clickable.Builder().setId("go-$id").setOnClick(go(id)).build()).setSemantics(M.Semantics.Builder().setContentDescription("Record a $name").setRole(M.SEMANTICS_ROLE_BUTTON).build()).build()).addContent(pic("go", art.pill(s, s, look.raised), s, s)).addContent(icon(i, look.accent, s * 0.48f)).build()
-        val x = g.runPlan; return col(text("Record", 19f, look.ink, true), gap(9f * k), row(listOf(b(R.drawable.ic_run, "run", "run"), side(8f), b(R.drawable.ic_ride, "bike", "ride"), side(8f), b(R.drawable.ic_steps, "walk", "walk"))), gap(9f * k),
+        val x = Coached.today(c, g); return col(text("Record", 19f, look.ink, true), gap(9f * k), row(listOf(b(R.drawable.ic_run, "run", "run"), side(8f), b(R.drawable.ic_ride, "bike", "ride"), side(8f), b(R.drawable.ic_steps, "walk", "walk"))), gap(9f * k),
             if (x != null) btn("Today’s session", "go-plan", go(x.optString("sort", "run"), true), "Start today’s planned session", w * 0.66f, 44f, look.fill, look.onFill) else btn("More", "go-more", go(""), "More to record", w * 0.42f, 44f, look.fill, look.onFill), wide = w * 0.86f)
     }
     companion object { const val NONE = "Open Ledger on your phone once and this fills in." }
